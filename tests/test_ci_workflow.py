@@ -41,6 +41,19 @@ def test_the_python_version_matches_the_project():
 
 def test_every_node_test_file_is_in_the_workflow_command():
     """A new site/tests/*.test.js must be added to the command (Node 20 does not expand a glob), so CI cannot skip it."""
-    node_command = next(c for c in run_commands() if c.startswith("node --test"))
+    arguments = node_test_arguments(next(c for c in run_commands() if c.startswith("node --test")))
     for test_file in sorted((ROOT / "site" / "tests").glob("*.test.js")):
-        assert f"site/tests/{test_file.name}" in node_command, f"{test_file.name} is not run by the workflow"
+        assert f"site/tests/{test_file.name}" in arguments, f"{test_file.name} is not run by the workflow"
+
+
+def node_test_arguments(command):
+    """Whole arguments, not substrings: site/tests/fit.test.js is a suffix of site/tests/hn-fit.test.js (Qodo, PR 71)."""
+    return command.split()[2:]
+
+
+def test_a_file_whose_path_is_a_suffix_of_a_listed_one_does_not_count_as_run():
+    arguments = node_test_arguments("node --test site/tests/hn-fit.test.js site/tests/hn-github.test.js")
+    assert "site/tests/hn-fit.test.js" in arguments
+    assert "site/tests/fit.test.js" not in arguments  # a substring check would accept this
+    assert "site/tests/github.test.js" not in arguments
+    assert node_test_arguments("node --test") == []  # no file named at all

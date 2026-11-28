@@ -1,5 +1,25 @@
+import re
+
 import httpx
 import pytest
+
+
+@pytest.fixture(params=[False, True], ids=["plain", "forced-terminal"])
+def terminal_mode(request, monkeypatch):
+    """Typer draws --help in a coloured box when it thinks it is on a terminal, and it forces that whenever
+    GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS is set (typer.rich_utils.FORCE_TERMINAL). A test that reads help text
+    must pass in both modes, so it passes on a CI runner as well as in a plain terminal (Day 18, PR 71)."""
+    monkeypatch.setattr("typer.rich_utils.FORCE_TERMINAL", request.param)
+    return request.param
+
+
+@pytest.fixture
+def plain_help():
+    """Help output as one line of plain words: no colour codes, no box borders, single spaces."""
+    ansi = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+    box = re.compile(r"[─-╿]")  # the whole box-drawing block: rounded, square and heavy corners and bars
+    return lambda output: " ".join(box.sub(" ", ansi.sub("", output)).split())
+
 
 SEARCH_URL = "https://hn.algolia.com/api/v1/search_by_date"
 STORY_ID = 99

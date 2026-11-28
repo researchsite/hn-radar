@@ -642,11 +642,10 @@ def test_showhn_domain_request_failure_exits_1_with_no_partial_result(respx_mock
     assert "Show HN candidates" not in result.output  # the name-search result is not printed as if it were complete
 
 
-def test_showhn_help_says_a_domain_match_is_not_ownership():
+def test_showhn_help_says_a_domain_match_is_not_ownership(terminal_mode, plain_help):
     result = runner.invoke(app, ["showhn", "--help"])
 
-    text = " ".join(result.output.split())
-    assert "links to that domain, not that the company posted it" in text
+    assert "links to that domain, not that the company posted it" in plain_help(result.output)
 
 
 @pytest.mark.parametrize(
@@ -797,9 +796,8 @@ def test_showhn_ordinary_input_has_no_platform_notice(respx_mock, tmp_path, monk
     assert "platform" not in result.output.lower()
 
 
-def test_showhn_help_mentions_the_platform_notice():
-    text = " ".join(runner.invoke(app, ["showhn", "--help"]).output.split())
-    assert "platform" in text.lower()
+def test_showhn_help_mentions_the_platform_notice(terminal_mode, plain_help):
+    assert "platform" in plain_help(runner.invoke(app, ["showhn", "--help"]).output).lower()
 
 
 def _blocked_cache(tmp_path, monkeypatch):
