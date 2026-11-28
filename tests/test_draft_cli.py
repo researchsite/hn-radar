@@ -286,8 +286,8 @@ def test_missing_profile_and_bad_username_exit_1(env):
     assert runner.invoke(app, ["draft", "bad name!"]).exit_code == 1
 
 
-def test_help_says_nothing_is_sent():
-    assert "Nothing is sent" in runner.invoke(app, ["draft", "--help"]).output.replace("\n", " ")
+def test_help_says_nothing_is_sent(terminal_mode, plain_help):
+    assert "Nothing is sent" in plain_help(runner.invoke(app, ["draft", "--help"]).output)
 
 
 def test_a_story_on_a_platform_host_is_not_used_even_though_its_domain_matches(env):
