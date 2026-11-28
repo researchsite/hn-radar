@@ -138,6 +138,8 @@ uv run pytest
 node --test site/tests/hn-fit.test.js site/tests/hn-github.test.js     # the site's JavaScript (pytest also runs it when node is installed)
 ```
 
+GitHub Actions runs both on every pull request and on `main` (`.github/workflows/tests.yml`). A green run means those tests passed on a clean Linux machine; the review gate and the real-data run are separate.
+
 ## Third-party licences
 
 Every Python package in `uv.lock`, which is what `uv sync` installs (the test tools included), with the licence each one declares in its own package metadata (read on 28 Nov 2026). `httpx`, `pydantic` and `typer` are the direct runtime dependencies and `pytest` and `respx` the direct development ones; the rest are pulled in by them.
