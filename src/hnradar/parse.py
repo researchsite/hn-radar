@@ -12,7 +12,7 @@ _HREF = re.compile(r'href\s*=\s*"([^"]+)"', re.I)
 
 _ROLE = re.compile(
     r"\b(?:engineer\w*|developer\w*|designer|scientist|analyst|manager|architect|"
-    r"devops|sre|backend|back-end|frontend|front-end|full[- ]?stack|lead|interns?|tester|[\w]+-in-residence|"
+    r"devops|sre|backend|back-end|frontend|front-end|full[- ]?stack|lead|interns?|tester|sourcer|(?-i:EMs?)|[\w]+-in-residence|"
     r"cto|founder|head of|recruiter|product|researcher|administrator|consultant|"
     r"sales|executive|staff|officer|chief|director|vp|marketing|writer|technician|"
     r"(?:multiple|several)(?:\s+senior)?\s+(?:roles|positions))\b",

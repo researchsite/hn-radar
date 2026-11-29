@@ -335,3 +335,36 @@ def test_a_product_description_is_not_a_role():
 def test_a_positive_sentence_with_cant_and_remotely_is_still_remote():
     for text in ("We can&#x27;t wait to work remotely with you", "You won&#x27;t regret working remotely with us"):
         assert parse_comment(1, f"Foo | Engineer | Berlin<p>{text}").remote is True, text
+
+
+# ---- issue 63: role words the header parser used to miss ----
+
+@pytest.mark.parametrize(
+    "first_line, role",
+    [
+        ("Erica Holloway | Talent Sourcer @ Footprint | NYC & SF, USA (onsite)", "Talent Sourcer @ Footprint"),
+        ("N26 SE | Data Platform EMs | Berlin, Barcelona | HYBRID | Full-time", "Data Platform EMs"),
+        ("N26 SE | Engineering EM | Berlin", "Engineering EM"),
+        ("Acme | Interns | Berlin", "Interns"),
+    ],
+)
+def test_sourcer_and_em_are_roles(first_line, role):
+    assert parse_comment(1, first_line).role == role
+
+
+@pytest.mark.parametrize(
+    "first_line",
+    [
+        "Acme | them and em | Berlin",  # the abbreviation is upper case only, and a whole word
+        "Acme | Remote | Berlin",
+        "Acme | Seed | Berlin",
+        "Acme | Embedded systems | Berlin",
+        "Acme | Interstate logistics | Berlin",
+        "Acme | EMS and fire software | Berlin",  # the acronym EMS (emergency medical services) is not EMs
+        "Acme | Resourcer network | Berlin",  # sourcer only at the start of a word
+        "SwingVision | Berkeley, CA | Full time + Internships",  # a kind of hire, not a role: unknown beats wrong
+        "Acme | Summer Internship | Berlin",
+    ],
+)
+def test_the_new_role_words_do_not_match_inside_other_words(first_line):
+    assert parse_comment(1, first_line).role is None
