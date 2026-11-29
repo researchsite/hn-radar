@@ -146,12 +146,34 @@ def test_every_typed_field_and_results_area_is_masked_from_analytics():
     assert re.search(r'<div id="ck-out" data-clarity-mask="True"', check), "the results area of check.html must be masked"
 
 
+SCRIPT_SOURCES = [*PAGES, CAREERS / "hn.js"]
+
+
 def test_fields_made_by_script_are_masked_too():
-    """el('input' ...) or el('textarea' ...) in a careers page or hn.js: the same statement must say data-clarity-mask."""
-    for source in [*PAGES, CAREERS / "hn.js"]:
-        for line in source.read_text(encoding="utf-8").splitlines():
-            if re.search(r"el\('(?:input|textarea)'", line):
-                assert "data-clarity-mask" in line, f"{source.name}: a field made by script has no mask: {line.strip()[:90]}"
+    """el('input', {...}) and el('textarea', {...}) in a careers page or hn.js, on one line or many: the attributes must say data-clarity-mask."""
+    found = 0
+    for source in SCRIPT_SOURCES:
+        text = source.read_text(encoding="utf-8")
+        for match in re.finditer(r"""\bel\(\s*['"](?:input|textarea)['"]\s*,\s*\{(.*?)\}\s*[,)]""", text, re.S):
+            found += 1
+            assert "data-clarity-mask" in match.group(1), f"{source.name}: a field made by script has no mask: {match.group(0)[:90]!r}"
+    assert found >= 2  # the instructions box and the company search: the pattern still finds the fields it is meant to check
+
+
+def test_fields_are_made_only_in_ways_the_mask_test_can_see():
+    """A field made another way (createElement, markup in a string, contenteditable) would escape the test above, so it is not allowed:
+    use el('input' ...) or write the field in the page's HTML, where the mask is checked."""
+    forbidden = [
+        (r"""createElement\(\s*['"](?:input|textarea|select)['"]""", "document.createElement for a field"),
+        (r"contenteditable", "a contenteditable area"),
+        (r"""(?:innerHTML|outerHTML|insertAdjacentHTML)[^;]*<\s*(?:input|textarea)""", "a field written as markup in a string"),
+        (r"""(?<!function )\bel\(\s*[a-zA-Z_$][\w$.]*\s*,""", "el() with a computed tag name (the mask test cannot see which tag it makes)"),
+    ]
+    for source in SCRIPT_SOURCES:
+        text = source.read_text(encoding="utf-8")
+        for pattern, what in forbidden:
+            hit = re.search(pattern, text, re.I | re.S)
+            assert not hit, f"{source.name}: {what} is not allowed on a careers page ({hit.group(0)[:60]!r}): see site rule S2"
 
 
 def test_no_page_says_it_uses_no_analytics_or_no_cookie():
