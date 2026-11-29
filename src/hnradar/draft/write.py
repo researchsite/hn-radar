@@ -48,6 +48,19 @@ def _check(draft: ModelDraft, known: set[int], repo: str, domain: str) -> None:
             raise ValueError(f"the draft says {phrase!r}; a story that links to a domain may not be the company's own")
 
 
+def facts_prompt(username: str, company: str, domain: str, repo: dict, problem: str, cited: list[dict]) -> str:
+    """The user turn sent to the model. The browser (site/careers/hn-draft.js buildPrompt) builds the same facts."""
+    facts = {
+        "company": company,
+        "show_hn_domain": domain,
+        "developer": username,
+        "repo": repo,
+        "problem_reported": problem,
+        "comments": [{"id": c["id"], "text": c["text"][:500]} for c in cited],
+    }
+    return "Facts:\n" + json.dumps(facts, ensure_ascii=False)
+
+
 def write_draft(
     *,
     username: str,
@@ -61,15 +74,7 @@ def write_draft(
 ) -> DraftResult:
     """`repo` is {"name", "language", "description"}; `cited` is [{"id", "text"}] (plain text). Raises PulseError
     when the model's output is invalid twice; nothing is returned that has no citation."""
-    facts = {
-        "company": company,
-        "show_hn_domain": domain,
-        "developer": username,
-        "repo": repo,
-        "problem_reported": problem,
-        "comments": [{"id": c["id"], "text": c["text"][:500]} for c in cited],
-    }
-    user = "Facts:\n" + json.dumps(facts, ensure_ascii=False)
+    user = facts_prompt(username, company, domain, repo, problem, cited)
     known = {c["id"] for c in cited}
     schema = ModelDraft.model_json_schema()
     reason = ""

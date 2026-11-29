@@ -42,4 +42,4 @@ jobs:
 
       # pytest also runs these when node is installed; a separate step names the failing part in the log.
       - name: Site JavaScript tests
-        run: node --test site/tests/hn-fit.test.js site/tests/hn-github.test.js
+        run: node --test site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js

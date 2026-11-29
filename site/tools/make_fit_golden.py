@@ -15,9 +15,12 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from hnradar.draft.schema import ModelDraft
+from hnradar.draft.write import SYSTEM_PROMPT, _check, facts_prompt
 from hnradar.fingerprint import build_profile
 from hnradar.match import score_job, top_matches
-from hnradar.models import Job
+from hnradar.models import Job, Match, Profile
+from hnradar.steps import repo_for_match
 
 OUT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "fit_golden.json"
 
@@ -161,8 +164,87 @@ def signals_cases() -> list[dict]:
     return out
 
 
+def draft_cases() -> list[dict]:
+    """Drafts the browser must accept or refuse exactly as write.py's ModelDraft and _check do (hn-draft.js checkDraft)."""
+    domain, repo, known = "acme.com", "fastq", [901, 902]
+    good = [
+        {"text": "Hello Acme, I am octo.", "comment_ids": []},
+        {"text": "A Show HN that links to acme.com had reports that it crashes on start.", "comment_ids": [901]},
+        {"text": "My repo fastq is a job queue written in Python.", "comment_ids": []},
+        {"text": "I would start by reproducing the crash.", "comment_ids": []},
+        {"text": "Would you be open to a short conversation?", "comment_ids": []},
+    ]
+
+    def with_line(i, **fields):
+        return [{**line, **fields} if n == i else line for n, line in enumerate(good)]
+
+    def drop(i):
+        return [line for n, line in enumerate(good) if n != i]
+
+    cases = {
+        "valid": {"lines": good},
+        "valid_with_extra_fields": {"lines": [{**line, "extra": 1} for line in good], "other": True},
+        "valid_ids_on_other_lines": {"lines": with_line(2, comment_ids=[902])},
+        "valid_missing_comment_ids_means_none": {"lines": [{"text": line["text"]} if n != 1 else line for n, line in enumerate(good)]},
+        "valid_repo_in_other_case": {"lines": with_line(2, text="My repo FASTQ is a job queue.")},
+        "valid_exactly_300_characters": {"lines": with_line(3, text="x" * 300)},
+        "valid_claim_phrase_in_other_case": {"lines": with_line(1, text="a SHOW HN that links to acme.com got a crash report.")},
+        "four_lines": {"lines": drop(4)},
+        "six_lines": {"lines": good + [{"text": "One more.", "comment_ids": []}]},
+        "no_lines_key": {"text": "x"},
+        "lines_not_a_list": {"lines": "x"},
+        "line_is_text": {"lines": with_line(0, text=None)},
+        "empty_text": {"lines": with_line(3, text="")},
+        "text_301_characters": {"lines": with_line(3, text="x" * 301)},
+        "unknown_comment_id": {"lines": with_line(1, comment_ids=[901, 999])},
+        "unknown_id_on_another_line": {"lines": with_line(2, comment_ids=[555])},
+        "claim_line_cites_nothing": {"lines": with_line(1, comment_ids=[])},
+        "claim_line_without_the_phrase": {"lines": with_line(1, text="Users said it crashes on start.")},
+        "claim_line_for_another_domain": {"lines": with_line(1, text="A Show HN that links to other.com got a crash report.")},
+        "repo_not_named": {"lines": with_line(2, text="I also write Python.")},
+        "company_posted_it": {"lines": with_line(0, text="Hello Acme, I loved your Show HN.")},
+        "you_launched": {"lines": with_line(3, text="Since you launched it, I would start by reproducing the crash.")},
+        "comment_id_fraction": {"lines": with_line(1, comment_ids=[901.5])},
+    }
+    out = []
+    for name, draft in cases.items():
+        try:
+            _check(ModelDraft.model_validate(draft), set(known), repo, domain)
+            valid = True
+        except (ValidationError, ValueError):
+            valid = False
+        out.append({"name": name, "draft": draft, "known": known, "repo": repo, "domain": domain, "valid": valid})
+    return out
+
+
+def prompt_cases() -> dict:
+    """The system prompt and the user turn sent to the model: the browser must send the same facts."""
+    cited = [{"id": 901, "text": "It crashed for me"}, {"id": 902, "text": "Same here " + "é" * 600}]
+    facts = [
+        {"name": "with_language_and_description", "username": "octo", "company": "Acme", "domain": "acme.com",
+         "repo": {"name": "fastq", "language": "Python", "description": "A job queue"}, "problem": "It crashes on start", "cited": cited},
+        {"name": "no_language_no_description", "username": "octo", "company": "Acme", "domain": "acme.com",
+         "repo": {"name": "fastq", "language": None, "description": None}, "problem": "It crashes on start", "cited": cited[:1]},
+    ]
+    for f in facts:
+        f["expected"] = facts_prompt(f["username"], f["company"], f["domain"], f["repo"], f["problem"], f["cited"])
+    return {"system_prompt": SYSTEM_PROMPT, "cases": facts}
+
+
+def repo_cases() -> list[dict]:
+    """Which repo of the profile a match names (steps.repo_for_match), for the browser's repoForMatch."""
+    out = []
+    for case in top_cases():
+        profile = Profile.model_validate(case["profile"])
+        for match in case["expected"]:
+            found = repo_for_match(profile, Match.model_validate(match))
+            out.append({"name": f"{case['name']} rank {match['rank']}", "profile": case["profile"], "match": match, "expected": found.name if found else None})
+    return out
+
+
 def make() -> dict:
-    return {"profile_cases": profile_cases(), "score_cases": score_cases(), "top_cases": top_cases(), "signals_cases": signals_cases()}
+    return {"profile_cases": profile_cases(), "score_cases": score_cases(), "top_cases": top_cases(), "signals_cases": signals_cases(),
+            "draft_cases": draft_cases(), "prompt": prompt_cases(), "repo_cases": repo_cases()}
 
 
 def render() -> str:
