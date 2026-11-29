@@ -37,7 +37,7 @@
 
   <!-- After a run: who the result is for, where you are, and a way back. Shown instead of the landing blocks below. -->
   <div class="ck-after" id="ck-after" hidden>
-    <span class="ck-who"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg> <span id="ck-who" data-clarity-mask="True"></span></span>
+    <span class="ck-who"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg> <span id="ck-who" data-clarity-mask="True"></span> <span id="ck-privacy-info2"></span></span>
     <ol class="ck-steps" id="ck-steps" aria-label="Progress">
       <li class="ck-step is-active" data-step="1" aria-current="step"><span class="ck-dot">1</span><span class="ck-steplabel">Your GitHub</span></li>
       <li class="ck-step" data-step="2"><span class="ck-dot">2</span><span class="ck-steplabel">Your matches</span></li>
@@ -337,7 +337,10 @@
       if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
   }
-  function showClear(on) { $('ck-clear').hidden = !on; $('ck-after').hidden = !on; $('content').classList.toggle('has-result', on); if (!on) $('ck-who').textContent = ''; }
+  // showClear: something is shown below, so Start over is offered. showResult: it is a real result, so the landing blocks give way to it.
+  // A problem (bad username, empty paste, unreadable file, failed run) keeps the form and the command-line controls on screen so it can be fixed.
+  function showClear(on) { $('ck-clear').hidden = !on; if (!on) { $('ck-after').hidden = true; $('content').classList.remove('has-result'); $('ck-who').textContent = ''; } }
+  function showResult(user) { $('ck-who').textContent = user; $('ck-after').hidden = false; $('content').classList.add('has-result'); }
   function toggle(btn, target) { btn.addEventListener('click', function () { var open = target.hidden; target.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }); }
   toggle($('ck-cli-toggle'), $('ck-cli'));
 
@@ -365,12 +368,14 @@
   }
   document.addEventListener('click', closeTip);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hushTips(); });
-  $('ck-privacy-info').appendChild(info([
+  var PRIVACY = [
     'Your browser asks GitHub for your public repositories. Only GitHub receives the username, the way any site you visit sees your network address. GitHub allows 60 requests an hour from one address.',
     'The matching happens on this page. This site only serves the page and two data files (the jobs, and what their Show HN threads say) that are the same for every visitor.',
     'Page views and clicks are counted with Microsoft Clarity and the site host\'s visit counter. What you type and everything shown below (your username, repositories, matches and notes) is masked from them and is not recorded. Your result is never saved in this browser.',
     'A note is built on this computer: from a fixed template, or reworded by your browser\'s built-in AI if it has one (Chrome may download it the first time). Nothing is sent.'
-  ], 'How your data is handled'));
+  ];
+  $('ck-privacy-info').appendChild(info(PRIVACY, 'How your data is handled'));
+  $('ck-privacy-info2').appendChild(info(PRIVACY, 'How your data is handled'));
   $('ck-cli-info').appendChild(info('It reads only your public repositories, checks the whole Show HN thread with a local model and writes the result to a file on your machine. The file is read in this tab and is not uploaded.', 'About the command line'));
 
   // ---- the note ----
@@ -625,12 +630,12 @@
   function show(d, opts) {
     var out = $('ck-out'); out.textContent = ''; showClear(true);
     var user = str(d.username) || 'unknown';
-    $('ck-who').textContent = user;
     if (d.status === 'failed') {
       out.appendChild(stateBox('The run stopped at step "' + (str(d.failed_step) || 'unknown') + '"', (str(d.error) || 'No reason was recorded.') + ' No result is shown: a half-finished run is never presented as a complete one. Fix the cause and run hnradar radar again.'));
       setStep(1);
       return;
     }
+    showResult(user);
     var meta = opts.meta || {};
     var sum = el('section', { className: 'ck-summary' });
     var when = new Date(d.generated_at);

@@ -247,3 +247,24 @@ def test_readme_and_the_site_rule_describe_the_masking():
     rules = (root / "AGENTS.md").read_text(encoding="utf-8")
     assert "### Analytics and masking" in readme and "data-clarity-mask" in readme
     assert "data-clarity-mask" in rules and "leaves `analytics.js` out" not in rules
+
+
+def test_the_example_result_is_labelled_and_cannot_be_clicked():
+    """The landing page shows a made-up result as a picture. It must say it is an example, be one image for a screen reader, and hold no link,
+    button or field (a dead control would look real). Its numbers are decoration, not output of the matcher, which is why it has to say so."""
+    check = live_html(CAREERS / "check.html")
+    start = check.index('<section class="ck-landing ck-sample"')
+    card = check[start:check.index("</section>", start)]
+    assert '<span class="ck-ribbon">Example</span>' in card
+    assert 'role="img"' in card and "made-up developer" in card
+    for tag in ("<a ", "<button", "<input", "<textarea", "<select"):
+        assert tag not in card, f"the example result must not contain {tag}"
+
+
+def test_the_privacy_explanation_can_be_opened_before_and_after_a_run():
+    """The landing blocks are hidden once a result is shown, so the privacy explanation has a second home in the bar that stays."""
+    check = live_html(CAREERS / "check.html")
+    assert check.count('id="ck-privacy-info"') == 1 and check.count('id="ck-privacy-info2"') == 1
+    after = check[check.index('id="ck-after"'):check.index('<header class="ck-hero')]
+    assert 'id="ck-privacy-info2"' in after, "the privacy info must sit inside the after-run bar"
+    assert "$('ck-privacy-info2').appendChild(info(PRIVACY" in check and "$('ck-privacy-info').appendChild(info(PRIVACY" in check
