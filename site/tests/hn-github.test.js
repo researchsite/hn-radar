@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const G = require('../careers/hn-github.js');
+const G = require('../hn-jobs/hn-github.js');
 
 function res(status, body, headers) {
   const h = headers || {};
@@ -150,7 +150,7 @@ test('the request goes only to api.github.com, without cookies or referrer', asy
 });
 
 test('the module stores nothing and touches no page API', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'careers', 'hn-github.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'hn-jobs', 'hn-github.js'), 'utf8');
   for (const word of ['localStorage', 'sessionStorage', 'indexedDB', 'document.', 'innerHTML', 'eval(', 'XMLHttpRequest', 'sendBeacon']) {
     assert.equal(src.includes(word), false, 'hn-github.js must not use ' + word);
   }

@@ -52,7 +52,7 @@ def _check(draft: ModelDraft, known: set[int], repo: str, domain: str) -> None:
 
 
 def facts_prompt(username: str, company: str, domain: str, repo: dict, problem: str, cited: list[dict]) -> str:
-    """The user turn sent to the model. The browser (site/careers/hn-draft.js buildPrompt) builds the same facts."""
+    """The user turn sent to the model. The browser (site/hn-jobs/hn-draft.js buildPrompt) builds the same facts."""
     facts = {
         "company": company,
         "show_hn_domain": domain,

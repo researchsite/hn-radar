@@ -1,8 +1,8 @@
-"""Build the careers-only Pagefind index (issue 40).
+"""Build the jobs-only Pagefind index (issue 40).
 
-Reads site/careers/data/jobs.json, writes one small HTML page per job to a temporary folder and runs the same
+Reads site/hn-jobs/data/jobs.json, writes one small HTML page per job to a temporary folder and runs the same
 Pagefind CLI and version as the RawWeights site search on that folder. The result is a self-contained index in
-site/careers/pagefind/ that holds careers jobs only: it never touches the site's own pagefind/ folder or pagefind.yml.
+site/hn-jobs/pagefind/ that holds jobs only: it never touches the site's own pagefind/ folder or pagefind.yml.
 
     uv run python site/tools/build_careers_index.py
     uv run python site/tools/build_careers_index.py --jobs path/to/jobs.json --out path/to/pagefind
@@ -33,8 +33,8 @@ from hnradar.parse import is_candidate_profile
 PAGEFIND_VERSION = "1.6.0"
 
 SITE = Path(__file__).resolve().parents[1]
-DEFAULT_JOBS = SITE / "careers" / "data" / "jobs.json"
-DEFAULT_OUT = SITE / "careers" / "pagefind"
+DEFAULT_JOBS = SITE / "hn-jobs" / "data" / "jobs.json"
+DEFAULT_OUT = SITE / "hn-jobs" / "pagefind"
 
 
 class IndexBuildError(Exception):
@@ -169,7 +169,7 @@ def build(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build the careers-only Pagefind index.")
+    parser = argparse.ArgumentParser(description="Build the jobs-only Pagefind index.")
     parser.add_argument("--jobs", type=Path, default=DEFAULT_JOBS, help="jobs.json to index")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="folder for the Pagefind index")
     args = parser.parse_args(argv)
@@ -178,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     except IndexBuildError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print(f"Indexed {count} careers jobs into {args.out} (pagefind {PAGEFIND_VERSION})")
+    print(f"Indexed {count} jobs into {args.out} (pagefind {PAGEFIND_VERSION})")
     return 0
 
 

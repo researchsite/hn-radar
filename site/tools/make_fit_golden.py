@@ -1,7 +1,7 @@
 """Make the shared cases for the browser port of fingerprint and match (AGENTS.md site rule S6).
 
 The expected answers come from the Python reference (`hnradar.fingerprint.build_profile`, `hnradar.match`), never
-from the JavaScript. `site/careers/hn-fit.js` must give the same answers (`site/tests/hn-fit.test.js`), and
+from the JavaScript. `site/hn-jobs/hn-fit.js` must give the same answers (`site/tests/hn-fit.test.js`), and
 `tests/test_fit_golden.py` fails when the committed file no longer matches what this script makes. After a change to
 either side:
 

@@ -100,7 +100,7 @@ would overwrite the full committed file.
 
 ## Site rules (JavaScript in `site/`)
 
-The rules above are written for the Python code. The pages in `site/careers/` have their own, from the mistakes
+The rules above are written for the Python code. The pages in `site/hn-jobs/` have their own, from the mistakes
 reviews found in `check.html` (PR 59). `AGENTS.md` rules 1, 6, 9 and 10 apply to the pages too.
 
 S1. **Text from a post, a comment or a person's GitHub profile reaches a page only as text.** Use `textContent` or
@@ -110,7 +110,7 @@ S1. **Text from a post, a comment or a person's GitHub profile reaches a page on
 
 S2. **A page that handles a person's data keeps it in memory only, masks it from analytics, and says what it sends.**
     The page code uses no `localStorage`, `sessionStorage`, cookie or IndexedDB for it. The site's analytics script
-    (Microsoft Clarity, `includes/analytics.js`) counts page views and clicks on every careers page, and every field a
+    (Microsoft Clarity, `includes/analytics.js`) counts page views and clicks on every HN Radar page, and every field a
     person types into and every area that shows what they typed or what was pulled for them (a username, repositories,
     matches, notes) carries `data-clarity-mask="True"`; `tests/test_site_pages.py` fails when one loses it. The only
     requests the page code makes are same-origin static files and the public GitHub API, and the page says so in words,
@@ -128,7 +128,7 @@ S4. **Async work can be cancelled and cannot render late.** Every fetch or file 
 S5. **What is copied is what is shown.** Build the copied text from the same validated data the page renders, with
     the same citations. Why: the Copy button once dropped the comment links shown beside the claim (PR 59).
 
-S6. **One idea, one implementation.** The match logic lives in `site/careers/hn-fit.js` and nowhere else on the
+S6. **One idea, one implementation.** The match logic lives in `site/hn-jobs/hn-fit.js` and nowhere else on the
     site; Python (`fingerprint.py`, `match.py`) is the reference. A change to either side regenerates the shared
     cases (`site/tools/make_fit_golden.py`) in the same commit, and both test suites must pass. Why: two copies drift.
 

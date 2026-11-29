@@ -6,8 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const D = require('../careers/hn-draft.js');
-const AI = require('../careers/hn-ai.js');
+const D = require('../hn-jobs/hn-draft.js');
+const AI = require('../hn-jobs/hn-ai.js');
 
 const repo = { name: 'fastq', language: 'Python', description: 'A job queue' };
 const facts = D.buildFacts('octo', {
@@ -250,7 +250,7 @@ test('the accepted sentence makes a note that passes every rule', async () => {
 });
 
 test('the module stores nothing, sends nothing and touches no page API', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'careers', 'hn-ai.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'hn-jobs', 'hn-ai.js'), 'utf8');
   for (const word of ['fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'document.', 'innerHTML', 'eval(', 'sendBeacon']) {
     assert.equal(src.includes(word), false, 'hn-ai.js must not use ' + word);
   }

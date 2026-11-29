@@ -1,7 +1,7 @@
 """Combine the Show HN and pulse data of every job into one public file for the browser (issue 56).
 
 The page that matches a visitor in the browser must not ask for one company's file: the request would tell the site
-which companies matched. So this builds ONE file, `site/careers/data/signals.json`, with an entry for every job, and
+which companies matched. So this builds ONE file, `site/hn-jobs/data/signals.json`, with an entry for every job, and
 the page downloads all of it whatever the visitor's profile is.
 
 An entry holds what `hnradar radar` would find for that job, taken from the saved Show HN files (`showhn/<id>.json`,
@@ -37,7 +37,7 @@ from hnradar.sources import hn
 from hnradar.steps import bug_from_pulse, story_children, story_from_result
 
 SITE = Path(__file__).resolve().parents[1]
-DATA = SITE / "careers" / "data"
+DATA = SITE / "hn-jobs" / "data"
 DEFAULT_JOBS = DATA / "jobs.json"
 DEFAULT_SHOWHN = DATA / "showhn"
 DEFAULT_PULSE = DATA / "pulse"

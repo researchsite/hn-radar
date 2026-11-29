@@ -1,7 +1,7 @@
 """Build the pulse file of the Show HN stories of every company for the company page (issues 13 and 41).
 
 Reads the Show HN files written by build_showhn_data.py, picks the stories worth summarising and writes
-site/careers/data/pulse/<story_id>.json for each, the same result as `hnradar pulse <story_id>`.
+site/hn-jobs/data/pulse/<story_id>.json for each, the same result as `hnradar pulse <story_id>`.
 
     uv run python site/tools/build_pulse_data.py                    # stories that link to the company's own domain
     uv run python site/tools/build_pulse_data.py --limit 5          # first 5 stories, to try it
@@ -35,8 +35,8 @@ from hnradar.pulse.cluster import PulseError, cluster
 from hnradar.sources import hn, ollama
 
 SITE = Path(__file__).resolve().parents[1]
-DEFAULT_SHOWHN = SITE / "careers" / "data" / "showhn"
-DEFAULT_OUT = SITE / "careers" / "data" / "pulse"
+DEFAULT_SHOWHN = SITE / "hn-jobs" / "data" / "showhn"
+DEFAULT_OUT = SITE / "hn-jobs" / "data" / "pulse"
 MAX_FAILURES_IN_A_ROW = 3
 
 

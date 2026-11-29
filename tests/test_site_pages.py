@@ -1,4 +1,4 @@
-"""The pages in site/careers/ and the documented publish layout must agree (Qodo, PR 66)."""
+"""The pages in site/hn-jobs/ and the documented publish layout must agree (Qodo, PR 66)."""
 
 import json
 import re
@@ -6,7 +6,7 @@ import unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
 
-CAREERS = Path(__file__).resolve().parent.parent / "site" / "careers"
+CAREERS = Path(__file__).resolve().parent.parent / "site" / "hn-jobs"
 README = (Path(__file__).resolve().parent.parent / "site" / "README.md").read_text(encoding="utf-8")
 LOCAL = re.compile(r'(?:src|href)="\./([\w.-]+\.(?:js|css))"')
 
@@ -21,7 +21,7 @@ def referenced():
 
 def test_every_local_script_and_style_a_page_loads_exists():
     for name, pages in referenced().items():
-        assert (CAREERS / name).is_file(), f"{pages} load ./{name}, which is not in site/careers/"
+        assert (CAREERS / name).is_file(), f"{pages} load ./{name}, which is not in site/hn-jobs/"
 
 
 def test_every_local_script_and_style_a_page_loads_is_in_the_publish_table():
@@ -120,7 +120,7 @@ def test_every_place_that_lists_the_published_data_files_names_signals_json():
         assert "`signals.json`" in p, "a paragraph of site/README.md lists the published data files without signals.json"
 
 
-# ---- analytics on every careers page, and what a person types or is shown is masked (site rule S2) ----
+# ---- analytics on every HN Radar page, and what a person types or is shown is masked (site rule S2) ----
 PAGES = sorted(CAREERS.glob("*.html"))
 NO_COMMENTS = re.compile(r"<!--.*?-->", re.S)
 
@@ -194,7 +194,7 @@ SCRIPT_SOURCES = [*PAGES, CAREERS / "hn.js"]
 
 
 def test_fields_made_by_script_are_masked_too():
-    """el('input', {...}) and el('textarea', {...}) in a careers page or hn.js, on one line or many: the attributes must say data-clarity-mask."""
+    """el('input', {...}) and el('textarea', {...}) in a HN Radar page or hn.js, on one line or many: the attributes must say data-clarity-mask."""
     found = 0
     for source in SCRIPT_SOURCES:
         text = source.read_text(encoding="utf-8")
@@ -217,7 +217,7 @@ def test_fields_are_made_only_in_ways_the_mask_test_can_see():
         text = source.read_text(encoding="utf-8")
         for pattern, what in forbidden:
             hit = re.search(pattern, text, re.I | re.S)
-            assert not hit, f"{source.name}: {what} is not allowed on a careers page ({hit.group(0)[:60]!r}): see site rule S2"
+            assert not hit, f"{source.name}: {what} is not allowed on a HN Radar page ({hit.group(0)[:60]!r}): see site rule S2"
 
 
 def test_no_page_says_it_uses_no_analytics_or_no_cookie():
@@ -295,3 +295,34 @@ def test_check_yours_keeps_messages_progress_and_focus_where_the_visitor_is():
     resize = next(line for line in watch.splitlines() if "new ResizeObserver" in line)
     assert ".observe($('ck-bar'))" in resize and "is-stuck" in resize and "minHeight" in resize and "offsetHeight" in resize, "the height kept for the fixed bar must follow the bar itself while it is fixed"
     assert "out.scrollIntoView({ block: 'nearest' })" in check, "a problem or progress message must be scrolled into view"
+
+
+# ---- the section moved from /careers/ to /hn-jobs/: every page says so, and the old addresses lead to the new ones ----
+REDIRECTS = CAREERS.parent / "redirects" / "careers"
+NEW_BASE = "https://rawweights.com/hn-jobs/"
+
+
+def new_url(page):
+    return NEW_BASE + ("" if page.name == "index.html" else page.name)
+
+
+def test_every_page_names_its_own_new_address_and_none_points_at_the_old_one():
+    for page in PAGES:
+        html = live_html(page)
+        assert f'<link rel="canonical" href="{new_url(page)}">' in html, f"{page.name}: the canonical link must be {new_url(page)}"
+        assert "rawweights.com/careers" not in html, f"{page.name} still names the old /careers/ address"
+        assert not re.search(r"""(?:href|src)=["']/careers""", html), f"{page.name} links to the old /careers/ path"
+
+
+def test_every_old_address_has_a_redirect_page_that_keeps_the_query_and_names_the_new_one():
+    """GitHub Pages cannot send a real redirect, so each old page is a small page that moves the visitor by script (keeping ?job=... and ?q=...),
+    by a meta refresh (no script) and by a link (neither), and names the new address as canonical for search engines."""
+    stubs = sorted(path.name for path in REDIRECTS.glob("*.html"))
+    assert stubs == sorted(page.name for page in PAGES), "every page of the section needs a redirect page at its old address, and no other"
+    for page in PAGES:
+        stub = (REDIRECTS / page.name).read_text(encoding="utf-8")
+        target = new_url(page)[len("https://rawweights.com"):]
+        assert f'<link rel="canonical" href="{new_url(page)}">' in stub
+        assert f"location.replace('{target}' + location.search + location.hash)" in stub, f"{page.name}: the script must keep the query and the # part"
+        assert f'<meta http-equiv="refresh" content="0; url={target}">' in stub
+        assert f'<a href="{target}">' in stub

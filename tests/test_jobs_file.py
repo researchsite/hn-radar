@@ -1,4 +1,4 @@
-"""The committed jobs file holds openings only: the browser match (site/careers/hn-fit.js) does not filter profiles."""
+"""The committed jobs file holds openings only: the browser match (site/hn-jobs/hn-fit.js) does not filter profiles."""
 
 import json
 from pathlib import Path

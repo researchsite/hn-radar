@@ -5,7 +5,7 @@
   'use strict';
 
   // WHERE FILES LIVE. The only place a page learns the location of data, pictures and videos.
-  // Here (dev) they sit inside careers/. On the live site they are shared at the site root; the move script
+  // Here (dev) they sit inside hn-jobs/. On the live site they are shared at the site root; the move script
   // (site/_private/publish-to-site.ps1) rewrites this one line in the copy, or change it by hand: see site/README.md.
   var PATHS = { data: './data/', images: './images/', videos: './videos/', search: './pagefind/' };
 
@@ -100,7 +100,7 @@
       .then(function (d) { if (validate) validate(d); return d; });
   }
 
-  // Full-text search over the careers-only Pagefind index (built by site/tools/build_careers_index.py into careers/pagefind/).
+  // Full-text search over the jobs-only Pagefind index (built by site/tools/build_careers_index.py into hn-jobs/pagefind/).
   // It is a separate index from the site search and is loaded with the Pagefind JS API, so the two share nothing.
   // Resolves to a Map comment_id -> rank (0 = best match), or to null when the index cannot be loaded or queried:
   // the caller then falls back to its own plain match. Only the comment id of each result is read: no excerpt or
@@ -108,7 +108,7 @@
   var pagefind = null, metaById = {};
   function loadPagefind() {
     if (!pagefind) {
-      // Resolved against the page, not this script: after the move this file lives in /includes/, the index in /careers/pagefind/.
+      // Resolved against the page, not this script: after the move this file lives in /includes/, the index in /hn-jobs/pagefind/.
       var url = new URL(PATHS.search + 'pagefind.js', document.baseURI).href;
       pagefind = import(url).then(function (pf) { return pf.options({ excerptLength: 0 }).then(function () { return pf; }); });
     }

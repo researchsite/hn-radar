@@ -1,4 +1,4 @@
-"""The example in site/careers/check.html must be something hnradar itself could produce (Qodo review of PR 59)."""
+"""The example in site/hn-jobs/check.html must be something hnradar itself could produce (Qodo review of PR 59)."""
 
 import json
 import re
@@ -10,7 +10,7 @@ from hnradar.match import top_matches
 from hnradar.models import Job, Language, Profile, Repo
 from hnradar.radar import RadarResult
 
-PAGE = Path(__file__).resolve().parent.parent / "site" / "careers" / "check.html"
+PAGE = Path(__file__).resolve().parent.parent / "site" / "hn-jobs" / "check.html"
 
 
 def example() -> dict:

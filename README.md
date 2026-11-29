@@ -111,7 +111,7 @@ The end-to-end run, using the same functions as the single commands. It prints o
 
 ## Careers site
 
-`site/careers/` is a static site (job explorer, company directory, "Check yours" with a GitHub username box that matches in the browser). It is built from `data/jobs.json` and published into the RawWeights site by a local script; everything about it, the data build order and the checks are in [site/README.md](site/README.md). The monthly refresh, in order:
+`site/hn-jobs/` is a static site (job explorer, company directory, "Check yours" with a GitHub username box that matches in the browser). It is built from `data/jobs.json` and published into the RawWeights site by a local script; everything about it, the data build order and the checks are in [site/README.md](site/README.md). The monthly refresh, in order:
 
 ```
 uv run hnradar fetch-hiring

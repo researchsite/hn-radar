@@ -1,8 +1,8 @@
 """Build the Show HN file of every job for the company page (issues 32 and 41).
 
-For each post in site/careers/data/jobs.json it runs the same lookup as `hnradar showhn` and writes the result to
-site/careers/data/showhn/<comment_id>.json, the file company.html reads, and a one-file summary
-site/careers/data/showhn-index.json that the company directory uses to put companies with Show HN posts first. The company domain is the host of the
+For each post in site/hn-jobs/data/jobs.json it runs the same lookup as `hnradar showhn` and writes the result to
+site/hn-jobs/data/showhn/<comment_id>.json, the file company.html reads, and a one-file summary
+site/hn-jobs/data/showhn-index.json that the company directory uses to put companies with Show HN posts first. The company domain is the host of the
 job's own link; a job board or other shared host is flagged by `hnradar` as a platform domain (low confidence),
 and a post without a link is looked up by name only.
 
@@ -33,8 +33,8 @@ from hnradar.showhn import build_result, normalize_domain
 from hnradar.sources import hn
 
 SITE = Path(__file__).resolve().parents[1]
-DEFAULT_JOBS = SITE / "careers" / "data" / "jobs.json"
-DEFAULT_OUT = SITE / "careers" / "data" / "showhn"
+DEFAULT_JOBS = SITE / "hn-jobs" / "data" / "jobs.json"
+DEFAULT_OUT = SITE / "hn-jobs" / "data" / "showhn"
 INDEX_NAME = "showhn-index.json"  # written next to the showhn folder
 
 
