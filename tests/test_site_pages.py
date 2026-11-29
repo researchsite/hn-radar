@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from html.parser import HTMLParser
 from pathlib import Path
 
 CAREERS = Path(__file__).resolve().parent.parent / "site" / "careers"
@@ -138,17 +139,50 @@ def test_every_careers_page_loads_the_analytics_script():
 UNMASKED_KINDS = {"radio": "radio buttons", "checkbox": "checkboxes", "file": "file pickers", "button": "buttons", "submit": "buttons", "hidden": None, "select": "Dropdowns"}
 
 
+class FieldReader(HTMLParser):
+    """The <input> and <textarea> tags of a page with their attributes read as a browser reads them (data-type is not type)."""
+
+    def __init__(self):
+        super().__init__()
+        self.fields = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"input", "textarea"}:
+            self.fields.append((tag, {name.lower(): (value or "") for name, value in attrs}))
+
+    handle_startendtag = handle_starttag
+
+
+def typed_fields(html):
+    reader = FieldReader()
+    reader.feed(html)
+    return reader.fields
+
+
+def field_kind(tag, attrs):
+    """What the field is: 'textarea', or the input's type (an input with no type, or an unknown one, is a text box)."""
+    return "textarea" if tag == "textarea" else attrs.get("type", "text").strip().lower()
+
+
 def test_every_typed_field_and_results_area_is_masked_from_analytics():
-    mask = 'data-clarity-mask="True"'
     for page in PAGES:
-        html = live_html(page)
-        for tag in re.findall(r"<(?:input|textarea)\b[^>]*>", html):
-            kind = re.search(r'type="(\w+)"', tag)
-            if kind and kind.group(1) in UNMASKED_KINDS:
+        for tag, attrs in typed_fields(live_html(page)):
+            if field_kind(tag, attrs) in UNMASKED_KINDS:
                 continue
-            assert mask in tag, f"{page.name}: {tag[:80]} is a typed field without {mask}"
+            assert attrs.get("data-clarity-mask") == "True", f"{page.name}: <{tag} id={attrs.get('id')!r}> is a typed field without data-clarity-mask=\"True\""
     check = live_html(CAREERS / "check.html")
     assert re.search(r'<div id="ck-out" data-clarity-mask="True"', check), "the results area of check.html must be masked"
+
+
+def test_the_field_reader_is_not_fooled_by_look_alike_attributes():
+    html = (
+        '<input id="a" data-type="radio"><input id="b" type="TEXT"><input id="c" type="radio" data-clarity-mask="False">'
+        '<input id="d" type="checkbox"><textarea id="e"></textarea><INPUT id="f" TYPE="search" DATA-CLARITY-MASK="True">'
+        '<input id="g" type="radio"/>'
+    )
+    kinds = {attrs["id"]: field_kind(tag, attrs) for tag, attrs in typed_fields(html)}
+    assert kinds == {"a": "text", "b": "text", "c": "radio", "d": "checkbox", "e": "textarea", "f": "search", "g": "radio"}
+    assert [a["id"] for tag, a in typed_fields(html) if field_kind(tag, a) not in UNMASKED_KINDS and a.get("data-clarity-mask") != "True"] == ["a", "b", "e"]
 
 
 SCRIPT_SOURCES = [*PAGES, CAREERS / "hn.js"]
@@ -189,15 +223,15 @@ def test_no_page_says_it_uses_no_analytics_or_no_cookie():
 
 
 def test_the_readme_names_every_field_kind_it_leaves_unmasked():
-    """The kinds the mask test skips (UNMASKED_KINDS) must each be named in the README's 'not masked' sentence, and the sentence must
-    say they are not masked. Add a kind to the skip list without documenting it, or document a kind the test checks, and this fails."""
+    """The README's list of unmasked kinds must be exactly the kinds the mask test skips (UNMASKED_KINDS): same items, none missing,
+    none extra, and 'buttons' is an item of its own (not just the tail of 'radio buttons'). It must say they are not masked."""
     readme = (CAREERS.parent.parent / "site" / "README.md").read_text(encoding="utf-8")
     start = readme.index("A new text input, textarea or results area gets the attribute")
     sentence = readme[start:readme.index("their clicks are counted", start)]
     assert "so they are not masked" in sentence
-    for kind, word in UNMASKED_KINDS.items():
-        if word:
-            assert word in sentence, f"the README does not say that {word} ({kind}) are left unmasked"
+    listed = sentence[sentence.index("Dropdowns"):sentence.index(" (", sentence.index("Dropdowns"))]
+    items = {item.strip() for item in re.split(r",| and ", listed) if item.strip()}
+    assert items == {word for word in UNMASKED_KINDS.values() if word}, f"the README lists {sorted(items)}, the mask test skips {sorted(w for w in UNMASKED_KINDS.values() if w)}"
     for typed in ("text", "search", "email", "tel", "url", "password", "number", "textarea"):
         assert typed not in UNMASKED_KINDS, f"{typed} fields hold typed text: they must be masked, not skipped"
     assert "input, textarea, select or results area" not in readme  # the old sentence promised more than the test checks
