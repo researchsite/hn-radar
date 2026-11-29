@@ -133,13 +133,18 @@ def test_every_careers_page_loads_the_analytics_script():
         assert re.search(r'<script[^>]*\bsrc="\.\./includes/analytics\.js"', live_html(page)), f"{page.name} does not load includes/analytics.js"
 
 
+# Field kinds that are NOT masked: they hold a choice or a command, not text a person typed. The mask test skips exactly these,
+# and the README must name each one (test_the_readme_names_every_field_kind_it_leaves_unmasked), so the two cannot drift apart.
+UNMASKED_KINDS = {"radio": "radio buttons", "checkbox": "checkboxes", "file": "file pickers", "button": "buttons", "submit": "buttons", "hidden": None, "select": "Dropdowns"}
+
+
 def test_every_typed_field_and_results_area_is_masked_from_analytics():
     mask = 'data-clarity-mask="True"'
     for page in PAGES:
         html = live_html(page)
         for tag in re.findall(r"<(?:input|textarea)\b[^>]*>", html):
             kind = re.search(r'type="(\w+)"', tag)
-            if kind and kind.group(1) in {"radio", "checkbox", "file", "button", "submit", "hidden"}:
+            if kind and kind.group(1) in UNMASKED_KINDS:
                 continue
             assert mask in tag, f"{page.name}: {tag[:80]} is a typed field without {mask}"
     check = live_html(CAREERS / "check.html")
@@ -183,11 +188,18 @@ def test_no_page_says_it_uses_no_analytics_or_no_cookie():
             assert phrase not in text, f"{page.name} still says '{phrase}' while the page loads analytics"
 
 
-def test_the_readme_says_which_fields_are_masked_and_which_are_not():
-    """The README and the test must agree: text inputs and textareas are masked; dropdowns, radios and checkboxes (choices) are not."""
+def test_the_readme_names_every_field_kind_it_leaves_unmasked():
+    """The kinds the mask test skips (UNMASKED_KINDS) must each be named in the README's 'not masked' sentence, and the sentence must
+    say they are not masked. Add a kind to the skip list without documenting it, or document a kind the test checks, and this fails."""
     readme = (CAREERS.parent.parent / "site" / "README.md").read_text(encoding="utf-8")
-    assert "text input, textarea or results area gets the attribute" in readme
-    assert "Dropdowns, radio buttons and checkboxes" in readme and "are not masked" in readme
+    start = readme.index("A new text input, textarea or results area gets the attribute")
+    sentence = readme[start:readme.index("their clicks are counted", start)]
+    assert "so they are not masked" in sentence
+    for kind, word in UNMASKED_KINDS.items():
+        if word:
+            assert word in sentence, f"the README does not say that {word} ({kind}) are left unmasked"
+    for typed in ("text", "search", "email", "tel", "url", "password", "number", "textarea"):
+        assert typed not in UNMASKED_KINDS, f"{typed} fields hold typed text: they must be masked, not skipped"
     assert "input, textarea, select or results area" not in readme  # the old sentence promised more than the test checks
 
 
