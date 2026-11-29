@@ -1,9 +1,12 @@
-/* hn-ai.js: write the five-line note with Chrome's built-in model (the Prompt API, `LanguageModel`), on this computer.
+/* hn-ai.js: reword line 2 of the note with Chrome's built-in model (the Prompt API, `LanguageModel`), on this computer.
  *
- * The model runs inside the browser: nothing about the note leaves the page. Its answer is only a proposal: it is
- * parsed and checked by HNDraft.checkDraft (five lines, the claim line cites a comment, the repo is named, no "your
- * Show HN"), and a rejected answer is retried once with the reason, like the Python client does, and then given up
- * (AGENTS.md rules 1, 2 and 9). The page falls back to HNDraft.templateDraft when this file cannot give a draft.
+ * The model runs inside the browser: nothing about the note leaves the page. It is asked for one sentence only, the
+ * line that says what users reported. Its answer is a proposal: it is parsed and checked by HNDraft.checkClaim (starts
+ * with "A Show HN that links to <domain>", cites held comments, no number, link or address that is not in the facts),
+ * and a rejected answer is retried once with the reason, like the Python client does, and then given up (AGENTS.md
+ * rules 1, 2 and 9). The page keeps the template note when this file cannot give a sentence; HNDraft.claimDraft puts an
+ * accepted sentence into the note and checks the whole note again. The instructions are HNDraft.CLAIM_PROMPT unless the
+ * person edited them on the page.
  *
  * The browser API is passed in (`api`), so the Node tests (site/tests/hn-ai.test.js) drive every state with a fake.
  * What the Chrome docs say, as of the build of this file (developer.chrome.com/docs/ai/prompt-api): the API is for
@@ -19,11 +22,12 @@
   'use strict';
 
   var ATTEMPTS = 2;             // the same as the Python client
+  var MAX_INSTRUCTIONS = 4000;  // characters of edited instructions; the facts and the answer must fit the model's window too
   var TIMEOUT_MS = 120000;      // for each answer; it starts when the session exists, so a first download is never counted in it
   var CREATE_TIMEOUT_MS = 1800000;  // 30 minutes for starting the session, which includes the first download (progress is shown); Clear cancels sooner
   var OPTIONS = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
 
-  // code: unavailable | needs_gesture | aborted | timeout | failed | invalid
+  // code: unavailable | needs_gesture | aborted | timeout | failed | invalid | instructions
   function AiError(code, message) {
     var e = new Error(message);
     e.name = 'AiError';
@@ -40,14 +44,15 @@
     }, function () { return 'unavailable'; });
   }
 
-  // opts: { signal, onProgress(fraction 0..1), userActive (boolean: a click or key press is in progress), timeoutMs, attempts }
-  // Resolves to { lines } (checked). Rejects with an AiError; the session is always destroyed.
-  function writeDraft(api, facts, opts) {
+  // opts: { instructions, signal, onProgress(fraction 0..1), userActive (boolean: a click or key press is in progress), timeoutMs, createTimeoutMs, attempts }
+  // Resolves to { text, comment_ids } (checked). Rejects with an AiError; the session is always destroyed.
+  function writeClaim(api, facts, opts) {
     opts = opts || {};
     var outer = opts.signal, attempts = opts.attempts || ATTEMPTS, timeoutMs = opts.timeoutMs === undefined ? TIMEOUT_MS : opts.timeoutMs;
     var createTimeoutMs = opts.createTimeoutMs === undefined ? CREATE_TIMEOUT_MS : opts.createTimeoutMs;
-    var known = facts.cited.map(function (c) { return c.id; });
     var user = HNDraft.buildPrompt(facts);
+    var instructions = typeof opts.instructions === 'string' && opts.instructions.trim() ? opts.instructions.trim() : HNDraft.CLAIM_PROMPT;
+    if (instructions.length > MAX_INSTRUCTIONS) return Promise.reject(AiError('instructions', 'The instructions are longer than ' + MAX_INSTRUCTIONS + ' characters.'));
 
     return availability(api).then(function (state) {
       if (state === 'unsupported' || state === 'unavailable') throw AiError('unavailable', state === 'unsupported' ? 'This browser has no built-in model.' : 'This computer cannot run the built-in model.');
@@ -76,7 +81,7 @@
 
       return Promise.resolve().then(function () {
         return api.create(Object.assign({}, OPTIONS, {
-          initialPrompts: [{ role: 'system', content: HNDraft.SYSTEM_PROMPT }],
+          initialPrompts: [{ role: 'system', content: instructions }],
           signal: ctl.signal,
           monitor: function (m) {
             if (typeof opts.onProgress === 'function' && m && typeof m.addEventListener === 'function') {
@@ -92,10 +97,10 @@
           function attempt(n) {
             var prompt = reason ? user + '\n\nYour last reply was rejected (' + reason + '). Reply again, as instructed.' : user;
             arm(timeoutMs, 'answer');
-            return Promise.resolve().then(function () { return session.prompt(prompt, { responseConstraint: HNDraft.RESPONSE_SCHEMA, signal: ctl.signal }); })
+            return Promise.resolve().then(function () { return session.prompt(prompt, { responseConstraint: HNDraft.CLAIM_SCHEMA, signal: ctl.signal }); })
               .catch(function (e) { throw classify(e, 'The built-in model failed while writing'); })
               .then(function (raw) {
-                try { return HNDraft.checkDraft(JSON.parse(raw), known, facts.repo.name, facts.domain); } catch (e) {
+                try { return HNDraft.checkClaim(JSON.parse(raw), facts); } catch (e) {
                   reason = e instanceof SyntaxError ? 'the reply was not valid JSON' : e.message;
                   if (n >= attempts) throw AiError('invalid', 'The model\'s answer was rejected ' + attempts + ' times: ' + reason + '.');
                   return attempt(n + 1);
@@ -108,5 +113,5 @@
     });
   }
 
-  return { OPTIONS: OPTIONS, ATTEMPTS: ATTEMPTS, AiError: AiError, availability: availability, writeDraft: writeDraft };
+  return { OPTIONS: OPTIONS, ATTEMPTS: ATTEMPTS, AiError: AiError, availability: availability, writeClaim: writeClaim, MAX_INSTRUCTIONS: MAX_INSTRUCTIONS };
 });

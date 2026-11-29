@@ -24,9 +24,9 @@ def test_golden_cases_cover_the_edges():
     for wanted in ("empty", "forks_only", "only_five_languages", "no_overlap", "score_is_capped_at_100", "ties_go_to_the_newer_post",
                    "limit_zero", "aliases_golang_k8s_postgres", "language_beats_topic_of_the_same_name"):
         assert wanted in names
-    for wanted in ("valid", "four_lines", "unknown_comment_id", "claim_line_cites_nothing", "repo_not_named", "company_posted_it", "text_301_characters"):
+    for wanted in ("valid", "four_lines", "unknown_comment_id", "claim_line_cites_nothing", "repo_not_named", "company_posted_it", "text_301_characters", "ids_on_the_first_line", "all_comments_on_every_line"):
         assert wanted in names  # the draft rules
-    assert made["prompt"]["system_prompt"] and len(made["prompt"]["cases"]) >= 2 and made["repo_cases"]
+    assert len(made["prompt"]["cases"]) >= 2 and made["repo_cases"]
     capped = next(c for c in made["score_cases"] if c["name"] == "score_is_capped_at_100")
     assert capped["expected"]["score"] == 100
 

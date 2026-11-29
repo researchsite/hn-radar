@@ -16,7 +16,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from hnradar.draft.schema import ModelDraft
-from hnradar.draft.write import SYSTEM_PROMPT, _check, facts_prompt
+from hnradar.draft.write import _check, facts_prompt
 from hnradar.fingerprint import build_profile
 from hnradar.match import score_job, top_matches
 from hnradar.models import Job, Match, Profile
@@ -184,7 +184,10 @@ def draft_cases() -> list[dict]:
     cases = {
         "valid": {"lines": good},
         "valid_with_extra_fields": {"lines": [{**line, "extra": 1} for line in good], "other": True},
-        "valid_ids_on_other_lines": {"lines": with_line(2, comment_ids=[902])},
+        "ids_on_the_repo_line": {"lines": with_line(2, comment_ids=[902])},
+        "ids_on_the_first_line": {"lines": with_line(0, comment_ids=[901])},
+        "ids_on_the_last_line": {"lines": with_line(4, comment_ids=[901])},
+        "all_comments_on_every_line": {"lines": [{**line, "comment_ids": [901, 902]} for line in good]},
         "valid_missing_comment_ids_means_none": {"lines": [{"text": line["text"]} if n != 1 else line for n, line in enumerate(good)]},
         "valid_repo_in_other_case": {"lines": with_line(2, text="My repo FASTQ is a job queue.")},
         "valid_exactly_300_characters": {"lines": with_line(3, text="x" * 300)},
@@ -218,7 +221,7 @@ def draft_cases() -> list[dict]:
 
 
 def prompt_cases() -> dict:
-    """The system prompt and the user turn sent to the model: the browser must send the same facts."""
+    """The user turn sent to a model: the browser must send the same facts."""
     cited = [{"id": 901, "text": "It crashed for me"}, {"id": 902, "text": "Same here " + "é" * 600}]
     facts = [
         {"name": "with_language_and_description", "username": "octo", "company": "Acme", "domain": "acme.com",
@@ -228,7 +231,7 @@ def prompt_cases() -> dict:
     ]
     for f in facts:
         f["expected"] = facts_prompt(f["username"], f["company"], f["domain"], f["repo"], f["problem"], f["cited"])
-    return {"system_prompt": SYSTEM_PROMPT, "cases": facts}
+    return {"cases": facts}
 
 
 def repo_cases() -> list[dict]:

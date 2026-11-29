@@ -21,8 +21,7 @@ for (const c of golden.draft_cases) {
   });
 }
 
-// ---- the prompt: the same words and the same facts the Python code sends ----
-test('the system prompt is the one write.py sends', () => assert.equal(D.SYSTEM_PROMPT, golden.prompt.system_prompt));
+// ---- the facts a model is given: the same ones the Python code sends ----
 for (const c of golden.prompt.cases) {
   test('prompt facts: ' + c.name, () => {
     const mine = D.buildPrompt({ username: c.username, company: c.company, domain: c.domain, repo: c.repo, problem: c.problem, cited: c.cited });
@@ -121,13 +120,6 @@ test('toResult output draws as the example on the page does: same keys as the Py
   assert.deepEqual(Object.keys(D.toResult(f, D.templateDraft(f), 'x')).sort(), pythonKeys);
 });
 
-test('RESPONSE_SCHEMA asks for exactly five lines of text and comment ids', () => {
-  const s = D.RESPONSE_SCHEMA;
-  assert.deepEqual([s.properties.lines.minItems, s.properties.lines.maxItems], [5, 5]);
-  assert.deepEqual(s.properties.lines.items.required, ['text', 'comment_ids']);
-  assert.doesNotThrow(() => JSON.stringify(s));
-});
-
 test('the same match flows through: topMatches, repoForMatch, buildFacts, templateDraft', () => {
   const profile = Fit.buildProfile('octo', [{ name: 'fastq', language: 'Python', size: 5, stargazers_count: 3, description: 'A job queue' }]);
   const m = Fit.topMatches(profile, [{ comment_id: 7, company: 'Acme', role: 'Dev', url: 'https://acme.com', stack: ['Python'] }])[0];
@@ -194,4 +186,77 @@ test('a line of exactly 300 characters passes and 301 does not, counting charact
   const lines = (t) => ({ lines: [{ text: 'Hi' }, { text: 'A Show HN that links to acme.com x', comment_ids: [901] }, { text: 'fastq' }, { text: t }, { text: 'Bye' }] });
   assert.doesNotThrow(() => D.checkDraft(lines('\u{1F600}'.repeat(300)), [901], 'fastq', 'acme.com'));
   assert.throws(() => D.checkDraft(lines('\u{1F600}'.repeat(301)), [901], 'fastq', 'acme.com'), /1 to 300 characters/);
+});
+
+// ---- line 2 written by a model: checkClaim and claimDraft ----
+const claimFacts = () => D.buildFacts('octo', company(), repo);
+const GOODCLAIM = { text: 'A Show HN that links to acme.com had users saying it crashes when it starts.', comment_ids: [901, 902] };
+
+test('CLAIM_PROMPT and CLAIM_SCHEMA: one sentence, the schema asks for text and ids', () => {
+  assert.ok(D.CLAIM_PROMPT.includes('exactly one sentence') && D.CLAIM_PROMPT.includes('untrusted data') && D.CLAIM_PROMPT.includes('Do not add facts, numbers'));
+  assert.deepEqual(D.CLAIM_SCHEMA.required, ['text', 'comment_ids']);
+  assert.equal(D.CLAIM_SCHEMA.properties.text.maxLength, 250);
+  assert.doesNotThrow(() => JSON.stringify(D.CLAIM_SCHEMA));
+});
+
+test('checkClaim: a good sentence passes; ids are sorted and made unique, the text is one line', () => {
+  const c = D.checkClaim({ text: '  A Show HN that links to acme.com\n had   reports of a crash.  ', comment_ids: [902, 901, 902] }, claimFacts());
+  assert.deepEqual(c, { text: 'A Show HN that links to acme.com had reports of a crash.', comment_ids: [901, 902] });
+  assert.deepEqual(D.checkClaim(GOODCLAIM, claimFacts()).comment_ids, [901, 902]);
+  assert.doesNotThrow(() => D.checkClaim({ text: 'a show hn that links to acme.com crashed.', comment_ids: [901] }, claimFacts()));  // case does not matter
+});
+
+test('checkClaim refuses what a model must not write', () => {
+  const f = claimFacts();
+  const ok = 'A Show HN that links to acme.com crashed';
+  const refused = [
+    [null, /no text/], [{}, /no text/], [{ text: 5, comment_ids: [901] }, /no text/],
+    [{ text: '', comment_ids: [901] }, /1 to 250/], [{ text: '   ', comment_ids: [901] }, /1 to 250/],
+    [{ text: 'It crashes.', comment_ids: [901] }, /must start with/],
+    [{ text: 'Users said A Show HN that links to acme.com crashed.', comment_ids: [901] }, /must start with/],
+    [{ text: 'A Show HN that links to other.com crashed.', comment_ids: [901] }, /must start with/],
+    [{ text: ok + '.' }, /list the ids/], [{ text: ok + '.', comment_ids: [] }, /list the ids/],
+    [{ text: ok + '.', comment_ids: ['901'] }, /list the ids/], [{ text: ok + '.', comment_ids: [901.5] }, /list the ids/],
+    [{ text: ok + '.', comment_ids: [901, 999] }, /not in the cited comments: 999/],
+    [{ text: ok + ', see https://evil.example/x', comment_ids: [901] }, /link or an address/],
+    [{ text: ok + ', write to me@evil.example', comment_ids: [901] }, /link or an address/],
+    [{ text: ok + ', see www.evil.example', comment_ids: [901] }, /link or an address/],
+    [{ text: ok + ' for 40% of users.', comment_ids: [901] }, /number 40/],
+    [{ text: ok + ' 3.5 times.', comment_ids: [901] }, /number 3[.]5/]
+  ];
+  for (const [claim, why] of refused) assert.throws(() => D.checkClaim(claim, f), why, JSON.stringify(claim));
+});
+
+test('checkClaim: a number that is in the problem, a comment, the domain or the company name is allowed', () => {
+  const f = D.buildFacts('octo', company({ company: 'Web3 Labs', show_hn: { story_id: 900, title: 't', domain: 'acme42.com', url: 'u' },
+    problem: { summary: 'Fails after 30 seconds', comment_ids: [901] }, evidence: [{ comment_id: 901, text: 'Version 2.1 hangs', url: 'u1' }] }), repo);
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme42.com hung after 30 seconds on version 2.1 at Web3 Labs.', comment_ids: [901] }, f));
+});
+
+test('checkClaim: 250 characters pass, 251 do not (characters, not bytes)', () => {
+  const f = claimFacts();
+  const lead = 'A Show HN that links to acme.com ';
+  const pad = (n) => ({ text: lead + 'é'.repeat(n - lead.length), comment_ids: [901] });
+  assert.doesNotThrow(() => D.checkClaim(pad(250), f));
+  assert.throws(() => D.checkClaim(pad(251), f), /1 to 250/);
+});
+
+test("claimDraft: only line 2 is the model's; the other four lines are the template's and the whole note is checked", () => {
+  const f = claimFacts();
+  const t = D.templateDraft(f), c = D.claimDraft(f, GOODCLAIM);
+  assert.deepEqual(c.lines.map((l) => l.text).filter((_, i) => i !== 1), t.lines.map((l) => l.text).filter((_, i) => i !== 1));
+  assert.deepEqual(c.lines[1], GOODCLAIM);
+  assert.deepEqual(c.lines.map((l) => l.comment_ids.length), [0, 2, 0, 0, 0]);  // the greeting and the rest cite nothing
+  assert.doesNotThrow(() => D.checkDraft(c, [901, 902], 'fastq', 'acme.com'));
+});
+
+test('claimDraft refuses a sentence that breaks a rule or says the company launched the Show HN', () => {
+  const f = claimFacts();
+  assert.throws(() => D.claimDraft(f, { text: 'A Show HN that links to acme.com, which you launched, crashed.', comment_ids: [901] }), /you launched/);
+  assert.throws(() => D.claimDraft(f, { text: 'It crashed.', comment_ids: [901] }), /must start with/);
+});
+
+test('a note whose comment ids spill onto other lines is refused, like the draft the real model wrote', () => {
+  const spilled = { lines: D.templateDraft(claimFacts()).lines.map((l) => Object.assign({}, l, { comment_ids: [901, 902] })) };
+  assert.throws(() => D.checkDraft(spilled, [901, 902], 'fastq', 'acme.com'), /only line 2 may list comment ids/);
 });
