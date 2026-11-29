@@ -170,32 +170,56 @@ _NOT_A_NAME = re.compile(r"^(?:apply(?:\s+(?:here|now|below))?|click here|see be
 
 
 # A role said in a sentence, not in a header (issue 78). Two tight shapes, both measured on a real thread:
-# 1) "X is hiring a computer vision engineer, enterprise account representative, and sales rep": the first listed item of at least two
-#    words (so a bare "engineers" stays unknown) that holds a role word and is at most 60 characters;
-# 2) "UNICEF - REMOTE backend dev - Digital Inclusion": the second part of a spaced-dash header, when it is a short role phrase.
-# A wrong role is worse than none, so anything else stays None.
+# 1) "X is hiring a computer vision engineer, enterprise account representative, and sales rep" (also "are hiring", "hiring for"): the first
+#    listed item that is a job title (see _ROLE_HEAD), of at least two words and at most 60 characters, so a bare "engineers" stays unknown;
+# 2) "UNICEF - REMOTE backend dev - Digital Inclusion": the second part of a spaced-dash header whose first part is a short name (at most four
+#    words), when that part is a job title. This one has no "is hiring" in it; it is in because the ticket names UNICEF, and on the November
+#    thread it gave a role to that post only.
+# A wrong role is worse than none, so anything else stays None: an item must END in a job noun, so a team ("Engineering team", "our engineering
+# team") is not a role, and a title is not split inside ("research and development engineer" stays one role).
 _HIRING_PHRASE = re.compile(r"\b(?:is|are)\s+hiring\s+(?:for\s+)?(?:an?\s+)?(?P<phrase>[^.!?\n]{1,160})", re.I)
 _PHRASE_END = re.compile(r"\s+(?:to|who|for|in|at|across|based|with|on|near|from)\s+|\s+[-–—]\s+|[;:]", re.I)
-_LIST_SEP = re.compile(r",\s*(?:and\s+)?|\s+and\s+|\s*&\s*", re.I)
 _DASH = re.compile(r"\s+[-–—]\s+")
 _PLACE_PREFIX = re.compile(r"^(?:remote|on-?site|hybrid)\s+", re.I)
+_ROLE_HEAD = re.compile(
+    r"(?:engineers?|developers?|devs?|designers?|scientists?|analysts?|managers?|architects?|recruiters?|researchers?|administrators?|"
+    r"consultants?|technicians?|officers?|directors?|leads?|interns?|sourcers?|devops|sre|founders?|cto|"
+    r"(?:multiple|several)(?:\s+senior)?\s+(?:roles|positions))$",
+    re.I,
+)
+
+
+def _clean_item(item: str) -> str:
+    return _PLACE_PREFIX.sub("", re.sub(r"\s*\([^)]*\)", "", item)).strip()
 
 
 def _role_item(item: str) -> str | None:
-    item = _PLACE_PREFIX.sub("", re.sub(r"\s*\([^)]*\)", "", item)).strip()
-    return item if len(item.split()) >= 2 and len(item) <= 60 and _ROLE.search(item) else None
+    item = _clean_item(item)
+    return item if len(item.split()) >= 2 and len(item) <= 60 and _ROLE_HEAD.search(item) else None
+
+
+def _role_items(phrase: str) -> list[str]:
+    """The items of a list of roles. A comma separates items; "and" or "&" does only when a job title stands on both sides of it."""
+    items = []
+    for part in re.split(r",\s*(?:and\s+)?", phrase):
+        pieces = re.split(r"\s+(?:and|&)\s+", part)
+        if len(pieces) > 1 and all(_ROLE_HEAD.search(_clean_item(piece)) for piece in pieces):
+            items.extend(pieces)
+        else:
+            items.append(part)
+    return items
 
 
 def _prose_role(first_line: str) -> str | None:
     hiring = _HIRING_PHRASE.search(first_line)
     if hiring:
         phrase = _PHRASE_END.split(hiring.group("phrase"), maxsplit=1)[0]
-        for item in _LIST_SEP.split(phrase):
+        for item in _role_items(phrase):
             role = _role_item(item)
             if role:
                 return role
     parts = _DASH.split(first_line)
-    if len(parts) >= 2 and "(" not in parts[0][-1:]:
+    if len(parts) >= 2 and len(parts[0].split()) <= 4:
         return _role_item(parts[1])
     return None
 

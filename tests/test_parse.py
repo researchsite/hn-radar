@@ -469,3 +469,27 @@ def test_a_role_in_a_hiring_sentence_or_a_dash_header_is_found(first_line, role)
 )
 def test_a_prose_post_without_a_clear_role_phrase_keeps_role_none(first_line):
     assert parse_comment(1, first_line).role is None
+
+
+# ---- issue 78, local review: a role must end in a job noun, and a title is not split inside ----
+
+@pytest.mark.parametrize(
+    "first_line",
+    [
+        "Acme - Engineering team - Backend Engineer",  # a team is not a role (and the third part is not read)
+        "Acme is hiring for our engineering team",
+        "Acme is hiring an engineering team lead's friends",
+        "The Very Long Company Name Inc - Backend Engineer - Remote",  # a first part of more than four words is not a short name
+    ],
+)
+def test_a_team_or_a_long_header_is_not_a_prose_role(first_line):
+    assert parse_comment(1, first_line).role is None
+
+
+def test_a_job_title_with_and_inside_stays_one_role():
+    assert parse_comment(1, "Acme is hiring a research and development engineer in Berlin").role == "research and development engineer"
+
+
+def test_two_titles_joined_by_and_are_two_items_and_the_first_wins():
+    assert parse_comment(1, "Acme is hiring a backend engineer and a data scientist").role == "backend engineer"
+    assert parse_comment(1, "Acme is hiring engineers and cloud solution architects").role == "cloud solution architects"
