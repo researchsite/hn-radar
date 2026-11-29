@@ -22,6 +22,7 @@
   'use strict';
 
   var ATTEMPTS = 2;             // the same as the Python client
+  var AVAILABILITY_TIMEOUT_MS = 15000;  // the browser's own answer to "can this computer run the model"
   var MAX_INSTRUCTIONS = 4000;  // characters of edited instructions; the facts and the answer must fit the model's window too
   var TIMEOUT_MS = 120000;      // for each answer; it starts when the session exists, so a first download is never counted in it
   var CREATE_TIMEOUT_MS = 1800000;  // 30 minutes for starting the session, which includes the first download (progress is shown); Clear cancels sooner
@@ -37,14 +38,19 @@
 
   // 'unsupported' (this browser has no such API), 'unavailable' (it has, but this computer cannot run it),
   // 'downloadable', 'downloading' or 'available'.
-  function availability(api) {
+  // A browser that never answers is 'unavailable' after AVAILABILITY_TIMEOUT_MS: the page never waits for it for ever.
+  function availability(api, timeoutMs) {
     if (!api || typeof api.availability !== 'function') return Promise.resolve('unsupported');
-    return Promise.resolve().then(function () { return api.availability(OPTIONS); }).then(function (state) {
+    var limit = timeoutMs === undefined ? AVAILABILITY_TIMEOUT_MS : timeoutMs, timer = null;
+    var ask = Promise.resolve().then(function () { return api.availability(OPTIONS); }).then(function (state) {
       return ['unavailable', 'downloadable', 'downloading', 'available'].indexOf(state) === -1 ? 'unavailable' : state;
     }, function () { return 'unavailable'; });
+    if (!(limit > 0)) return ask;
+    var wait = new Promise(function (resolve) { timer = setTimeout(function () { resolve('unavailable'); }, limit); });
+    return Promise.race([ask, wait]).then(function (v) { clearTimeout(timer); return v; });
   }
 
-  // opts: { instructions, signal, onProgress(fraction 0..1), userActive (boolean: a click or key press is in progress), timeoutMs, createTimeoutMs, attempts }
+  // opts: { instructions, signal, onProgress(fraction 0..1), userActive (boolean, or a function that says now whether a click or key press is in progress), timeoutMs, createTimeoutMs, availabilityTimeoutMs, attempts }
   // Resolves to { text, comment_ids } (checked). Rejects with an AiError; the session is always destroyed.
   function writeClaim(api, facts, opts) {
     opts = opts || {};
@@ -54,9 +60,11 @@
     var instructions = typeof opts.instructions === 'string' && opts.instructions.trim() ? opts.instructions.trim() : HNDraft.CLAIM_PROMPT;
     if (instructions.length > MAX_INSTRUCTIONS) return Promise.reject(AiError('instructions', 'The instructions are longer than ' + MAX_INSTRUCTIONS + ' characters.'));
 
-    return availability(api).then(function (state) {
+    return availability(api, opts.availabilityTimeoutMs).then(function (state) {
       if (state === 'unsupported' || state === 'unavailable') throw AiError('unavailable', state === 'unsupported' ? 'This browser has no built-in model.' : 'This computer cannot run the built-in model.');
-      if ((state === 'downloadable' || state === 'downloading') && !opts.userActive) throw AiError('needs_gesture', 'The model has to be downloaded first. Click the button again to start it.');
+      // read now, when the session is about to be made: a click is "active" for a few seconds only, and create() needs it for a download
+      var active = typeof opts.userActive === 'function' ? !!opts.userActive() : !!opts.userActive;
+      if ((state === 'downloadable' || state === 'downloading') && !active) throw AiError('needs_gesture', 'The model has to be downloaded first. Click the button again to start it.');
       if (outer && outer.aborted) throw AiError('aborted', 'Stopped.');
 
       var ctl = new AbortController(), timedOut = '', timer = null, session = null;

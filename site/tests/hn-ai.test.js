@@ -219,6 +219,29 @@ test('a cancel after a good answer changes nothing and leaves no listener behind
   assert.equal(out.comment_ids[0], 901);
 });
 
+test('availability that never answers is "unavailable" after its limit, so nothing waits for ever', async () => {
+  const api = { availability: () => new Promise(() => {}) };
+  assert.equal(await AI.availability(api, 30), 'unavailable');
+  await assert.rejects(AI.writeClaim(api, facts, { availabilityTimeoutMs: 30 }), code('unavailable'));
+  assert.equal(await AI.availability(fakeApi(), 30), 'available');  // a quick answer is not cut
+});
+
+test('the click window is read when the session is made, not remembered: a function is asked after availability', async () => {
+  const order = [];
+  const api = fakeApi({ state: 'downloadable' });
+  const avail = api.availability, create = api.create;
+  api.availability = async (o) => { const r = await avail(o); order.push('availability'); return r; };
+  api.create = async (o) => { order.push('create'); return create(o); };
+  const out = await AI.writeClaim(api, facts, { userActive: () => { order.push('asked'); return true; } });
+  assert.equal(out.comment_ids[0], 901);
+  assert.deepEqual(order, ['availability', 'asked', 'create']);
+  const expired = fakeApi({ state: 'downloadable' });
+  await assert.rejects(AI.writeClaim(expired, facts, { userActive: () => false }), code('needs_gesture'));
+  assert.equal(expired.createCalls.length, 0);
+  const downloaded = fakeApi({ state: 'available' });
+  await AI.writeClaim(downloaded, facts, { userActive: () => { throw new Error('must not be needed'); } }).catch(() => {});  // a downloaded model: the answer does not depend on the click
+});
+
 test('the accepted sentence makes a note that passes every rule', async () => {
   const out = await AI.writeClaim(fakeApi(), facts, {});
   const note = D.claimDraft(facts, out);

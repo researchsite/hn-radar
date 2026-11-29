@@ -1,6 +1,7 @@
 """Write a five-line outreach draft with a model. Every claim about users cites a comment (rule 1)."""
 
 import json
+import re
 
 from pydantic import ValidationError
 
@@ -40,7 +41,7 @@ def _check(draft: ModelDraft, known: set[int], repo: str, domain: str) -> None:
         raise ValueError(f"line {CLAIM_LINE + 1}, which states what users reported, cites no comment")
     if any(line.comment_ids for n, line in enumerate(draft.lines) if n != CLAIM_LINE):  # a greeting that "cites" six comments is noise
         raise ValueError(f"only line {CLAIM_LINE + 1} may list comment ids; leave them empty on every other line")
-    if f"a show hn that links to {domain}" not in draft.lines[CLAIM_LINE].text.lower():
+    if not re.search(rf"a show hn that links to {re.escape(domain)}(?![\w-])(?!\.\w)", draft.lines[CLAIM_LINE].text.lower()):
         raise ValueError(f"line {CLAIM_LINE + 1} must say 'A Show HN that links to {domain}'")
     text = " ".join(line.text for line in draft.lines).lower()
     if repo.lower() not in text:

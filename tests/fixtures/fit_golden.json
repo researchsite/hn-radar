@@ -4288,6 +4288,150 @@
    "valid": false
   },
   {
+   "name": "claim_line_for_a_longer_domain",
+   "draft": {
+    "lines": [
+     {
+      "text": "Hello Acme, I am octo.",
+      "comment_ids": []
+     },
+     {
+      "text": "A Show HN that links to acme.com.evil got a crash report.",
+      "comment_ids": [
+       901
+      ]
+     },
+     {
+      "text": "My repo fastq is a job queue written in Python.",
+      "comment_ids": []
+     },
+     {
+      "text": "I would start by reproducing the crash.",
+      "comment_ids": []
+     },
+     {
+      "text": "Would you be open to a short conversation?",
+      "comment_ids": []
+     }
+    ]
+   },
+   "known": [
+    901,
+    902
+   ],
+   "repo": "fastq",
+   "domain": "acme.com",
+   "valid": false
+  },
+  {
+   "name": "claim_line_for_a_domain_that_continues",
+   "draft": {
+    "lines": [
+     {
+      "text": "Hello Acme, I am octo.",
+      "comment_ids": []
+     },
+     {
+      "text": "A Show HN that links to acme.community got a crash report.",
+      "comment_ids": [
+       901
+      ]
+     },
+     {
+      "text": "My repo fastq is a job queue written in Python.",
+      "comment_ids": []
+     },
+     {
+      "text": "I would start by reproducing the crash.",
+      "comment_ids": []
+     },
+     {
+      "text": "Would you be open to a short conversation?",
+      "comment_ids": []
+     }
+    ]
+   },
+   "known": [
+    901,
+    902
+   ],
+   "repo": "fastq",
+   "domain": "acme.com",
+   "valid": false
+  },
+  {
+   "name": "valid_claim_line_ends_with_the_domain",
+   "draft": {
+    "lines": [
+     {
+      "text": "Hello Acme, I am octo.",
+      "comment_ids": []
+     },
+     {
+      "text": "A Show HN that links to acme.com.",
+      "comment_ids": [
+       901
+      ]
+     },
+     {
+      "text": "My repo fastq is a job queue written in Python.",
+      "comment_ids": []
+     },
+     {
+      "text": "I would start by reproducing the crash.",
+      "comment_ids": []
+     },
+     {
+      "text": "Would you be open to a short conversation?",
+      "comment_ids": []
+     }
+    ]
+   },
+   "known": [
+    901,
+    902
+   ],
+   "repo": "fastq",
+   "domain": "acme.com",
+   "valid": true
+  },
+  {
+   "name": "valid_claim_line_domain_then_comma",
+   "draft": {
+    "lines": [
+     {
+      "text": "Hello Acme, I am octo.",
+      "comment_ids": []
+     },
+     {
+      "text": "A Show HN that links to acme.com, which crashes on start.",
+      "comment_ids": [
+       901
+      ]
+     },
+     {
+      "text": "My repo fastq is a job queue written in Python.",
+      "comment_ids": []
+     },
+     {
+      "text": "I would start by reproducing the crash.",
+      "comment_ids": []
+     },
+     {
+      "text": "Would you be open to a short conversation?",
+      "comment_ids": []
+     }
+    ]
+   },
+   "known": [
+    901,
+    902
+   ],
+   "repo": "fastq",
+   "domain": "acme.com",
+   "valid": true
+  },
+  {
    "name": "repo_not_named",
    "draft": {
     "lines": [

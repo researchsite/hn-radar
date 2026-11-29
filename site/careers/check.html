@@ -390,15 +390,19 @@
     model.hidden = !modelOn();
     modelButtons.push(model);
     var running = null;
-    var start = function (useModel, active) { if (running) running.abort(); running = makeDraft(f, out, status, useModel, active); };
-    write.addEventListener('click', function () { start(false, false); });
-    model.addEventListener('click', function () { start(true, !!(navigator.userActivation && navigator.userActivation.isActive)); });  // read before any await: a click is "active" for a few seconds
+    var start = function (useModel) { if (running) running.abort(); running = makeDraft(f, out, status, useModel); };
+    write.addEventListener('click', function () { start(false); });
+    model.addEventListener('click', function () { start(true); });
     box.appendChild(el('p', { className: 'rw-hn-actions' }, [write, model, status]));
     box.appendChild(out);
     return box;
   }
 
-  function makeDraft(f, out, status, useModel, userActive) {
+  // A click is "active" for a few seconds only, and the browser needs it to start a model download: so it is asked
+  // again at the moment the session is made, not remembered from the click.
+  function clickIsActive() { return !!(navigator.userActivation && navigator.userActivation.isActive); }
+
+  function makeDraft(f, out, status, useModel) {
     var mine = gen, c = new AbortController();
     drafts.add(c);
     var done = function () { drafts.delete(c); };
@@ -420,23 +424,21 @@
 
     var instructions = $('ck-ai-prompt') ? $('ck-ai-prompt').value : '';
     var keep = function (why) { shown(template, 'a fixed template', why); };
-    status.textContent = 'Checking for the built-in model\u2026';
-    HNAi.availability(window.LanguageModel).then(function (state) {
-      if (!live()) return null;
-      if (state === 'unsupported' || state === 'unavailable') { keep((state === 'unsupported' ? 'This browser has no built-in model' : 'This computer cannot run the built-in model') + ', so the note stays as the template wrote it.'); return null; }
-      status.textContent = state === 'available' ? 'The built-in model is rewording line 2, on this computer. This can take a minute\u2026' : 'The built-in model has to be downloaded first (several GB). Starting\u2026';
-      return HNAi.writeClaim(window.LanguageModel, f, { instructions: instructions, signal: c.signal, userActive: userActive, onProgress: function (p) { if (live()) status.textContent = 'Downloading the built-in model\u2026 ' + Math.round(p * 100) + '%'; } })
-        .then(function (claim) {
-          var checked;
-          try { checked = HNDraft.claimDraft(f, claim); } catch (e) { keep('The built-in model\'s sentence did not pass the checks (' + clean(e.message) + '), so the note stays as the template wrote it.'); return; }
-          shown(checked, 'a fixed template, with line 2 written by the Chrome built-in model on this computer');
-        }, function (e) {
-          if (!live() || (e && e.code === 'aborted')) return;
-          keep(e && e.code === 'needs_gesture' ? 'The built-in model has to be downloaded first: click the button again to start it. For now the note stays as the template wrote it.'
-            : e && e.code === 'instructions' ? clean(e.message) + ' The note stays as the template wrote it.'
-            : 'The built-in model did not give a sentence that passes the checks (' + clean(String(e && e.message || e)) + '), so the note stays as the template wrote it.');
-        });
-    }).then(done, done);
+    if (!modelOn()) { keep('This browser has no built-in model, so the note stays as the template wrote it.'); done(); return c; }  // the button is hidden then; belt and braces
+    status.textContent = modelState === 'available' ? 'The built-in model is rewording line 2, on this computer. This can take a minute\u2026' : 'The built-in model has to be downloaded first (several GB). Starting\u2026';
+    HNAi.writeClaim(window.LanguageModel, f, { instructions: instructions, signal: c.signal, userActive: clickIsActive, onProgress: function (p) { if (live()) status.textContent = 'Downloading the built-in model\u2026 ' + Math.round(p * 100) + '%'; } })
+      .then(function (claim) {
+        if (!live()) return;
+        var checked;
+        try { checked = HNDraft.claimDraft(f, claim); } catch (e) { keep('The built-in model\'s sentence did not pass the checks (' + clean(e.message) + '), so the note stays as the template wrote it.'); return; }
+        shown(checked, 'a fixed template, with line 2 written by the Chrome built-in model on this computer');
+      }, function (e) {
+        if (!live() || (e && e.code === 'aborted')) return;
+        keep(e && e.code === 'needs_gesture' ? 'The built-in model has to be downloaded first: click the button again to start it. For now the note stays as the template wrote it.'
+          : e && e.code === 'instructions' ? clean(e.message) + ' The note stays as the template wrote it.'
+          : e && e.code === 'unavailable' ? clean(e.message) + ' The note stays as the template wrote it.'
+          : 'The built-in model did not give a sentence that passes the checks (' + clean(String(e && e.message || e)) + '), so the note stays as the template wrote it.');
+      }).then(done, done);
     return c;
   }
 
@@ -553,7 +555,7 @@
     var companies = matches.map(function (m) {
       var c = HNFit.companyFromMatch(m, signals ? signals.jobs[String(m.job.comment_id)] : null);
       browserCards.add(c);
-      var facts = HNDraft.buildFacts(name, c, HNDraft.repoForMatch(profile, m));
+      var facts = HNDraft.buildFacts(name, c, HNFit.repoForMatch(profile, m));
       if (facts) draftFacts.set(c, facts);
       return c;
     });

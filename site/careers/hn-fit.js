@@ -159,6 +159,15 @@
     return jobs;
   }
 
+  // The profile repo that a match's reasons name (steps.repo_for_match): the first notable repo, in the profile's order,
+  // that a "repo" reason is about; null when there is none. A Set, so no name is ever read off Object.prototype.
+  function repoForMatch(profile, match) {
+    var named = new Set();
+    match.reasons.forEach(function (r) { if (r.kind === 'repo') named.add(r.evidence); });
+    for (var i = 0; i < profile.notable_repos.length; i++) if (named.has(profile.notable_repos[i].name)) return profile.notable_repos[i];
+    return null;
+  }
+
   // ---- signals.json: what `hnradar radar` finds for every job, made once by site/tools/build_signals_data.py ----
   var SIGNAL_STATUSES = ['no_show_hn', 'no_pulse', 'not_enough_signal', 'no_cited_problem', 'ok'];
   function isInt(n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n; }
@@ -213,6 +222,6 @@
 
   return {
     TOP_MATCHES: TOP_MATCHES, norm: norm, buildProfile: buildProfile, scoreJob: scoreJob, topMatches: topMatches, checkJobs: checkJobs,
-    checkSignals: checkSignals, companyFromMatch: companyFromMatch
+    checkSignals: checkSignals, companyFromMatch: companyFromMatch, repoForMatch: repoForMatch
   };
 });

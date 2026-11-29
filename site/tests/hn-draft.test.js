@@ -30,14 +30,6 @@ for (const c of golden.prompt.cases) {
   });
 }
 
-// ---- which repo a match names ----
-for (const c of golden.repo_cases) {
-  test('repo: ' + c.name, () => {
-    const r = D.repoForMatch(c.profile, c.match);
-    assert.equal(r === null ? null : r.name, c.expected);
-  });
-}
-
 // ---- facts and the template ----
 const company = (over) => Object.assign({
   company: 'Acme', pulse_status: 'ok', show_hn: { story_id: 900, title: 'Show HN: Acme', domain: 'acme.com', url: 'u' },
@@ -126,7 +118,7 @@ test('the same match flows through: topMatches, repoForMatch, buildFacts, templa
   const sig = { status: 'ok', show_hn: { story_id: 900, title: 't', domain: 'acme.com', url: 'u' }, problem: { summary: 'It crashes', comment_ids: [901] },
     evidence: [{ comment_id: 901, text: 'crash', url: 'u1' }] };
   const c = Fit.companyFromMatch(m, sig);
-  const f = D.buildFacts('octo', c, D.repoForMatch(profile, m));
+  const f = D.buildFacts('octo', c, Fit.repoForMatch(profile, m));
   assert.equal(f.repo.name, 'fastq');
   assert.doesNotThrow(() => D.templateDraft(f));
 });
@@ -259,4 +251,47 @@ test('claimDraft refuses a sentence that breaks a rule or says the company launc
 test('a note whose comment ids spill onto other lines is refused, like the draft the real model wrote', () => {
   const spilled = { lines: D.templateDraft(claimFacts()).lines.map((l) => Object.assign({}, l, { comment_ids: [901, 902] })) };
   assert.throws(() => D.checkDraft(spilled, [901, 902], 'fastq', 'acme.com'), /only line 2 may list comment ids/);
+});
+
+// ---- what Qodo's review of the first version found (PR 74 local review) ----
+test('checkClaim and checkDraft: the domain must end where the sentence says it does', () => {
+  const f = claimFacts();
+  for (const text of ['A Show HN that links to acme.com.evil crashed.', 'A Show HN that links to acme.community crashed.', 'A Show HN that links to acme.com-x crashed.']) {
+    assert.throws(() => D.checkClaim({ text, comment_ids: [901] }, f), /must start with/, text);
+  }
+  for (const text of ['A Show HN that links to acme.com.', 'A Show HN that links to acme.com, which crashes.', 'A Show HN that links to acme.com crashed.']) {
+    assert.doesNotThrow(() => D.checkClaim({ text, comment_ids: [901] }, f), text);
+  }
+});
+
+test('checkClaim: a number must be a whole number of the facts, not part of one', () => {
+  const f = D.buildFacts('octo', company({ problem: { summary: 'It threw 500 errors', comment_ids: [901] }, evidence: [{ comment_id: 901, text: 'Got 500 errors', url: 'u' }] }), repo);
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com threw 500 errors.', comment_ids: [901] }, f));
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com threw 5 errors.', comment_ids: [901] }, f), /number 5/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com threw 50 errors.', comment_ids: [901] }, f), /number 50/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com threw 5000 errors.', comment_ids: [901] }, f), /number 5000/);
+});
+
+test('checkClaim: a sentence that adds claims the facts do not make is refused, a rewording is accepted', () => {
+  const f = claimFacts();  // problem "It crashes on start"; comments "It crashed for me", "Same here"
+  const wonderful = { text: 'A Show HN that links to acme.com is wonderful and supports rocket companies.', comment_ids: [901] };
+  assert.throws(() => D.checkClaim(wonderful, f), /words that are in neither the problem nor the comments: wonderful, supports, rocket, companies/);
+  // inflected forms of words in the facts are fine: crashes/crashed/crashing, starts/started
+  for (const text of ['A Show HN that links to acme.com crashed when users started it.', 'A Show HN that links to acme.com had users saying it keeps crashing.']) {
+    assert.doesNotThrow(() => D.checkClaim({ text, comment_ids: [901] }, f), text);
+  }
+  // up to two words of its own are tolerated (a heuristic: a model must be able to reword)
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com had users saying it unexpectedly crashes immediately.', comment_ids: [901] }, f));
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com had users saying it unexpectedly crashes immediately, repeatedly.', comment_ids: [901] }, f), /repeatedly/);
+});
+
+test('a blank problem summary gives no facts and so no note', () => {
+  for (const summary of ['', '   ', '\n\t']) assert.equal(D.buildFacts('octo', company({ problem: { summary, comment_ids: [901] } }), repo), null);
+});
+
+test('the example draft on the page passes checkDraft', () => {
+  const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'site', 'careers', 'check.html'), 'utf8').match(/<script type="application\/json" id="ck-example-data">([\s\S]*?)<\/script>/)[1]);
+  const c = ex.companies.find((x) => x.draft);
+  const d = c.draft;
+  assert.doesNotThrow(() => D.checkDraft({ lines: d.lines }, d.evidence.map((e) => e.comment_id), d.repo, d.domain));
 });

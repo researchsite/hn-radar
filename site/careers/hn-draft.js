@@ -26,6 +26,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  var MAX_EXTRA_WORDS = 2;  // words of a model's sentence that may be in neither the problem nor the comments
   var LINES = 5, MAX_LINE_CHARS = 300, CLAIM_LINE = 1, MAX_CLAIM_CHARS = 250, MAX_EVIDENCE_CHARS = 300, MAX_COMMENT_CHARS = 500;
   // Rule 9: a story that links to a company's domain is not shown to be the company's own.
   var FORBIDDEN = ['your show hn', 'their show hn', 'you posted', 'you launched', 'you built', 'posted the show hn', 'launched the show hn'];
@@ -52,19 +53,39 @@
   function chars(s) { return Array.from(s).length; }
   function cut(s, max) { var a = Array.from(s); return a.length <= max ? s : a.slice(0, max - 1).join('') + '…'; }
   function oneLine(s) { return String(s).replace(/\s+/g, ' ').trim(); }
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  // "A Show HN that links to <domain>", and the domain must end there: "acme.com.evil" is another domain (write.py does the same).
+  function claimPhrase(domain, anchored) { return new RegExp((anchored ? '^' : '') + 'a show hn that links to ' + escapeRe(domain) + '(?![\\w-])(?!\\.\\w)', 'i'); }
+  function numbersIn(s) { return String(s).match(/\d+(?:[.,]\d+)*/g) || []; }
 
-  // The profile repo that the match reasons name (steps.repo_for_match), or null.
-  function repoForMatch(profile, match) {
-    var named = {};
-    match.reasons.forEach(function (r) { if (r.kind === 'repo') named[r.evidence] = true; });
-    for (var i = 0; i < profile.notable_repos.length; i++) if (named[profile.notable_repos[i].name]) return profile.notable_repos[i];
-    return null;
+  // Words the model may use besides the ones in the problem and the comments: plain function words and the words of
+  // the sentence's own frame. A sentence with more than two other words (four letters or more, after crude stemming)
+  // is refused: the model is there to reword what users said, not to add praise or claims. A heuristic, not a proof.
+  var FRAME_WORDS = ('that this with from have been were they them their there these those which while when where what who whom will would could should ' +
+    'about after again also because before being between both cannot does doesnt dont each into just like many more most much only other over same ' +
+    'some such than then very users user people reported reporting report reports said saying says comment comments commenter commenters ' +
+    'problem problems issue issues show links link thread story post posts').split(' ');
+  function stem(w) {
+    w = w.toLowerCase().replace(/['\u2019]s$/, '');
+    var t = w.replace(/(ing|ed|es|s|ly)$/, '');
+    return t.length >= 4 ? t : w;
+  }
+  function words(s) { return String(s).toLowerCase().match(/[a-z][a-z'\u2019-]*/g) || []; }
+  function unsupportedWords(text, f) {
+    var known = {};
+    FRAME_WORDS.forEach(function (w) { known[stem(w)] = true; });
+    [f.problem, f.domain, f.company].concat(f.cited.map(function (c) { return c.text; })).forEach(function (src) {
+      words(src).forEach(function (w) { known[stem(w)] = true; });
+    });
+    var out = [];
+    words(text).forEach(function (w) { if (w.length >= 4 && !known[stem(w)] && out.indexOf(w) === -1) out.push(w); });
+    return out;
   }
 
   // The facts a model is given and a template is built from. `company` is a radar-shaped company (hn-fit.js
   // companyFromMatch with a signal that is ok); returns null when there is nothing to base a note on.
   function buildFacts(username, company, repo) {
-    if (!company || company.pulse_status !== 'ok' || !company.show_hn || !company.problem || !repo) return null;
+    if (!company || company.pulse_status !== 'ok' || !company.show_hn || !company.problem || !repo || !oneLine(company.problem.summary)) return null;
     return {
       username: username, company: company.company, domain: company.show_hn.domain, story_id: company.show_hn.story_id, repo: repo,
       problem: company.problem.summary, comment_ids: company.problem.comment_ids.slice(),
@@ -101,7 +122,7 @@
     if (unknown.length) bad('comment_ids not in the cited comments: ' + unknown.sort(function (a, b) { return a - b; }).join(', '));
     if (!lines[CLAIM_LINE].comment_ids.length) bad('line ' + (CLAIM_LINE + 1) + ', which states what users reported, cites no comment');
     if (lines.some(function (l, i) { return i !== CLAIM_LINE && l.comment_ids.length; })) bad('only line ' + (CLAIM_LINE + 1) + ' may list comment ids; leave them empty on every other line');
-    if (lines[CLAIM_LINE].text.toLowerCase().indexOf('a show hn that links to ' + domain) === -1) bad('line ' + (CLAIM_LINE + 1) + ' must say \'A Show HN that links to ' + domain + '\'');
+    if (!claimPhrase(domain, false).test(lines[CLAIM_LINE].text)) bad('line ' + (CLAIM_LINE + 1) + ' must say \'A Show HN that links to ' + domain + '\'');
     var text = lines.map(function (l) { return l.text; }).join(' ').toLowerCase();
     if (text.indexOf(repoName.toLowerCase()) === -1) bad('the draft does not name the repo ' + repoName);
     FORBIDDEN.forEach(function (p) { if (text.indexOf(p) !== -1) bad('the draft says \'' + p + '\'; a story that links to a domain may not be the company\'s own'); });
@@ -133,8 +154,7 @@
     if (!isObject(claim) || typeof claim.text !== 'string') bad('the reply has no text');
     var text = oneLine(claim.text);
     if (!text || chars(text) > MAX_CLAIM_CHARS) bad('the sentence must be 1 to ' + MAX_CLAIM_CHARS + ' characters');
-    var start = 'a show hn that links to ' + f.domain;
-    if (text.toLowerCase().indexOf(start) !== 0) bad('the sentence must start with \'A Show HN that links to ' + f.domain + '\'');
+    if (!claimPhrase(f.domain, true).test(text)) bad('the sentence must start with \'A Show HN that links to ' + f.domain + '\'');
     var ids = claim.comment_ids;
     if (!Array.isArray(ids) || !ids.length || !ids.every(isInt)) bad('the sentence must list the ids of its comments');
     var held = f.cited.map(function (c) { return c.id; });
@@ -142,8 +162,11 @@
     if (unknown.length) bad('comment_ids not in the cited comments: ' + unknown.join(', '));
     if (/https?:\/\/|www\.|@/i.test(text)) bad('the sentence must not contain a link or an address');
     FORBIDDEN.forEach(function (p) { if (text.toLowerCase().indexOf(p) !== -1) bad('the sentence says "' + p + '"; a story that links to a domain may not be the company\'s own'); });
-    var allowed = [f.problem, f.domain, f.company].concat(f.cited.map(function (c) { return c.text; })).join(' ');
-    (text.match(/\d+(?:[.,]\d+)*/g) || []).forEach(function (n) { if (allowed.indexOf(n) === -1) bad('the sentence has the number ' + n + ', which is in neither the problem nor the comments'); });
+    var allowedNumbers = {};
+    [f.problem, f.domain, f.company].concat(f.cited.map(function (c) { return c.text; })).forEach(function (src) { numbersIn(src).forEach(function (n) { allowedNumbers[n] = true; }); });
+    numbersIn(text).forEach(function (n) { if (!allowedNumbers[n]) bad('the sentence has the number ' + n + ', which is in neither the problem nor the comments'); });
+    var extra = unsupportedWords(text, f);
+    if (extra.length > MAX_EXTRA_WORDS) bad('the sentence uses words that are in neither the problem nor the comments: ' + extra.join(', '));
     return { text: text, comment_ids: ids.filter(function (id, i) { return ids.indexOf(id) === i; }).sort(function (a, b) { return a - b; }) };
   }
 
@@ -168,7 +191,7 @@
 
   return {
     LINES: LINES, MAX_LINE_CHARS: MAX_LINE_CHARS, MAX_CLAIM_CHARS: MAX_CLAIM_CHARS, CLAIM_PROMPT: CLAIM_PROMPT, CLAIM_SCHEMA: CLAIM_SCHEMA,
-    repoForMatch: repoForMatch, buildFacts: buildFacts, buildPrompt: buildPrompt, checkDraft: checkDraft, templateDraft: templateDraft,
+    buildFacts: buildFacts, buildPrompt: buildPrompt, checkDraft: checkDraft, templateDraft: templateDraft,
     checkClaim: checkClaim, claimDraft: claimDraft, toResult: toResult
   };
 });
