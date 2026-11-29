@@ -17,6 +17,17 @@
   <!-- Analytics (Microsoft Clarity) counts page views and clicks here like on every careers page. Everything a person types or is shown on this page carries data-clarity-mask="True", so Clarity never records it (site rule S2, tests/test_site_pages.py). -->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+  <symbol id="i-match" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11l2 2 4-4"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+</svg>
+
 
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
@@ -24,31 +35,71 @@
 <div id="content" class="rw-hn-wrap rw-ck">
   <div id="hn-pages"></div>
 
-  <header class="ck-hero">
-    <h1>Check yours</h1>
-    <p class="ck-sub">See which companies hiring on Hacker News this month fit your GitHub work, then write them a short note.</p>
+  <!-- After a run: who the result is for, where you are, and a way back. Shown instead of the landing blocks below. -->
+  <div class="ck-after" id="ck-after" hidden>
+    <span class="ck-who"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg> <span id="ck-who" data-clarity-mask="True"></span></span>
     <ol class="ck-steps" id="ck-steps" aria-label="Progress">
       <li class="ck-step is-active" data-step="1" aria-current="step"><span class="ck-dot">1</span><span class="ck-steplabel">Your GitHub</span></li>
       <li class="ck-step" data-step="2"><span class="ck-dot">2</span><span class="ck-steplabel">Your matches</span></li>
       <li class="ck-step" data-step="3"><span class="ck-dot">3</span><span class="ck-steplabel">Your note</span></li>
     </ol>
+    <button type="button" class="ck-startover" id="ck-startover">Start over</button>
+  </div>
+
+  <header class="ck-hero ck-landing">
+    <p class="ck-eyebrow"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg> Free. Runs in your browser.</p>
+    <h1>Find the Hacker News jobs that fit <em>your GitHub work</em></h1>
+    <p class="ck-sub">Type your GitHub username. We read your public repositories, compare them with this month's Who is hiring thread and write you a short note for each company worth contacting.</p>
+    <section class="ck-start" aria-labelledby="ck-start-h">
+      <h2 id="ck-start-h" class="rw-hn-sr">Start with your GitHub username</h2>
+      <form id="ck-form" class="ck-form" novalidate>
+        <label for="ck-user" class="rw-hn-sr">Your GitHub username</label>
+        <span class="ck-field"><svg class="ck-ico ck-at" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg>
+          <input type="text" id="ck-user" data-clarity-mask="True" maxlength="39" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="octocat">
+        </span>
+        <button type="submit" class="ck-go" id="ck-run">Find my matches <svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></button>
+      </form>
+      <p class="ck-alt">
+        <button type="button" class="ck-linkbtn" id="ck-example">Try an example</button>
+        <button type="button" class="ck-linkbtn" id="ck-cli-toggle" aria-expanded="false" aria-controls="ck-cli">Use the command line instead</button>
+        <button type="button" class="ck-linkbtn" id="ck-clear" hidden>Start over</button>
+      </p>
+    </section>
+    <ul class="ck-proof">
+      <li><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> Runs in your browser. Your results are not saved.</li>
+      <li><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg> Only GitHub sees your username. <span id="ck-privacy-info"></span></li>
+      <li><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg> Real comments from Hacker News</li>
+    </ul>
   </header>
 
-  <section class="ck-start" aria-labelledby="ck-start-h">
-    <h2 id="ck-start-h" class="rw-hn-sr">Start with your GitHub username</h2>
-    <form id="ck-form" novalidate>
-      <label for="ck-user" class="ck-label">Your GitHub username</label>
-      <div class="ck-inputrow">
-        <input type="text" id="ck-user" data-clarity-mask="True" maxlength="39" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="octocat">
-        <button type="submit" class="rw-hn-btn rw-hn-btn--solid ck-go" id="ck-run">Find my matches</button>
+  <section class="ck-landing ck-how" aria-labelledby="ck-how-h">
+    <h2 id="ck-how-h">How it works</h2>
+    <ol class="ck-cards">
+      <li class="ck-tilecard"><div class="ck-tile"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg></div><p class="ck-num">Step 1</p><h3>Your GitHub</h3><p>We read the languages and topics of your public repositories. No sign-in.</p></li>
+      <li class="ck-tilecard"><div class="ck-tile"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-match"/></svg></div><p class="ck-num">Step 2</p><h3>Your matches</h3><p>Companies hiring this month are ranked by how well they fit, with the reasons shown.</p></li>
+      <li class="ck-tilecard"><div class="ck-tile"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-note"/></svg></div><p class="ck-num">Step 3</p><h3>Your note</h3><p>A short note you can copy, built from your real work. Edit it before you send.</p></li>
+    </ol>
+  </section>
+
+  <section class="ck-landing ck-sample" aria-labelledby="ck-sample-h">
+    <h2 id="ck-sample-h">What a result looks like</h2>
+    <div class="ck-tilecard ck-sample-card" role="img" aria-label="Example result for a made-up developer: Acme Robotics, 82 percent fit, Python, FastAPI and PostgreSQL, with a short note">
+      <span class="ck-ribbon">Example</span>
+      <div class="ck-sample-head">
+        <div><strong class="ck-sample-co">Acme Robotics</strong><span class="ck-sample-meta">Backend engineer · Remote (EU)</span></div>
+        <div class="ck-sample-fit"><b>82%</b><span>fit with your repos</span></div>
       </div>
-    </form>
-    <p class="ck-trust">Runs in your browser. Only GitHub sees your username. Your results are not saved. <span id="ck-privacy-info"></span></p>
-    <p class="ck-alt">
-      <button type="button" class="ck-linkbtn" id="ck-example">Try an example</button>
-      <button type="button" class="ck-linkbtn" id="ck-cli-toggle" aria-expanded="false" aria-controls="ck-cli">Use the command line instead</button>
-      <button type="button" class="ck-linkbtn" id="ck-clear" hidden>Start over</button>
-    </p>
+      <ul class="ck-sample-chips"><li>Python</li><li>FastAPI</li><li>PostgreSQL</li><li>3 matching repos</li></ul>
+      <p class="ck-sample-note">Hi, I saw your post in this month's Who is hiring. I maintain a FastAPI service with a PostgreSQL backend and would like to talk about the backend role.</p>
+      <div class="ck-sample-foot"><span><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg> Says which writer made the note. Check it before you send.</span><span class="ck-sample-copy"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg> Copy note</span></div>
+    </div>
+  </section>
+
+  <section class="ck-landing ck-faq" aria-labelledby="ck-faq-h">
+    <h2 id="ck-faq-h">Questions</h2>
+    <details><summary>What is sent, and to whom?</summary><p>Only your username goes to GitHub's public API, from your browser. The Hacker News data is a file on this site. Your results are not saved or sent anywhere else.</p></details>
+    <details><summary>What is the built-in AI?</summary><p>Some browsers include a small language model that runs on your device. If yours has one, it can write the note. It only sees your repositories and the job post.</p></details>
+    <details><summary>What if my browser has no model?</summary><p>You still get the matches and a template note built from the same facts, and you can use the command line to write a longer note with a local model.</p></details>
   </section>
 
   <section id="ck-cli" class="ck-cli" aria-labelledby="ck-cli-h" hidden>
@@ -286,7 +337,7 @@
       if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
   }
-  function showClear(on) { $('ck-clear').hidden = !on; }
+  function showClear(on) { $('ck-clear').hidden = !on; $('ck-after').hidden = !on; $('content').classList.toggle('has-result', on); if (!on) $('ck-who').textContent = ''; }
   function toggle(btn, target) { btn.addEventListener('click', function () { var open = target.hidden; target.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }); }
   toggle($('ck-cli-toggle'), $('ck-cli'));
 
@@ -574,6 +625,7 @@
   function show(d, opts) {
     var out = $('ck-out'); out.textContent = ''; showClear(true);
     var user = str(d.username) || 'unknown';
+    $('ck-who').textContent = user;
     if (d.status === 'failed') {
       out.appendChild(stateBox('The run stopped at step "' + (str(d.failed_step) || 'unknown') + '"', (str(d.error) || 'No reason was recorded.') + ' No result is shown: a half-finished run is never presented as a complete one. Fix the cause and run hnradar radar again.'));
       setStep(1);
@@ -761,8 +813,9 @@
     render($('ck-example-data').textContent);
     var out = $('ck-out');
     out.insertBefore(box('This is an example, not your result. The developer "example-developer" is made up; the jobs, the Show HN thread and the two comments are real and public. The note was written by hand to show the format and is never sent anywhere.', true), out.firstChild);
-    out.scrollIntoView({ block: 'start' });
+    $('ck-after').scrollIntoView({ block: 'start' });
   });
+  $('ck-startover').addEventListener('click', function () { $('ck-clear').click(); $('ck-user').focus(); });
   $('ck-clear').addEventListener('click', function () { stopRead(); $('ck-user').value = ''; $('ck-paste').value = ''; $('ck-out').textContent = ''; $('ck-file').value = ''; showClear(false); });
   var drop = $('ck-drop');
   ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('rw-hn-drop--over'); }); });

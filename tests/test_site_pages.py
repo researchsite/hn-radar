@@ -175,6 +175,7 @@ def test_every_typed_field_and_results_area_is_masked_from_analytics():
             assert attrs.get("data-clarity-mask") == "True", f"{page.name}: <{tag} id={attrs.get('id')!r}> is a typed field without data-clarity-mask=\"True\""
     check = live_html(CAREERS / "check.html")
     assert re.search(r'<div id="ck-out" data-clarity-mask="True"', check), "the results area of check.html must be masked"
+    assert re.search(r'<span id="ck-who" data-clarity-mask="True"', check), "the username shown after a run (ck-who) must be masked"
 
 
 def test_the_field_reader_is_not_fooled_by_look_alike_attributes():
