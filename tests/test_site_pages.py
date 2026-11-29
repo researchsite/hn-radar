@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from html.parser import HTMLParser
 from pathlib import Path
 
 CAREERS = Path(__file__).resolve().parent.parent / "site" / "careers"
@@ -116,3 +117,132 @@ def test_every_place_that_lists_the_published_data_files_names_signals_json():
     assert len(paragraphs) >= 2
     for p in paragraphs:
         assert "`signals.json`" in p, "a paragraph of site/README.md lists the published data files without signals.json"
+
+
+# ---- analytics on every careers page, and what a person types or is shown is masked (site rule S2) ----
+PAGES = sorted(CAREERS.glob("*.html"))
+NO_COMMENTS = re.compile(r"<!--.*?-->", re.S)
+
+
+def live_html(page):
+    return NO_COMMENTS.sub("", page.read_text(encoding="utf-8"))
+
+
+def test_every_careers_page_loads_the_analytics_script():
+    assert len(PAGES) >= 5
+    for page in PAGES:
+        assert re.search(r'<script[^>]*\bsrc="\.\./includes/analytics\.js"', live_html(page)), f"{page.name} does not load includes/analytics.js"
+
+
+# Field kinds that are NOT masked: they hold a choice or a command, not text a person typed. The mask test skips exactly these,
+# and the README must name each one (test_the_readme_names_every_field_kind_it_leaves_unmasked), so the two cannot drift apart.
+UNMASKED_KINDS = {"radio": "radio buttons", "checkbox": "checkboxes", "file": "file pickers", "button": "buttons", "submit": "buttons", "hidden": None, "select": "Dropdowns"}
+
+
+class FieldReader(HTMLParser):
+    """The <input> and <textarea> tags of a page with their attributes read as a browser reads them (data-type is not type)."""
+
+    def __init__(self):
+        super().__init__()
+        self.fields = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"input", "textarea"}:
+            seen = {}
+            for name, value in attrs:
+                seen.setdefault(name.lower(), value or "")  # a browser keeps the first of a repeated attribute
+            self.fields.append((tag, seen))
+
+    handle_startendtag = handle_starttag
+
+
+def typed_fields(html):
+    reader = FieldReader()
+    reader.feed(html)
+    return reader.fields
+
+
+def field_kind(tag, attrs):
+    """What the field is: 'textarea', or the input's type (an input with no type, or an unknown one, is a text box)."""
+    return "textarea" if tag == "textarea" else attrs.get("type", "text").strip().lower()
+
+
+def test_every_typed_field_and_results_area_is_masked_from_analytics():
+    for page in PAGES:
+        for tag, attrs in typed_fields(live_html(page)):
+            if field_kind(tag, attrs) in UNMASKED_KINDS:
+                continue
+            assert attrs.get("data-clarity-mask") == "True", f"{page.name}: <{tag} id={attrs.get('id')!r}> is a typed field without data-clarity-mask=\"True\""
+    check = live_html(CAREERS / "check.html")
+    assert re.search(r'<div id="ck-out" data-clarity-mask="True"', check), "the results area of check.html must be masked"
+
+
+def test_the_field_reader_is_not_fooled_by_look_alike_attributes():
+    html = (
+        '<input id="a" data-type="radio"><input id="b" type="TEXT"><input id="c" type="radio" data-clarity-mask="False">'
+        '<input id="d" type="checkbox"><textarea id="e"></textarea><INPUT id="f" TYPE="search" DATA-CLARITY-MASK="True">'
+        '<input id="g" type="radio"/><input id="h" type="text" type="radio"><input id="i" type="radio" type="text" data-clarity-mask="True" data-clarity-mask="False">'
+    )
+    kinds = {attrs["id"]: field_kind(tag, attrs) for tag, attrs in typed_fields(html)}
+    assert kinds == {"a": "text", "b": "text", "c": "radio", "d": "checkbox", "e": "textarea", "f": "search", "g": "radio", "h": "text", "i": "radio"}
+    assert [a["id"] for tag, a in typed_fields(html) if field_kind(tag, a) not in UNMASKED_KINDS and a.get("data-clarity-mask") != "True"] == ["a", "b", "e", "h"]
+
+
+SCRIPT_SOURCES = [*PAGES, CAREERS / "hn.js"]
+
+
+def test_fields_made_by_script_are_masked_too():
+    """el('input', {...}) and el('textarea', {...}) in a careers page or hn.js, on one line or many: the attributes must say data-clarity-mask."""
+    found = 0
+    for source in SCRIPT_SOURCES:
+        text = source.read_text(encoding="utf-8")
+        for match in re.finditer(r"""\bel\(\s*['"](?:input|textarea)['"]\s*,\s*\{(.*?)\}\s*[,)]""", text, re.S):
+            found += 1
+            assert "data-clarity-mask" in match.group(1), f"{source.name}: a field made by script has no mask: {match.group(0)[:90]!r}"
+    assert found >= 2  # the instructions box and the company search: the pattern still finds the fields it is meant to check
+
+
+def test_fields_are_made_only_in_ways_the_mask_test_can_see():
+    """A field made another way (createElement, markup in a string, contenteditable) would escape the test above, so it is not allowed:
+    use el('input' ...) or write the field in the page's HTML, where the mask is checked."""
+    forbidden = [
+        (r"""createElement\(\s*['"](?:input|textarea|select)['"]""", "document.createElement for a field"),
+        (r"contenteditable", "a contenteditable area"),
+        (r"""(?:innerHTML|outerHTML|insertAdjacentHTML)[^;]*<\s*(?:input|textarea)""", "a field written as markup in a string"),
+        (r"""(?<!function )\bel\(\s*[a-zA-Z_$][\w$.]*\s*,""", "el() with a computed tag name (the mask test cannot see which tag it makes)"),
+    ]
+    for source in SCRIPT_SOURCES:
+        text = source.read_text(encoding="utf-8")
+        for pattern, what in forbidden:
+            hit = re.search(pattern, text, re.I | re.S)
+            assert not hit, f"{source.name}: {what} is not allowed on a careers page ({hit.group(0)[:60]!r}): see site rule S2"
+
+
+def test_no_page_says_it_uses_no_analytics_or_no_cookie():
+    for page in PAGES:
+        text = page.read_text(encoding="utf-8").lower()
+        for phrase in ("no analytics script", "no cookie", "does not load includes/analytics"):
+            assert phrase not in text, f"{page.name} still says '{phrase}' while the page loads analytics"
+
+
+def test_the_readme_names_every_field_kind_it_leaves_unmasked():
+    """The README's list of unmasked kinds must be exactly the kinds the mask test skips (UNMASKED_KINDS): same items, none missing,
+    none extra, and 'buttons' is an item of its own (not just the tail of 'radio buttons'). It must say they are not masked."""
+    readme = (CAREERS.parent.parent / "site" / "README.md").read_text(encoding="utf-8")
+    start = readme.index("A new text input, textarea or results area gets the attribute")
+    sentence = readme[start:readme.index("their clicks are counted", start)]
+    assert "so they are not masked" in sentence
+    listed = sentence[sentence.index("Dropdowns"):sentence.index(" (", sentence.index("Dropdowns"))]
+    items = {item.strip() for item in re.split(r",| and ", listed) if item.strip()}
+    assert items == {word for word in UNMASKED_KINDS.values() if word}, f"the README lists {sorted(items)}, the mask test skips {sorted(w for w in UNMASKED_KINDS.values() if w)}"
+    for typed in ("text", "search", "email", "tel", "url", "password", "number", "textarea"):
+        assert typed not in UNMASKED_KINDS, f"{typed} fields hold typed text: they must be masked, not skipped"
+    assert "input, textarea, select or results area" not in readme  # the old sentence promised more than the test checks
+
+
+def test_readme_and_the_site_rule_describe_the_masking():
+    root = CAREERS.parent.parent
+    readme = (root / "site" / "README.md").read_text(encoding="utf-8")
+    rules = (root / "AGENTS.md").read_text(encoding="utf-8")
+    assert "### Analytics and masking" in readme and "data-clarity-mask" in readme
+    assert "data-clarity-mask" in rules and "leaves `analytics.js` out" not in rules
