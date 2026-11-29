@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const Fit = require('../careers/hn-fit.js');
+const Fit = require('../hn-jobs/hn-fit.js');
 
 const golden = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'tests', 'fixtures', 'fit_golden.json'), 'utf8'));
 
@@ -54,7 +54,7 @@ test('text from a repo is carried as data and never interpreted', () => {
 });
 
 test('the module touches no browser or network API', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'careers', 'hn-fit.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'hn-jobs', 'hn-fit.js'), 'utf8');
   for (const word of ['fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'document.', 'innerHTML', 'eval(', 'cookie']) {
     assert.equal(src.includes(word), false, 'hn-fit.js must not use ' + word);
   }

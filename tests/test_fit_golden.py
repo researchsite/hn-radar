@@ -1,4 +1,4 @@
-"""The shared cases for the browser port (site/careers/hn-fit.js) and the Node suite that checks them (S6)."""
+"""The shared cases for the browser port (site/hn-jobs/hn-fit.js) and the Node suite that checks them (S6)."""
 
 import importlib.util
 import shutil

@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const D = require('../careers/hn-draft.js');
-const Fit = require('../careers/hn-fit.js');
+const D = require('../hn-jobs/hn-draft.js');
+const Fit = require('../hn-jobs/hn-fit.js');
 
 const golden = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'tests', 'fixtures', 'fit_golden.json'), 'utf8'));
 
@@ -106,7 +106,7 @@ test('toResult: the shape the page draws, with the evidence cut at 300 character
 });
 
 test('toResult output draws as the example on the page does: same keys as the Python DraftResult', () => {
-  const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'site', 'careers', 'check.html'), 'utf8').match(/<script type="application\/json" id="ck-example-data">([\s\S]*?)<\/script>/)[1]);
+  const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'site', 'hn-jobs', 'check.html'), 'utf8').match(/<script type="application\/json" id="ck-example-data">([\s\S]*?)<\/script>/)[1]);
   const pythonKeys = Object.keys(ex.companies.find((c) => c.draft).draft).sort();
   const f = D.buildFacts('octo', company(), repo);
   assert.deepEqual(Object.keys(D.toResult(f, D.templateDraft(f), 'x')).sort(), pythonKeys);
@@ -124,7 +124,7 @@ test('the same match flows through: topMatches, repoForMatch, buildFacts, templa
 });
 
 test('the module touches no browser or network API', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'careers', 'hn-draft.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'hn-jobs', 'hn-draft.js'), 'utf8');
   for (const word of ['fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'document.', 'innerHTML', 'eval(', 'sendBeacon']) {
     assert.equal(src.includes(word), false, 'hn-draft.js must not use ' + word);
   }
@@ -290,7 +290,7 @@ test('a blank problem summary gives no facts and so no note', () => {
 });
 
 test('the example draft on the page passes checkDraft', () => {
-  const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'site', 'careers', 'check.html'), 'utf8').match(/<script type="application\/json" id="ck-example-data">([\s\S]*?)<\/script>/)[1]);
+  const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'site', 'hn-jobs', 'check.html'), 'utf8').match(/<script type="application\/json" id="ck-example-data">([\s\S]*?)<\/script>/)[1]);
   const c = ex.companies.find((x) => x.draft);
   const d = c.draft;
   assert.doesNotThrow(() => D.checkDraft({ lines: d.lines }, d.evidence.map((e) => e.comment_id), d.repo, d.domain));
