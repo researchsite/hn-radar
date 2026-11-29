@@ -81,6 +81,14 @@
         if (timedOut) return AiError('timeout', 'The model did not answer within ' + Math.round(timeoutMs / 1000) + ' seconds.');
         return AiError('failed', what + (e && e.message ? ' (' + String(e.message).slice(0, 160) + ')' : '.'));
       };
+      // Race a call with the abort: a browser call that ignores its signal and stays pending must not hold the card for ever.
+      var raced = function (promise) {
+        return new Promise(function (resolve, reject) {
+          if (ctl.signal.aborted) { reject(new Error('aborted')); return; }
+          ctl.signal.addEventListener('abort', function () { reject(new Error('aborted')); }, { once: true });
+          promise.then(resolve, reject);
+        });
+      };
       var arm = function (ms, what) {  // one timer at a time: starting the session, then each answer
         if (timer) clearTimeout(timer);
         timer = ms > 0 ? setTimeout(function () { timedOut = what; ctl.abort(); }, ms) : null;
@@ -88,7 +96,7 @@
       arm(createTimeoutMs, 'create');
 
       return Promise.resolve().then(function () {
-        return api.create(Object.assign({}, OPTIONS, {
+        return raced(Promise.resolve().then(function () { return api.create(Object.assign({}, OPTIONS, {
           initialPrompts: [{ role: 'system', content: instructions }],
           signal: ctl.signal,
           monitor: function (m) {
@@ -96,7 +104,7 @@
               m.addEventListener('downloadprogress', function (e) { opts.onProgress(typeof e.loaded === 'number' ? e.loaded : 0); });
             }
           }
-        }));
+        })); }));
       }).catch(function (e) { throw classify(e, 'The built-in model could not be started'); })
         .then(function (s) {
           session = s;
@@ -105,7 +113,7 @@
           function attempt(n) {
             var prompt = reason ? user + '\n\nYour last reply was rejected (' + reason + '). Reply again, as instructed.' : user;
             arm(timeoutMs, 'answer');
-            return Promise.resolve().then(function () { return session.prompt(prompt, { responseConstraint: HNDraft.CLAIM_SCHEMA, signal: ctl.signal }); })
+            return raced(Promise.resolve().then(function () { return session.prompt(prompt, { responseConstraint: HNDraft.CLAIM_SCHEMA, signal: ctl.signal }); }))
               .catch(function (e) { throw classify(e, 'The built-in model failed while writing'); })
               .then(function (raw) {
                 try { return HNDraft.checkClaim(JSON.parse(raw), facts); } catch (e) {

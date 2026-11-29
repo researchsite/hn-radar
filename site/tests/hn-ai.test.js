@@ -255,3 +255,26 @@ test('the module stores nothing, sends nothing and touches no page API', () => {
     assert.equal(src.includes(word), false, 'hn-ai.js must not use ' + word);
   }
 });
+
+test('a create() that ignores the abort signal and never settles still ends: timeout, and cancel', async () => {
+  const stuck = () => new Promise(() => {});  // no signal handling at all
+  const api = fakeApi(); api.create = stuck;
+  await assert.rejects(AI.writeClaim(api, facts, { createTimeoutMs: 30 }), (e) => e.code === 'timeout' && /starting or downloading/.test(e.message));
+  const ctl = new AbortController();
+  const api2 = fakeApi(); api2.create = stuck;
+  const p = AI.writeClaim(api2, facts, { signal: ctl.signal, createTimeoutMs: 0 });
+  setTimeout(() => ctl.abort(), 10);
+  await assert.rejects(p, code('aborted'));
+});
+
+test('a prompt() that ignores the abort signal and never settles still ends, and the session is destroyed', async () => {
+  const api = fakeApi({ answers: [() => new Promise(() => {})] });
+  await assert.rejects(AI.writeClaim(api, facts, { timeoutMs: 30 }), code('timeout'));
+  assert.equal(api.destroyed, 1);
+  const ctl = new AbortController();
+  const api2 = fakeApi({ answers: [() => new Promise(() => {})] });
+  const p = AI.writeClaim(api2, facts, { signal: ctl.signal, timeoutMs: 0 });
+  setTimeout(() => ctl.abort(), 10);
+  await assert.rejects(p, code('aborted'));
+  assert.equal(api2.destroyed, 1);
+});

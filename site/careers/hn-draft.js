@@ -71,10 +71,11 @@
     return t.length >= 4 ? t : w;
   }
   function words(s) { return String(s).toLowerCase().match(/[a-z][a-z'\u2019-]*/g) || []; }
-  function unsupportedWords(text, f) {
+  // `sources` are the texts the sentence may rest on: the problem, the domain, the company and the comments it cites.
+  function unsupportedWords(text, sources) {
     var known = {};
     FRAME_WORDS.forEach(function (w) { known[stem(w)] = true; });
-    [f.problem, f.domain, f.company].concat(f.cited.map(function (c) { return c.text; })).forEach(function (src) {
+    sources.forEach(function (src) {
       words(src).forEach(function (w) { known[stem(w)] = true; });
     });
     var out = [];
@@ -167,11 +168,13 @@
     if (/[.!?]\s+\S/.test(text) || /[a-z0-9)][.!?][A-Z]/.test(text)) bad('the reply must be one sentence, not two');
     if (/https?:\/\/|www\.|@/i.test(text)) bad('the sentence must not contain a link or an address');
     FORBIDDEN.forEach(function (p) { if (text.toLowerCase().indexOf(p) !== -1) bad('the sentence says "' + p + '"; a story that links to a domain may not be the company\'s own'); });
+    // the sentence may rest on the problem and on the comments it cites, not on a comment it does not cite
+    var sources = [f.problem, f.domain, f.company].concat(f.cited.filter(function (c) { return ids.indexOf(c.id) !== -1; }).map(function (c) { return c.text; }));
     var allowedNumbers = {};
-    [f.problem, f.domain, f.company].concat(f.cited.map(function (c) { return c.text; })).forEach(function (src) { numbersIn(src).forEach(function (n) { allowedNumbers[n] = true; }); });
-    numbersIn(text).forEach(function (n) { if (!allowedNumbers[n]) bad('the sentence has the number ' + n + ', which is in neither the problem nor the comments'); });
-    var extra = unsupportedWords(text, f);
-    if (extra.length > MAX_EXTRA_WORDS) bad('the sentence uses words that are in neither the problem nor the comments: ' + extra.join(', '));
+    sources.forEach(function (src) { numbersIn(src).forEach(function (n) { allowedNumbers[n] = true; }); });
+    numbersIn(text).forEach(function (n) { if (!allowedNumbers[n]) bad('the sentence has the number ' + n + ', which is in neither the problem nor the comments it cites'); });
+    var extra = unsupportedWords(text, sources);
+    if (extra.length > MAX_EXTRA_WORDS) bad('the sentence uses words that are in neither the problem nor the comments it cites: ' + extra.join(', '));
     return { text: text, comment_ids: ids.filter(function (id, i) { return ids.indexOf(id) === i; }).sort(function (a, b) { return a - b; }) };
   }
 

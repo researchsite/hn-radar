@@ -275,7 +275,7 @@ test('checkClaim: a number must be a whole number of the facts, not part of one'
 test('checkClaim: a sentence that adds claims the facts do not make is refused, a rewording is accepted', () => {
   const f = claimFacts();  // problem "It crashes on start"; comments "It crashed for me", "Same here"
   const wonderful = { text: 'A Show HN that links to acme.com is wonderful and supports rocket companies.', comment_ids: [901] };
-  assert.throws(() => D.checkClaim(wonderful, f), /words that are in neither the problem nor the comments: wonderful, supports, rocket, companies/);
+  assert.throws(() => D.checkClaim(wonderful, f), /words that are in neither the problem nor the comments it cites: wonderful, supports, rocket, companies/);
   // inflected forms of words in the facts are fine: crashes/crashed/crashing, starts/started
   for (const text of ['A Show HN that links to acme.com crashed when users started it.', 'A Show HN that links to acme.com had users saying it keeps crashing.']) {
     assert.doesNotThrow(() => D.checkClaim({ text, comment_ids: [901] }, f), text);
@@ -334,4 +334,17 @@ test('checkClaim: two sentences joined without a space are still two', () => {
   assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed.Users said it crashes on start.', comment_ids: [901] }, f), /one sentence, not two/);
   assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed!It crashed.', comment_ids: [901] }, f), /one sentence/);
   assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed on start.', comment_ids: [901] }, f));
+});
+
+test('checkClaim: a sentence may rest only on the comments it cites', () => {
+  const f = D.buildFacts('octo', company({ problem: { summary: 'Users report trouble', comment_ids: [901, 902] },
+    evidence: [{ comment_id: 901, text: 'The login page crashes on start', url: 'u1' }, { comment_id: 902, text: 'Billing shows 42 invoices twice', url: 'u2' }] }), repo);
+  const about = (text, comment_ids) => D.checkClaim({ text, comment_ids }, f);
+  assert.doesNotThrow(() => about('A Show HN that links to acme.com had a login page that crashes on start.', [901]));
+  assert.doesNotThrow(() => about('A Show HN that links to acme.com showed 42 invoices twice in billing.', [902]));
+  // facts from comment 902, citing only 901: refused (the words, and the number, are not in comment 901)
+  assert.throws(() => about('A Show HN that links to acme.com showed 42 invoices twice in billing.', [901]), /number 42/);
+  assert.throws(() => about('A Show HN that links to acme.com showed invoices twice in billing.', [901]), /words that are in neither the problem nor the comments it cites: invoices/);
+  // citing both is allowed to use both
+  assert.doesNotThrow(() => about('A Show HN that links to acme.com had a login page that crashes and billing that shows 42 invoices twice.', [901, 902]));
 });
