@@ -163,3 +163,9 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
 .rw-hn-draft-body p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .rw-hn-why { margin: 8px 0; font-size: 0.9rem; }
 .rw-hn-why summary { cursor: pointer; font-weight: 600; color: var(--hn-link); }
+
+/* Draft note: the built-in model option (issue 57) */
+.rw-hn-ai-instr { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.rw-hn-ai-instr[hidden] { display: none; }
+.rw-hn-ai-instr textarea { min-height: 7em; }
+.rw-hn-draft-body .rw-hn-tag { margin-left: 8px; }
