@@ -360,6 +360,8 @@ def test_sourcer_and_em_are_roles(first_line, role):
         "Acme | Seed | Berlin",
         "Acme | Embedded systems | Berlin",
         "Acme | Interstate logistics | Berlin",
+        "Acme | EMS and fire software | Berlin",  # the acronym EMS (emergency medical services) is not EMs
+        "Acme | Resourcer network | Berlin",  # sourcer only at the start of a word
         "SwingVision | Berkeley, CA | Full time + Internships",  # a kind of hire, not a role: unknown beats wrong
         "Acme | Summer Internship | Berlin",
     ],
