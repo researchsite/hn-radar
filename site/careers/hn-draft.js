@@ -135,7 +135,10 @@
     var repoBits = f.repo.name + (f.repo.language ? ' (' + f.repo.language + ')' : '');
     var line3 = 'My public repo ' + repoBits + ' is an example of my work' + (f.repo.description ? ': ' + oneLine(f.repo.description) : '') + '.';
     var lead = 'A Show HN that links to ' + f.domain + ' had this reported in its comments: ';
-    var line2 = lead + cut(oneLine(f.problem), Math.max(20, MAX_LINE_CHARS - chars(lead)));
+    // the summary is added only if at least 20 characters of it fit; a very long domain leaves no room, and the line is then just
+    // the required words (a domain is at most 253 characters, so they always fit)
+    var room = MAX_LINE_CHARS - chars(lead);
+    var line2 = room >= 20 ? lead + cut(oneLine(f.problem), room) : 'A Show HN that links to ' + f.domain + '.';
     var lines = [
       { text: cut('Hello ' + oneLine(f.company) + ', I am ' + f.username + '.', MAX_LINE_CHARS), comment_ids: [] },
       { text: line2, comment_ids: f.comment_ids.slice() },
@@ -152,6 +155,7 @@
   function checkClaim(claim, f) {
     function bad(why) { throw new Error(why); }
     if (!isObject(claim) || typeof claim.text !== 'string') bad('the reply has no text');
+    if (/[\r\n]/.test(claim.text.trim())) bad('the sentence must be on one line');
     var text = oneLine(claim.text);
     if (!text || chars(text) > MAX_CLAIM_CHARS) bad('the sentence must be 1 to ' + MAX_CLAIM_CHARS + ' characters');
     if (!claimPhrase(f.domain, true).test(text)) bad('the sentence must start with \'A Show HN that links to ' + f.domain + '\'');
@@ -160,6 +164,7 @@
     var held = f.cited.map(function (c) { return c.id; });
     var unknown = ids.filter(function (id) { return held.indexOf(id) === -1; });
     if (unknown.length) bad('comment_ids not in the cited comments: ' + unknown.join(', '));
+    if (/[.!?]\s+\S/.test(text)) bad('the reply must be one sentence, not two');
     if (/https?:\/\/|www\.|@/i.test(text)) bad('the sentence must not contain a link or an address');
     FORBIDDEN.forEach(function (p) { if (text.toLowerCase().indexOf(p) !== -1) bad('the sentence says "' + p + '"; a story that links to a domain may not be the company\'s own'); });
     var allowedNumbers = {};

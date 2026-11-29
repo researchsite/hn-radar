@@ -192,7 +192,7 @@ test('CLAIM_PROMPT and CLAIM_SCHEMA: one sentence, the schema asks for text and 
 });
 
 test('checkClaim: a good sentence passes; ids are sorted and made unique, the text is one line', () => {
-  const c = D.checkClaim({ text: '  A Show HN that links to acme.com\n had   reports of a crash.  ', comment_ids: [902, 901, 902] }, claimFacts());
+  const c = D.checkClaim({ text: '  A Show HN that links to acme.com \t had   reports of a crash.  ', comment_ids: [902, 901, 902] }, claimFacts());
   assert.deepEqual(c, { text: 'A Show HN that links to acme.com had reports of a crash.', comment_ids: [901, 902] });
   assert.deepEqual(D.checkClaim(GOODCLAIM, claimFacts()).comment_ids, [901, 902]);
   assert.doesNotThrow(() => D.checkClaim({ text: 'a show hn that links to acme.com crashed.', comment_ids: [901] }, claimFacts()));  // case does not matter
@@ -294,4 +294,37 @@ test('the example draft on the page passes checkDraft', () => {
   const c = ex.companies.find((x) => x.draft);
   const d = c.draft;
   assert.doesNotThrow(() => D.checkDraft({ lines: d.lines }, d.evidence.map((e) => e.comment_id), d.repo, d.domain));
+});
+
+// ---- the second local review of the model tier ----
+test('templateDraft: a very long domain leaves no room for the summary, and the line is just the required words', () => {
+  const long = 'a'.repeat(63) + '.' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(57) + '.com';  // a valid 253-character name
+  assert.equal(long.length, 253);
+  const note = (domain) => D.templateDraft(D.buildFacts('octo', company({ show_hn: { story_id: 900, title: 't', domain, url: 'u' } }), repo));
+  const t = note(long);
+  assert.equal(t.lines[1].text, 'A Show HN that links to ' + long + '.');
+  assert.deepEqual(t.lines[1].comment_ids, [901, 902]);
+  // every length around the point where the summary stops fitting: the note is always made, line 2 never passes 300
+  // characters, and the summary is in it exactly when at least 20 characters of it fit
+  for (let n = 220; n <= 253; n++) {
+    const domain = 'x'.repeat(n - 4) + '.com';
+    const lead = 'A Show HN that links to ' + domain + ' had this reported in its comments: ';
+    const room = 300 - Array.from(lead).length;
+    const line2 = note(domain).lines[1].text;
+    assert.ok(Array.from(line2).length <= 300, 'length ' + n);
+    assert.equal(line2.includes('had this reported'), room >= 20, 'domain of ' + n + ' characters, room ' + room);
+  }
+});
+
+test('checkClaim: one sentence only, on one line', () => {
+  const f = claimFacts();
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed. Users said it crashes on start.', comment_ids: [901] }, f), /one sentence, not two/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed! It crashed.', comment_ids: [901] }, f), /one sentence/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed?  It crashed.', comment_ids: [901] }, f), /one sentence/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed\nIt crashed for me', comment_ids: [901] }, f), /one line/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed\r\nIt crashed', comment_ids: [901] }, f), /one line/);
+  // a domain and a trailing full stop are one sentence; a trailing newline is only whitespace
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed on start.', comment_ids: [901] }, f));
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed on start.\n', comment_ids: [901] }, f));
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed, users said, when it starts', comment_ids: [901] }, f));
 });
