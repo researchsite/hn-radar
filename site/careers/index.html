@@ -22,14 +22,18 @@
   <script type="text/javascript" async src="../includes/analytics.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol></svg>
 
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
 
-<div id="content" class="rw-hn-wrap">  <!-- a div, not <main>: the page owns this area; nav and footer are the site's -->
+<div id="content" class="rw-hn-wrap rw-hn-wrap--data">  <!-- a div, not <main>: the page owns this area; nav and footer are the site's -->
   <div id="hn-pages"></div>
-  <h1>Who is hiring, searchable</h1>
-  <p class="rw-hn-lead">Posts from the Hacker News "Who is hiring?" thread, parsed into fields. Parsing is automatic and can be wrong, so every row links to the original comment.</p>
+  <header class="rw-hn-hero">
+    <p class="rw-hn-eyebrow"><svg class="rw-hn-ico" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> Jobs from Hacker News</p>
+    <h1>Who is hiring, <em>searchable</em></h1>
+    <p class="rw-hn-lead">Posts from the Hacker News "Who is hiring?" thread, parsed into fields. Parsing is automatic and can be wrong, so every row links to the original comment.</p>
+  </header>
   <p class="rw-hn-small rw-hn-muted" id="hn-crawled" hidden></p>
 
   <div class="rw-hn-panel" role="search" aria-label="Filter jobs">

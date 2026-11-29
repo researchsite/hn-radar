@@ -1,5 +1,6 @@
 """The pages in site/careers/ and the documented publish layout must agree (Qodo, PR 66)."""
 
+import json
 import re
 import unicodedata
 from html.parser import HTMLParser
@@ -175,6 +176,7 @@ def test_every_typed_field_and_results_area_is_masked_from_analytics():
             assert attrs.get("data-clarity-mask") == "True", f"{page.name}: <{tag} id={attrs.get('id')!r}> is a typed field without data-clarity-mask=\"True\""
     check = live_html(CAREERS / "check.html")
     assert re.search(r'<div id="ck-out" data-clarity-mask="True"', check), "the results area of check.html must be masked"
+    assert re.search(r'<span id="ck-who" data-clarity-mask="True"', check), "the username shown after a run (ck-who) must be masked"
 
 
 def test_the_field_reader_is_not_fooled_by_look_alike_attributes():
@@ -246,3 +248,50 @@ def test_readme_and_the_site_rule_describe_the_masking():
     rules = (root / "AGENTS.md").read_text(encoding="utf-8")
     assert "### Analytics and masking" in readme and "data-clarity-mask" in readme
     assert "data-clarity-mask" in rules and "leaves `analytics.js` out" not in rules
+
+
+def test_the_example_result_is_built_from_the_example_data_and_cannot_be_clicked():
+    """The landing page shows one company of the example data behind 'Try an example' (ck-example-data): no number or sentence is typed
+    into the card by hand, so it cannot drift from real output. It says it is an example and holds no link, button or field."""
+    check = live_html(CAREERS / "check.html")
+    start = check.index('<div class="ck-tilecard ck-sample-card"')
+    card = check[start:check.index("</section>", start)]
+    assert '<span class="ck-ribbon">Example</span>' in card
+    assert 'id="ck-sample-body"></div>' in card, "the card body must be filled from the data, not written into the page"
+    for tag in ("<a ", "<button", "<input", "<textarea", "<select"):
+        assert tag not in card, f"the example result must not contain {tag}"
+    assert not re.search(r"\d+%", card), "a percentage typed into the card would be a number the matcher did not make"
+    script = check[check.index("function fillSample()"):check.index("fillSample();\n")]
+    assert "ck-example-data" in script
+    for made in ("el('a'", "el('button'", "el('input'", "innerHTML"):
+        assert made not in script, f"the example card must not build {made}"
+    data = json.loads(re.search(r'<script type="application/json" id="ck-example-data">(.*?)</script>', check, re.S).group(1))
+    written = [c for c in data["companies"] if c.get("draft") and c["draft"].get("lines")]
+    assert written and isinstance(written[0]["fit_score"], int), "the example data needs a company with a written note for the card to show"
+
+
+def test_the_privacy_explanation_can_be_opened_before_and_after_a_run():
+    """The landing blocks are hidden once a result is shown, so the privacy explanation has a second home in the bar that stays."""
+    check = live_html(CAREERS / "check.html")
+    assert check.count('id="ck-privacy-info"') == 1 and check.count('id="ck-privacy-info2"') == 1
+    after = check[check.index('id="ck-after"'):check.index('<header class="ck-hero')]
+    assert 'id="ck-privacy-info2"' in after, "the privacy info must sit inside the after-run bar"
+    assert "$('ck-privacy-info2').appendChild(info(PRIVACY" in check and "$('ck-privacy-info').appendChild(info(PRIVACY" in check
+
+
+def test_check_yours_keeps_messages_progress_and_focus_where_the_visitor_is():
+    """What a run says (asking GitHub, a bad username, a failed run, the result) and the progress steps sit right under the form, not below the
+    explanations; the bar shown after a run takes the keyboard focus the hidden form leaves and stays in view while the results scroll."""
+    check = live_html(CAREERS / "check.html")
+    order = [check.index(marker) for marker in ('<header class="ck-hero', 'id="ck-cli"', 'id="ck-progress"', 'id="ck-out"', 'class="ck-landing ck-how"', 'class="ck-landing ck-sample"', 'class="ck-landing ck-faq"')]
+    assert order == sorted(order), "the command-line panel, progress and result area must come right after the form and before the explanations"
+    progress = check[check.index('id="ck-progress"'):check.index('id="ck-out"')]
+    assert 'id="ck-steps"' in progress, "the progress steps must be outside the bar that only shows after a result"
+    bar = check[check.index('id="ck-after"'):check.index('<header class="ck-hero')]
+    assert 'id="ck-steps"' not in bar and 'id="ck-bar" tabindex="-1"' in bar
+    assert "$('ck-bar').focus()" in check, "showResult must move the focus to the bar when the form it came from is hidden"
+    watch = check[check.index("function watchBar()"):check.index("function watchBar()") + 1600]
+    assert "new IntersectionObserver" in watch and "barWatch.observe($('ck-after'))" in watch and "stuck(true)" in watch and "stuck(false)" in watch, "the bar must be fixed when it scrolls out of view and freed when it returns"
+    resize = next(line for line in watch.splitlines() if "new ResizeObserver" in line)
+    assert ".observe($('ck-bar'))" in resize and "is-stuck" in resize and "minHeight" in resize and "offsetHeight" in resize, "the height kept for the fixed bar must follow the bar itself while it is fixed"
+    assert "out.scrollIntoView({ block: 'nearest' })" in check, "a problem or progress message must be scrolled into view"

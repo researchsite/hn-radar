@@ -16,15 +16,19 @@
   <script type="text/javascript" async src="../includes/analytics.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2"/></symbol></svg>
 
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
 
-<div id="content" class="rw-hn-wrap">
+<div id="content" class="rw-hn-wrap rw-hn-wrap--data">
   <div id="hn-pages"></div>
   <p class="rw-hn-small" id="co-back" hidden><a class="rw-hn-link" href="./company.html">&larr; All companies</a></p>
-  <h1 id="co-title">Companies hiring</h1>
-  <p class="rw-hn-lead" id="co-lead">Pick a company to see its hiring post, its Show HN posts and what their users said. Every point links to the Hacker News comment it came from.</p>
+  <header class="rw-hn-hero">
+    <p class="rw-hn-eyebrow"><svg class="rw-hn-ico" aria-hidden="true" focusable="false"><use href="#i-building"/></svg> Companies</p>
+    <h1 id="co-title">Companies hiring</h1>
+    <p class="rw-hn-lead" id="co-lead">Pick a company to see its hiring post, its Show HN posts and what their users said. Every point links to the Hacker News comment it came from.</p>
+  </header>
   <p class="rw-hn-small rw-hn-muted" id="hn-crawled" hidden></p>
 
   <div id="co-state" class="rw-hn-state" role="status" hidden></div>

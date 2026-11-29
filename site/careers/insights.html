@@ -20,14 +20,18 @@
   <script type="text/javascript" async src="../includes/analytics.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol></svg>
 
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
 
-<div id="content" class="rw-hn-wrap">
+<div id="content" class="rw-hn-wrap rw-hn-wrap--data">
   <div id="hn-pages"></div>
-  <h1>What the thread asks for</h1>
-  <p class="rw-hn-lead">Counts over the posts in the jobs file. They are only as good as the parser: technologies are matched from a fixed list, and a missing field means the post did not say, not that the answer is no.</p>
+  <header class="rw-hn-hero">
+    <p class="rw-hn-eyebrow"><svg class="rw-hn-ico" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg> Insights</p>
+    <h1>What the thread <em>asks for</em></h1>
+    <p class="rw-hn-lead">Counts over the posts in the jobs file. They are only as good as the parser: technologies are matched from a fixed list, and a missing field means the post did not say, not that the answer is no.</p>
+  </header>
   <p class="rw-hn-small rw-hn-muted" id="hn-crawled" hidden></p>
 
   <div id="hn-state" class="rw-hn-state" role="status" hidden></div>
