@@ -33,9 +33,12 @@ def test_the_checklist_is_numbered_without_gaps_or_repeats():
 
 
 def test_the_rule_7_table_item_names_the_cases_and_forbids_blank_cells():
-    items = {int(n): title for n, title in checklist_items()}
-    assert "rule 7 table" in items[10].lower()
-    item = checklist_section().split("10. **", 1)[1]
+    items = dict(numbered_items(checklist_section()))  # the whole line of each item, bold title or not
+    assert "10" in items, "the checklist has no item 10"
+    item = items["10"]
+    assert "rule 7 table" in item.lower()
+    # Three things are numbered 7 in AGENTS.md (rule 7, quality gate item 7, checklist item 7): item 10 must say which one.
+    assert 'Rule 7 is "Every change ships edge-case tests"' in item, "item 10 does not say which 7 it means"
     for case in ("empty", "exactly at the limit", "over the limit", "403/404/429", "malformed JSON", "two writers"):
         assert case in item, f"item 10 no longer names the case: {case}"
     assert "N/A: <reason>" in item and "blank cell is not allowed" in item
