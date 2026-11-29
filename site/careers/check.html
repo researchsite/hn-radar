@@ -83,15 +83,10 @@
 
   <section class="ck-landing ck-sample" aria-labelledby="ck-sample-h">
     <h2 id="ck-sample-h">What a result looks like</h2>
-    <div class="ck-tilecard ck-sample-card" role="img" aria-label="Example result for a made-up developer: Acme Robotics, 82 percent fit, Python, FastAPI and PostgreSQL, with a short note">
+    <div class="ck-tilecard ck-sample-card" id="ck-sample-card">
       <span class="ck-ribbon">Example</span>
-      <div class="ck-sample-head">
-        <div><strong class="ck-sample-co">Acme Robotics</strong><span class="ck-sample-meta">Backend engineer · Remote (EU)</span></div>
-        <div class="ck-sample-fit"><b>82%</b><span>fit with your repos</span></div>
-      </div>
-      <ul class="ck-sample-chips"><li>Python</li><li>FastAPI</li><li>PostgreSQL</li><li>3 matching repos</li></ul>
-      <p class="ck-sample-note">Hi, I saw your post in this month's Who is hiring. I maintain a FastAPI service with a PostgreSQL backend and would like to talk about the backend role.</p>
-      <div class="ck-sample-foot"><span><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg> Says which writer made the note. Check it before you send.</span><span class="ck-sample-copy"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg> Copy note</span></div>
+      <div id="ck-sample-body"></div>
+      <div class="ck-sample-foot"><span><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg> Written by hand for this example. A real note says which writer made it.</span><span class="ck-sample-copy" aria-hidden="true"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg> Copy note</span></div>
     </div>
   </section>
 
@@ -317,6 +312,24 @@
   var H = window.HN, el = H.el, clean = H.clean, cleanBlock = H.cleanBlock;
   var $ = function (id) { return document.getElementById(id); };
   document.getElementById('hn-pages').appendChild(H.pages('check.html'));
+
+  // The example result on the landing page is the first company with a written note in the example data behind "Try an example"
+  // (ck-example-data), so its numbers and words are that data's and not a second copy to keep in step. Nothing in it can be clicked.
+  function fillSample() {
+    var card = $('ck-sample-card'), c = null, d;
+    try { d = JSON.parse($('ck-example-data').textContent); } catch (e) { d = null; }
+    if (d && Array.isArray(d.companies)) c = d.companies.filter(function (x) { return x && x.draft && Array.isArray(x.draft.lines); })[0] || null;
+    if (!c) { card.hidden = true; return; }
+    var body = $('ck-sample-body'), prof = d.profile_summary || {};
+    var head = el('div', { className: 'ck-sample-head' });
+    head.appendChild(el('div', {}, [el('strong', { className: 'ck-sample-co' }, clean(c.company)), el('span', { className: 'ck-sample-meta' }, clean(c.role))]));
+    head.appendChild(el('div', { className: 'ck-sample-fit' }, [el('b', {}, String(c.fit_score)), el('span', {}, 'fit score')]));
+    var chips = el('ul', { className: 'ck-sample-chips' });
+    [].concat(prof.languages || [], prof.topics || []).slice(0, 6).forEach(function (t) { chips.appendChild(el('li', {}, clean(String(t)))); });
+    body.appendChild(head); body.appendChild(chips);
+    body.appendChild(el('p', { className: 'ck-sample-note' }, c.draft.lines.map(function (l) { return clean(l.text); }).join(' ')));
+  }
+  fillSample();
 
   var MAX_BYTES = 2 * 1024 * 1024, MAX_COMPANIES = 10;
   var STATUSES = ['ok', 'partial', 'no_matches', 'failed'];

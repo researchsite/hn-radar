@@ -1,5 +1,6 @@
 """The pages in site/careers/ and the documented publish layout must agree (Qodo, PR 66)."""
 
+import json
 import re
 import unicodedata
 from html.parser import HTMLParser
@@ -249,16 +250,24 @@ def test_readme_and_the_site_rule_describe_the_masking():
     assert "data-clarity-mask" in rules and "leaves `analytics.js` out" not in rules
 
 
-def test_the_example_result_is_labelled_and_cannot_be_clicked():
-    """The landing page shows a made-up result as a picture. It must say it is an example, be one image for a screen reader, and hold no link,
-    button or field (a dead control would look real). Its numbers are decoration, not output of the matcher, which is why it has to say so."""
+def test_the_example_result_is_built_from_the_example_data_and_cannot_be_clicked():
+    """The landing page shows one company of the example data behind 'Try an example' (ck-example-data): no number or sentence is typed
+    into the card by hand, so it cannot drift from real output. It says it is an example and holds no link, button or field."""
     check = live_html(CAREERS / "check.html")
-    start = check.index('<section class="ck-landing ck-sample"')
+    start = check.index('<div class="ck-tilecard ck-sample-card"')
     card = check[start:check.index("</section>", start)]
     assert '<span class="ck-ribbon">Example</span>' in card
-    assert 'role="img"' in card and "made-up developer" in card
+    assert 'id="ck-sample-body"></div>' in card, "the card body must be filled from the data, not written into the page"
     for tag in ("<a ", "<button", "<input", "<textarea", "<select"):
         assert tag not in card, f"the example result must not contain {tag}"
+    assert not re.search(r"\d+%", card), "a percentage typed into the card would be a number the matcher did not make"
+    script = check[check.index("function fillSample()"):check.index("fillSample();\n")]
+    assert "ck-example-data" in script
+    for made in ("el('a'", "el('button'", "el('input'", "innerHTML"):
+        assert made not in script, f"the example card must not build {made}"
+    data = json.loads(re.search(r'<script type="application/json" id="ck-example-data">(.*?)</script>', check, re.S).group(1))
+    written = [c for c in data["companies"] if c.get("draft") and c["draft"].get("lines")]
+    assert written and isinstance(written[0]["fit_score"], int), "the example data needs a company with a written note for the card to show"
 
 
 def test_the_privacy_explanation_can_be_opened_before_and_after_a_run():
