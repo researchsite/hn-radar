@@ -109,3 +109,27 @@ test('companyFromMatch: each signal status carries over, and only ok has a probl
   e.problem.comment_ids.push(1); e.evidence.pop();
   assert.deepEqual(sigs.e.problem.comment_ids, [901, 902]); assert.equal(sigs.e.evidence.length, 2);  // a copy: the loaded file is not changed
 });
+
+// ---- which repo of the profile a match names (steps.repo_for_match) ----
+for (const c of golden.repo_cases) {
+  test('repo: ' + c.name, () => {
+    const r = Fit.repoForMatch(c.profile, c.match);
+    assert.equal(r === null ? null : r.name, c.expected);
+  });
+}
+
+test('repoForMatch never reads a name off Object.prototype', () => {
+  const profile = { notable_repos: [{ name: 'toString', language: 'Go' }, { name: 'constructor', language: null }, { name: 'fastq', language: 'Python' }] };
+  const match = { reasons: [{ kind: 'language', text: 'x', evidence: 'Python' }, { kind: 'repo', text: 'y', evidence: 'fastq' }] };
+  assert.equal(Fit.repoForMatch(profile, match).name, 'fastq');
+  assert.equal(Fit.repoForMatch(profile, { reasons: [{ kind: 'language', text: 'x', evidence: 'Python' }] }), null);
+  assert.equal(Fit.repoForMatch({ notable_repos: [] }, match), null);
+});
+
+test('companyFromMatch: fit_tags are the matched languages and topics, once each, never the repo', () => {
+  const profile = Fit.buildProfile('octo', [{ name: 'fastq', language: 'Python', size: 5, stargazers_count: 3, topics: ['docker', 'cli'] }]);
+  const m = Fit.topMatches(profile, [{ comment_id: 7, company: 'A', role: 'Dev', url: 'https://a.com', stack: ['Python', 'Docker', 'Docker'] }])[0];
+  const c = Fit.companyFromMatch(m, null);
+  assert.deepEqual(c.fit_tags, ['Python', 'docker']);
+  assert.deepEqual(Fit.companyFromMatch({ rank: 1, score: 5, job: { comment_id: 1, company: 'B' }, reasons: [{ kind: 'repo', text: 'x', evidence: 'r' }] }, null).fit_tags, []);
+});

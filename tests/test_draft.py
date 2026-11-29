@@ -81,7 +81,12 @@ def test_the_comments_reach_the_model_as_json_data():
         (lambda ls: [line(ls[0]["text"], [11]), line(ls[1]["text"]), *ls[2:]], "cites no comment"),  # cited on the wrong line
         (lambda ls: [ls[0], line("Acme posted a Show HN about a crash, fastq.", [11]), *ls[2:]], "must say"),
         (lambda ls: [ls[0], line("A Show HN that links to other.com crashed, fastq.", [11]), *ls[2:]], "must say"),
-        (lambda ls: [*ls[:3], line("Acme posted the Show HN.", [11]), ls[4]], "posted the show hn"),
+        (lambda ls: [ls[0], line("A Show HN that links to acme.com.evil crashed, fastq.", [11]), *ls[2:]], "must say"),  # a longer domain is another domain
+        (lambda ls: [ls[0], line("A Show HN that links to acme.community crashed, fastq.", [11]), *ls[2:]], "must say"),
+        (lambda ls: [ls[0], line("A Show HN that links to acme.com-x crashed, fastq.", [11]), *ls[2:]], "must say"),
+        (lambda ls: [*ls[:3], line("Acme posted the Show HN."), ls[4]], "posted the show hn"),
+        (lambda ls: [ls[0], ls[1], line(ls[2]["text"], [11]), *ls[3:]], "only line 2 may list comment ids"),  # a citation on the wrong line
+        (lambda ls: [ls[0], ls[1], *ls[2:4], line(ls[4]["text"], [11])], "only line 2 may list comment ids"),  # on the last line
         (lambda ls: [ls[0], line(ls[1]["text"], [11, 999]), *ls[2:]], "not in the cited"),
         (lambda ls: [*ls[:2], line("My code could help."), *ls[3:]], "does not name the repo"),
         (lambda ls: [line("Loved your Show HN!"), *ls[1:]], "your show hn"),

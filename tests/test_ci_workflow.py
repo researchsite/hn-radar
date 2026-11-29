@@ -28,7 +28,9 @@ def test_it_installs_from_the_lock_file_and_fails_when_the_lock_is_out_of_date()
 def test_it_runs_the_commands_agents_md_names_for_verification():
     """AGENTS.md "Verify": the pytest and node commands, character for character (the fetch-hiring smoke check needs the network)."""
     verify = AGENTS.split("## Verify", 1)[1].split("\n## ", 1)[0]
-    for command in ("uv run pytest -q", "node --test site/tests/hn-fit.test.js site/tests/hn-github.test.js"):
+    # the node command names every test file (no glob: PowerShell and Node 20 do not expand one), so it is built from the folder
+    node = "node --test " + " ".join(f"site/tests/{f.name}" for f in sorted((ROOT / "site" / "tests").glob("*.test.js")))
+    for command in ("uv run pytest -q", node):
         assert command in verify, f"AGENTS.md no longer names: {command}"
         assert command in run_commands(), f"the workflow does not run: {command}"
 

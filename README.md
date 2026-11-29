@@ -135,7 +135,7 @@ uv run hnradar match octocat
 
 ```
 uv run pytest
-node --test site/tests/hn-fit.test.js site/tests/hn-github.test.js     # the site's JavaScript (pytest also runs it when node is installed)
+node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js     # the site's JavaScript (pytest also runs it when node is installed)
 ```
 
 GitHub Actions runs both on every pull request and on `main` (`.github/workflows/tests.yml`). A green run means those tests passed on a clean Linux machine; the review gate and the real-data run are separate.
