@@ -34,7 +34,7 @@
       </div>
       <p class="rw-hn-actions"><button type="submit" class="rw-hn-btn rw-hn-btn--solid" id="ck-run">Find my matches</button></p>
     </form>
-    <p class="rw-hn-note"><strong>Privacy:</strong> your browser asks GitHub for your public repositories and matches them with this month's jobs on this page. Only GitHub receives the username, the way any site you visit receives your network address; this site only serves the page and two data files (the jobs, and what their Show HN threads say), which are the same for every visitor and do not depend on your username. Nothing is saved in this browser, no cookie is set and no analytics script runs here. GitHub allows 60 requests an hour from one network address, and 100 repositories per request. A draft note needs a model, so only the command line below writes one.</p>
+    <p class="rw-hn-note"><strong>Privacy:</strong> your browser asks GitHub for your public repositories and matches them with this month's jobs on this page. Only GitHub receives the username, the way any site you visit receives your network address; this site only serves the page and two data files (the jobs, and what their Show HN threads say), which are the same for every visitor and do not depend on your username. Nothing is saved in this browser, no cookie is set and no analytics script runs here. GitHub allows 60 requests an hour from one network address, and 100 repositories per request. A draft note is written on this computer when you ask for one, by your browser's built-in model if it has one (Chrome may download it the first time) or from a fixed template; neither sends anything. The command line below writes a longer one with a local model.</p>
   </section>
 
   <section class="rw-hn-panel" aria-labelledby="ck-how">
@@ -246,6 +246,8 @@
 <script src="./hn.js"></script>
 <script src="./hn-fit.js"></script>
 <script src="./hn-github.js"></script>
+<script src="./hn-draft.js"></script>
+<script src="./hn-ai.js"></script>
 <script>
 (function () {
   'use strict';
@@ -311,6 +313,8 @@
   }
 
   var browserCards = new WeakSet();  // companies this page made from the visitor's own GitHub data: never from a file
+  var draftFacts = new WeakMap();    // company -> the facts a note can be written from (only for cards made here)
+  var drafts = new Set();            // controllers of notes being written: Clear and a new run cancel them (S4)
 
   function renderCompany(c) {
     var li = el('li', { className: 'rw-hn-item' });
@@ -349,8 +353,12 @@
     if (hidden) li.appendChild(noteBox('A point about what users said is not shown because it has no source comment on Hacker News.', true));
     if (!pids.length && PULSE_NOTES[c.pulse_status]) li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, PULSE_NOTES[c.pulse_status]));
     if (typeof c.note === 'string' && clean(c.note)) li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Note: ' + clean(c.note)));
-    if (browserCards.has(c)) {  // the browser has no model: say so instead of showing "no draft" as a finding
-      li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'A draft note is not written in the browser. hnradar radar on your computer writes one from the comments above.'));
+    if (browserCards.has(c)) {  // a note is written on request, here; a card with nothing to base one on says why
+      var f = draftFacts.get(c);
+      if (f) li.appendChild(draftPanel(f));
+      else li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, c.pulse_status === 'ok'
+        ? 'No draft: none of your repositories is named by this match, so there is nothing to offer.'
+        : 'No draft: a note is written only from a problem that users reported in a Show HN thread, and the data has none for this company.'));
       return li;
     }
     if (c.draft) {
@@ -359,6 +367,56 @@
       else li.appendChild(noteBox('A draft in the file is not shown: ' + dr.problem + '.', true));
     } else li.appendChild(el('p', { className: 'rw-hn-small' }, [el('span', { className: 'rw-hn-badge rw-hn-badge--warn' }, 'No draft'), ' ', pids.length ? 'No draft was written for this company: see the note above.' : 'Nothing is written when there is no Show HN story with a cited problem.']));
     return li;
+  }
+
+  // ---- a draft note, written on request: the built-in model if this browser has one, else a fixed template ----
+  function draftPanel(f) {
+    var box = el('div', { className: 'rw-hn-draftbox' });
+    var out = el('div', {}), status = el('span', { className: 'rw-hn-small rw-hn-muted', role: 'status' });
+    var write = el('button', { type: 'button', className: 'rw-hn-btn rw-hn-btn--solid' }, 'Write a draft note');
+    var tmpl = el('button', { type: 'button', className: 'rw-hn-btn' }, 'Use a template');
+    var running = null;
+    var start = function (tryAi, active) { if (running) running.abort(); running = makeDraft(f, out, status, tryAi, active); };
+    write.addEventListener('click', function () { start(true, !!(navigator.userActivation && navigator.userActivation.isActive)); });  // read before any await: a click is "active" for a few seconds
+    tmpl.addEventListener('click', function () { start(false, false); });
+    box.appendChild(el('p', { className: 'rw-hn-actions' }, [write, tmpl, status]));
+    box.appendChild(out);
+    return box;
+  }
+
+  function makeDraft(f, out, status, tryAi, userActive) {
+    var mine = gen, c = new AbortController();
+    drafts.add(c);
+    var done = function () { drafts.delete(c); };
+    var shown = function (checked, label, note) {
+      if (mine !== gen || c.signal.aborted) return;
+      var r = renderDraft(HNDraft.toResult(f, checked, label));
+      out.textContent = ''; status.textContent = '';
+      if (note) out.appendChild(noteBox(note, false));
+      out.appendChild(r.node || noteBox('The draft could not be shown: ' + r.problem + '.', true));
+    };
+    var template = function (note) {
+      var checked;
+      try { checked = HNDraft.templateDraft(f); } catch (e) {
+        if (mine === gen && !c.signal.aborted) { out.textContent = ''; status.textContent = ''; out.appendChild(noteBox('No draft was written: the text from the comments failed a safety check (' + clean(e.message) + '), so nothing is shown.', true)); }
+        return;
+      }
+      shown(checked, 'a fixed template', note);
+    };
+    if (!tryAi) { template(null); done(); return c; }
+    status.textContent = 'Checking for the built-in model…';
+    HNAi.availability(window.LanguageModel).then(function (state) {
+      if (mine !== gen || c.signal.aborted) return null;
+      if (state === 'unsupported' || state === 'unavailable') { template((state === 'unsupported' ? 'This browser has no built-in model' : 'This computer cannot run the built-in model') + ', so the note is built from a fixed template.'); return null; }
+      status.textContent = state === 'available' ? 'Writing with the built-in model, on this computer. This can take a minute…' : 'The built-in model has to be downloaded first (several GB). Starting…';
+      return HNAi.writeDraft(window.LanguageModel, f, { signal: c.signal, userActive: userActive, onProgress: function (p) { if (mine === gen && !c.signal.aborted) status.textContent = 'Downloading the built-in model… ' + Math.round(p * 100) + '%'; } })
+        .then(function (checked) { shown(checked, 'the Chrome built-in model, on this computer', null); }, function (e) {
+          if (mine !== gen || c.signal.aborted || (e && e.code === 'aborted')) return;
+          template(e && e.code === 'needs_gesture' ? 'The built-in model has to be downloaded first: click "Write a draft note" again to start it. For now the note is built from a fixed template.'
+            : 'The built-in model did not give a note that passes the checks (' + clean(String(e && e.message || e)) + ') so the note is built from a fixed template.');
+        });
+    }).then(done, done);
+    return c;
   }
 
   function validCompany(c) {
@@ -436,6 +494,8 @@
     gen++;
     if (reader) { try { reader.abort(); } catch (e) {} reader = null; }
     if (ctl) { ctl.abort(); ctl = null; }
+    drafts.forEach(function (d) { d.abort(); });
+    drafts.clear();
   }
 
   // ---- input: a GitHub username, matched in the browser ----
@@ -472,6 +532,8 @@
     var companies = matches.map(function (m) {
       var c = HNFit.companyFromMatch(m, signals ? signals.jobs[String(m.job.comment_id)] : null);
       browserCards.add(c);
+      var facts = HNDraft.buildFacts(name, c, HNDraft.repoForMatch(profile, m));
+      if (facts) draftFacts.set(c, facts);
       return c;
     });
     return {
@@ -487,7 +549,7 @@
     var name = String(raw || '').trim().replace(/^@/, '');
     stopRead();
     var mine = gen;
-    if (!window.HNFit || !window.HNGitHub) { showProblem('A script of this page did not load', 'Reload the page. If it happens again, the site files are incomplete: the page needs hn-fit.js and hn-github.js next to it.'); return; }
+    if (!window.HNFit || !window.HNGitHub || !window.HNDraft || !window.HNAi) { showProblem('A script of this page did not load', 'Reload the page. If it happens again, the site files are incomplete: the page needs hn-fit.js, hn-github.js, hn-draft.js and hn-ai.js next to it.'); return; }
     if (!name) { showProblem('Type a username first', 'Enter your GitHub username, for example octocat.'); return; }
     if (!HNGitHub.USERNAME_RE.test(name)) { showProblem(PROBLEM_TITLES.invalid_username, 'A username has 1 to 39 letters, digits or single hyphens, and does not start or end with a hyphen.'); return; }
     ctl = new AbortController();
@@ -521,6 +583,16 @@
         if (head) head.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Compared with ' + loaded.jobs.length + ' jobs' + (when && !isNaN(when.getTime()) ? ' (data last updated ' + when.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }) + ' UTC)' : '') + '.'));
         if (loaded.signalsError) out.insertBefore(noteBox('The Show HN data could not be loaded (' + loaded.signalsError + '), so the fit is shown without it and nothing is said about Show HN threads. Reload the page to try again.', true), out.children[1] || null);
         else if (head && loaded.signals) head.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Show HN threads and what users said come from a file made ' + (isNaN(new Date(loaded.signals.generated_at).getTime()) ? 'at an unknown time' : new Date(loaded.signals.generated_at).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }) + ' UTC') + ' for every job, the same for every visitor.'));
+        if (head && result.companies.some(function (c) { return draftFacts.has(c); })) {  // tell what "Write a draft note" will use, before it is clicked
+          var line = el('p', { className: 'rw-hn-small rw-hn-muted rw-hn-ai' }, 'Draft notes: checking your browser…');
+          head.appendChild(line);
+          HNAi.availability(window.LanguageModel).then(function (state) {
+            if (mine !== gen) return;
+            line.textContent = state === 'available' ? 'Draft notes: your browser has a built-in model, which writes the note on this computer. A fixed template is also available.'
+              : (state === 'downloadable' || state === 'downloading') ? 'Draft notes: your browser can download a built-in model the first time you ask (several GB; Chrome asks for 22 GB of free space). Without it a fixed template writes the note.'
+              : 'Draft notes: this browser or computer cannot run a built-in model, so a fixed template writes the note.';
+          });
+        }
         out.scrollIntoView({ block: 'start' });
       })
       .catch(function (e) {
