@@ -108,9 +108,13 @@ S1. **Text from a post, a comment or a person's GitHub profile reaches a page on
     A link from data is used only after `H.safeUrl` or `H.hnItemUrl` accepts it. Why: the author controls that text.
     (Issue 47 asks for the same as a review standard.)
 
-S2. **A page that handles a person's data keeps it in memory only, and says what it sends.** No `localStorage`,
-    `sessionStorage`, cookie, IndexedDB or analytics script on such a page (`check.html` leaves `analytics.js` out).
-    The only requests allowed are same-origin static files and the public GitHub API, and the page says so in words.
+S2. **A page that handles a person's data keeps it in memory only, masks it from analytics, and says what it sends.**
+    The page code uses no `localStorage`, `sessionStorage`, cookie or IndexedDB for it. The site's analytics script
+    (Microsoft Clarity, `includes/analytics.js`) counts page views and clicks on every careers page, and every field a
+    person types into and every area that shows what they typed or what was pulled for them (a username, repositories,
+    matches, notes) carries `data-clarity-mask="True"`; `tests/test_site_pages.py` fails when one loses it. The only
+    requests the page code makes are same-origin static files and the public GitHub API, and the page says so in words,
+    including that analytics counts clicks and views but never records the masked parts.
     Why: a username or a repo list is personal data; a privacy promise that code can break must be tested.
 
 S3. **Limits and failures are named, never blank.** A rate limit, an unknown user, more repos than the cap, a

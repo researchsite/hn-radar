@@ -13,7 +13,8 @@
 
   <link rel="stylesheet" href="../includes/brand.css">
   <link rel="stylesheet" href="./hn.css">
-  <!-- No ../includes/analytics.js here on purpose: it loads Microsoft Clarity, which records what is on the screen. This page shows a person's own result and promises that nothing leaves the browser. -->
+  <script type="text/javascript" async src="../includes/analytics.js"></script>
+  <!-- Analytics (Microsoft Clarity) counts page views and clicks here like on every careers page. Everything a person types or is shown on this page carries data-clarity-mask="True", so Clarity never records it (site rule S2, tests/test_site_pages.py). -->
 </head>
 <body>
 
@@ -38,11 +39,11 @@
     <form id="ck-form" novalidate>
       <label for="ck-user" class="ck-label">Your GitHub username</label>
       <div class="ck-inputrow">
-        <input type="text" id="ck-user" maxlength="39" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="octocat">
+        <input type="text" id="ck-user" data-clarity-mask="True" maxlength="39" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="octocat">
         <button type="submit" class="rw-hn-btn rw-hn-btn--solid ck-go" id="ck-run">Find my matches</button>
       </div>
     </form>
-    <p class="ck-trust">Runs in your browser. Only GitHub sees your username. Nothing is saved. <span id="ck-privacy-info"></span></p>
+    <p class="ck-trust">Runs in your browser. Only GitHub sees your username. Your results are not saved. <span id="ck-privacy-info"></span></p>
     <p class="ck-alt">
       <button type="button" class="ck-linkbtn" id="ck-example">Try an example</button>
       <button type="button" class="ck-linkbtn" id="ck-cli-toggle" aria-expanded="false" aria-controls="ck-cli">Use the command line instead</button>
@@ -63,14 +64,14 @@
         </div>
         <details>
           <summary>Paste its contents instead</summary>
-          <textarea id="ck-paste" rows="5" spellcheck="false" autocomplete="off" aria-label="Contents of radar.json" placeholder='{"username": "...", "status": "ok", ...}'></textarea>
+          <textarea id="ck-paste" data-clarity-mask="True" rows="5" spellcheck="false" autocomplete="off" aria-label="Contents of radar.json" placeholder='{"username": "...", "status": "ok", ...}'></textarea>
           <p class="rw-hn-actions"><button type="button" class="rw-hn-btn rw-hn-btn--solid" id="ck-show">Show my result</button></p>
         </details>
       </li>
     </ol>
   </section>
 
-  <div id="ck-out" aria-live="polite"></div>
+  <div id="ck-out" data-clarity-mask="True" aria-live="polite"></div>
 </div>
 
 <script type="application/json" id="ck-example-data">
@@ -260,7 +261,7 @@
 (function () {
   'use strict';
   // A result file is read with FileReader and rendered; a username is sent to the public GitHub API by hn-github.js and nowhere
-  // else (site rule S2). Nothing is stored and no cookie is set: the result never leaves memory. Text from a post, a comment or
+  // else (site rule S2). Nothing about the result is stored: it never leaves memory. The site's analytics (Clarity) counts views and clicks only; the inputs and the results area are masked (data-clarity-mask). Text from a post, a comment or
   // a profile is only ever written with textContent (H.el does), never as HTML (S1).
   var H = window.HN, el = H.el, clean = H.clean, cleanBlock = H.cleanBlock;
   var $ = function (id) { return document.getElementById(id); };
@@ -316,7 +317,7 @@
   $('ck-privacy-info').appendChild(info([
     'Your browser asks GitHub for your public repositories. Only GitHub receives the username, the way any site you visit sees your network address. GitHub allows 60 requests an hour from one address.',
     'The matching happens on this page. This site only serves the page and two data files (the jobs, and what their Show HN threads say) that are the same for every visitor.',
-    'Nothing is saved: no cookie, no storage, no analytics script runs on this page.',
+    'Page views and clicks are counted with Microsoft Clarity and the site host\'s visit counter. What you type and everything shown below (your username, repositories, matches and notes) is masked from them and is not recorded. Your result is never saved in this browser.',
     'A note is built on this computer: from a fixed template, or reworded by your browser\'s built-in AI if it has one (Chrome may download it the first time). Nothing is sent.'
   ], 'How your data is handled'));
   $('ck-cli-info').appendChild(info('It reads only your public repositories, checks the whole Show HN thread with a local model and writes the result to a file on your machine. The file is read in this tab and is not uploaded.', 'About the command line'));
@@ -465,7 +466,7 @@
     var edit = el('button', { type: 'button', className: 'ck-linkbtn', 'aria-expanded': 'false' }, 'Edit AI instructions');
     // what the model is told to do with line 2: next to the switch, editable (its sentence is checked the same either way)
     var instr = el('div', { className: 'ck-instr' });
-    var area = el('textarea', { rows: 7, spellcheck: false, autocomplete: 'off', maxlength: HNAi.MAX_INSTRUCTIONS, 'aria-label': 'Instructions for the built-in AI' });
+    var area = el('textarea', { 'data-clarity-mask': 'True', rows: 7, spellcheck: false, autocomplete: 'off', maxlength: HNAi.MAX_INSTRUCTIONS, 'aria-label': 'Instructions for the built-in AI' });
     area.value = HNDraft.CLAIM_PROMPT;
     var reset = el('button', { type: 'button', className: 'ck-linkbtn' }, 'Reset');
     reset.addEventListener('click', function () { area.value = HNDraft.CLAIM_PROMPT; });

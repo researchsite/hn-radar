@@ -116,3 +116,54 @@ def test_every_place_that_lists_the_published_data_files_names_signals_json():
     assert len(paragraphs) >= 2
     for p in paragraphs:
         assert "`signals.json`" in p, "a paragraph of site/README.md lists the published data files without signals.json"
+
+
+# ---- analytics on every careers page, and what a person types or is shown is masked (site rule S2) ----
+PAGES = sorted(CAREERS.glob("*.html"))
+NO_COMMENTS = re.compile(r"<!--.*?-->", re.S)
+
+
+def live_html(page):
+    return NO_COMMENTS.sub("", page.read_text(encoding="utf-8"))
+
+
+def test_every_careers_page_loads_the_analytics_script():
+    assert len(PAGES) >= 5
+    for page in PAGES:
+        assert re.search(r'<script[^>]*\bsrc="\.\./includes/analytics\.js"', live_html(page)), f"{page.name} does not load includes/analytics.js"
+
+
+def test_every_typed_field_and_results_area_is_masked_from_analytics():
+    mask = 'data-clarity-mask="True"'
+    for page in PAGES:
+        html = live_html(page)
+        for tag in re.findall(r"<(?:input|textarea)\b[^>]*>", html):
+            kind = re.search(r'type="(\w+)"', tag)
+            if kind and kind.group(1) in {"radio", "checkbox", "file", "button", "submit", "hidden"}:
+                continue
+            assert mask in tag, f"{page.name}: {tag[:80]} is a typed field without {mask}"
+    check = live_html(CAREERS / "check.html")
+    assert re.search(r'<div id="ck-out" data-clarity-mask="True"', check), "the results area of check.html must be masked"
+
+
+def test_fields_made_by_script_are_masked_too():
+    """el('input' ...) or el('textarea' ...) in a careers page or hn.js: the same statement must say data-clarity-mask."""
+    for source in [*PAGES, CAREERS / "hn.js"]:
+        for line in source.read_text(encoding="utf-8").splitlines():
+            if re.search(r"el\('(?:input|textarea)'", line):
+                assert "data-clarity-mask" in line, f"{source.name}: a field made by script has no mask: {line.strip()[:90]}"
+
+
+def test_no_page_says_it_uses_no_analytics_or_no_cookie():
+    for page in PAGES:
+        text = page.read_text(encoding="utf-8").lower()
+        for phrase in ("no analytics script", "no cookie", "does not load includes/analytics"):
+            assert phrase not in text, f"{page.name} still says '{phrase}' while the page loads analytics"
+
+
+def test_readme_and_the_site_rule_describe_the_masking():
+    root = CAREERS.parent.parent
+    readme = (root / "site" / "README.md").read_text(encoding="utf-8")
+    rules = (root / "AGENTS.md").read_text(encoding="utf-8")
+    assert "### Analytics and masking" in readme and "data-clarity-mask" in readme
+    assert "data-clarity-mask" in rules and "leaves `analytics.js` out" not in rules

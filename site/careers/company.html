@@ -268,7 +268,7 @@
     items.sort(order.detail);
     var limit = DIR_PAGE;
     var sortSel = el('select', { id: 'co-sort' }, [el('option', { value: 'detail' }, 'Most detail first'), el('option', { value: 'name' }, 'Company name, A to Z')]);
-    var input = el('input', { id: 'co-q', type: 'search', autocomplete: 'off', placeholder: 'for example: Acme, rust, Berlin' });
+    var input = el('input', { 'data-clarity-mask': 'True', id: 'co-q', type: 'search', autocomplete: 'off', placeholder: 'for example: Acme, rust, Berlin' });
     if (presetQuery) input.value = clean(presetQuery).slice(0, 80);
     out.appendChild(el('div', { className: 'rw-hn-panel', role: 'search', 'aria-label': 'Find a company' },
       el('div', { className: 'rw-hn-row' }, [
