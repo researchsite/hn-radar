@@ -328,3 +328,10 @@ test('checkClaim: one sentence only, on one line', () => {
   assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed on start.\n', comment_ids: [901] }, f));
   assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed, users said, when it starts', comment_ids: [901] }, f));
 });
+
+test('checkClaim: two sentences joined without a space are still two', () => {
+  const f = claimFacts();
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed.Users said it crashes on start.', comment_ids: [901] }, f), /one sentence, not two/);
+  assert.throws(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed!It crashed.', comment_ids: [901] }, f), /one sentence/);
+  assert.doesNotThrow(() => D.checkClaim({ text: 'A Show HN that links to acme.com crashed on start.', comment_ids: [901] }, f));
+});
