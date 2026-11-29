@@ -148,7 +148,10 @@ class FieldReader(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag in {"input", "textarea"}:
-            self.fields.append((tag, {name.lower(): (value or "") for name, value in attrs}))
+            seen = {}
+            for name, value in attrs:
+                seen.setdefault(name.lower(), value or "")  # a browser keeps the first of a repeated attribute
+            self.fields.append((tag, seen))
 
     handle_startendtag = handle_starttag
 
@@ -178,11 +181,11 @@ def test_the_field_reader_is_not_fooled_by_look_alike_attributes():
     html = (
         '<input id="a" data-type="radio"><input id="b" type="TEXT"><input id="c" type="radio" data-clarity-mask="False">'
         '<input id="d" type="checkbox"><textarea id="e"></textarea><INPUT id="f" TYPE="search" DATA-CLARITY-MASK="True">'
-        '<input id="g" type="radio"/>'
+        '<input id="g" type="radio"/><input id="h" type="text" type="radio"><input id="i" type="radio" type="text" data-clarity-mask="True" data-clarity-mask="False">'
     )
     kinds = {attrs["id"]: field_kind(tag, attrs) for tag, attrs in typed_fields(html)}
-    assert kinds == {"a": "text", "b": "text", "c": "radio", "d": "checkbox", "e": "textarea", "f": "search", "g": "radio"}
-    assert [a["id"] for tag, a in typed_fields(html) if field_kind(tag, a) not in UNMASKED_KINDS and a.get("data-clarity-mask") != "True"] == ["a", "b", "e"]
+    assert kinds == {"a": "text", "b": "text", "c": "radio", "d": "checkbox", "e": "textarea", "f": "search", "g": "radio", "h": "text", "i": "radio"}
+    assert [a["id"] for tag, a in typed_fields(html) if field_kind(tag, a) not in UNMASKED_KINDS and a.get("data-clarity-mask") != "True"] == ["a", "b", "e", "h"]
 
 
 SCRIPT_SOURCES = [*PAGES, CAREERS / "hn.js"]
