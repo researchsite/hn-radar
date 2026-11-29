@@ -145,3 +145,53 @@ test('the module touches no browser or network API', () => {
     assert.equal(src.includes(word), false, 'hn-draft.js must not use ' + word);
   }
 });
+
+// ---- limits, exactly at and over (rule 7) ----
+const factsWith = (over) => Object.assign(D.buildFacts('octo', company(), repo), over);
+
+test('the comment text sent to a model is cut at exactly 500 characters, never earlier (as write.py does)', () => {
+  const text = (n) => 'é'.repeat(n);
+  const sent = (n) => JSON.parse(D.buildPrompt(factsWith({ cited: [{ id: 901, text: text(n) }] })).slice(7)).comments[0].text;
+  assert.equal(Array.from(sent(499)).length, 499);
+  assert.equal(Array.from(sent(500)).length, 500);
+  assert.equal(Array.from(sent(501)).length, 500);
+  assert.equal(Array.from(sent(0)).length, 0);
+});
+
+test('the evidence text is cut at exactly 300 characters, with the cut marked', () => {
+  const ev = (n) => D.toResult(factsWith({ cited: [{ id: 901, text: 'e'.repeat(n) }] }), D.templateDraft(factsWith({ cited: [{ id: 901, text: 'e' }], comment_ids: [901] })), 'x').evidence[0].text;
+  assert.equal(ev(299), 'e'.repeat(299));
+  assert.equal(ev(300), 'e'.repeat(300));
+  assert.equal(ev(301), 'e'.repeat(299) + '…');
+  assert.equal(Array.from(ev(301)).length, 300);
+});
+
+test('the template line 2 uses exactly the 300 characters it may: at the limit untouched, one over is cut and marked', () => {
+  const lead = 'A Show HN that links to acme.com had this reported in its comments: ';
+  const line2 = (n) => D.templateDraft(factsWith({ problem: 's'.repeat(n) })).lines[1].text;
+  const room = 300 - Array.from(lead).length;
+  assert.equal(line2(room), lead + 's'.repeat(room));
+  assert.equal(Array.from(line2(room)).length, 300);
+  assert.equal(line2(room + 1), lead + 's'.repeat(room - 1) + '…');
+  assert.equal(Array.from(line2(room + 1)).length, 300);
+});
+
+test('the template line 3 is cut at exactly 300 characters too', () => {
+  const l3 = (n) => D.templateDraft(factsWith({ repo: { name: 'fastq', language: null, description: 'd'.repeat(n) } })).lines[2].text;
+  const fixed = Array.from('My public repo fastq is an example of my work: .').length;
+  assert.equal(Array.from(l3(300 - fixed)).length, 300);
+  assert.ok(!l3(300 - fixed).includes('…'));
+  assert.equal(Array.from(l3(300 - fixed + 1)).length, 300);
+  assert.ok(l3(300 - fixed + 1).endsWith('…'));
+});
+
+test('a template that would cite a comment it does not hold fails closed', () => {
+  assert.throws(() => D.templateDraft(factsWith({ comment_ids: [901, 999] })), /not in the cited comments: 999/);
+  assert.throws(() => D.templateDraft(factsWith({ comment_ids: [] })), /cites no comment/);
+});
+
+test('a line of exactly 300 characters passes and 301 does not, counting characters outside the BMP as one', () => {
+  const lines = (t) => ({ lines: [{ text: 'Hi' }, { text: 'A Show HN that links to acme.com x', comment_ids: [901] }, { text: 'fastq' }, { text: t }, { text: 'Bye' }] });
+  assert.doesNotThrow(() => D.checkDraft(lines('\u{1F600}'.repeat(300)), [901], 'fastq', 'acme.com'));
+  assert.throws(() => D.checkDraft(lines('\u{1F600}'.repeat(301)), [901], 'fastq', 'acme.com'), /1 to 300 characters/);
+});
