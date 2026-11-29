@@ -183,6 +183,14 @@ def test_no_page_says_it_uses_no_analytics_or_no_cookie():
             assert phrase not in text, f"{page.name} still says '{phrase}' while the page loads analytics"
 
 
+def test_the_readme_says_which_fields_are_masked_and_which_are_not():
+    """The README and the test must agree: text inputs and textareas are masked; dropdowns, radios and checkboxes (choices) are not."""
+    readme = (CAREERS.parent.parent / "site" / "README.md").read_text(encoding="utf-8")
+    assert "text input, textarea or results area gets the attribute" in readme
+    assert "Dropdowns, radio buttons and checkboxes" in readme and "are not masked" in readme
+    assert "input, textarea, select or results area" not in readme  # the old sentence promised more than the test checks
+
+
 def test_readme_and_the_site_rule_describe_the_masking():
     root = CAREERS.parent.parent
     readme = (root / "site" / "README.md").read_text(encoding="utf-8")
