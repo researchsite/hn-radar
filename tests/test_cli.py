@@ -735,6 +735,27 @@ def test_fetch_hiring_limit_counts_profiles_among_the_examined_comments(respx_mo
     assert "Skipped 1 candidate profile" in result.output
 
 
+UPDATED_POST_HTML = "UPDATE (Nov 13): We&#x27;re no longer taking applications for these roles.<p>Bridge AI Consulting | AI Consultant | REMOTE (US)<p>We build things."
+
+
+def test_fetch_hiring_keeps_a_post_that_opens_with_an_update_saying_its_job_is_filled_and_marks_it_closed(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _thread_with_profile(respx_mock, [PIPE_COMMENT, UPDATED_POST_HTML])
+    out = tmp_path / "jobs.json"
+
+    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+
+    assert result.exit_code == 0, result.output
+    assert "Wrote 2 jobs" in result.output
+    assert "Skipped" not in result.output
+    jobs = {j["comment_id"]: j for j in json.loads(out.read_text(encoding="utf-8"))}
+    updated = jobs[301]
+    assert updated["company"] == "Bridge AI Consulting"
+    assert updated["role"] == "AI Consultant"
+    assert updated["closed"] is True and updated["closed_comment_id"] == 301
+    assert jobs[300]["closed"] is False
+
+
 PLATFORM_NOTICE = "Low confidence: platform domain."
 
 

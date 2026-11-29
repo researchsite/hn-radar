@@ -114,3 +114,14 @@ def closing_reply_id(comment: dict) -> int | None:
 def _children(node: dict) -> list[dict]:
     children = node.get("children")
     return [c for c in children if isinstance(c, dict)] if isinstance(children, list) else []
+
+
+# A post whose first line is an update that says its own job is filled, with the real post below it ("UPDATE (Nov 13): We're no longer taking
+# applications for these roles." and then "Bridge AI Consulting | AI Consultant | REMOTE"): the poster edited the post, so the post itself is the
+# evidence (issue 77). Only the first line counts, so a long post that mentions "update" or "filled" later is not read.
+_UPDATE = re.compile(r"^\W*update\b", re.I)
+
+
+def opens_with_closing_notice(text: str) -> bool:
+    first = text.split("\n", 1)[0]
+    return len(first) <= 200 and bool(_UPDATE.match(first)) and says_closed(first)
