@@ -291,4 +291,5 @@ def test_check_yours_keeps_messages_progress_and_focus_where_the_visitor_is():
     assert 'id="ck-steps"' not in bar and 'id="ck-bar" tabindex="-1"' in bar
     assert "$('ck-bar').focus()" in check, "showResult must move the focus to the bar when the form it came from is hidden"
     assert "new IntersectionObserver" in check and "stuck(" in check, "the bar must be fixed in place when it scrolls out of view"
+    assert "new ResizeObserver" in check, "the height kept for the fixed bar must follow the bar when the window is resized"
     assert "out.scrollIntoView({ block: 'nearest' })" in check, "a problem or progress message must be scrolled into view"

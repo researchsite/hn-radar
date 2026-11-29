@@ -378,6 +378,8 @@
       if (!e.isIntersecting && e.boundingClientRect.top < top) stuck(true); else if (e.isIntersecting) stuck(false);
     }, { rootMargin: '-' + top + 'px 0px 0px 0px' });
     barWatch.observe($('ck-after'));
+    // the reserved height follows the bar while it is fixed: a resize or a longer name can change how the bar wraps
+    if ('ResizeObserver' in window) new ResizeObserver(function () { var w = $('ck-after'); if (w.classList.contains('is-stuck')) w.style.minHeight = w.firstElementChild.offsetHeight + 'px'; }).observe($('ck-bar'));
   }
   function toggle(btn, target) { btn.addEventListener('click', function () { var open = target.hidden; target.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }); }
   toggle($('ck-cli-toggle'), $('ck-cli'));
