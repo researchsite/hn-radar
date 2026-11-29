@@ -168,6 +168,32 @@ test('a model that never answers times out', async () => {
   assert.equal(api.destroyed, 1);
 });
 
+test('a slow first download is not counted as answer time', async () => {
+  const api = fakeApi();
+  const slowCreate = api.create;
+  api.create = async (o) => { await new Promise((r) => setTimeout(r, 80)); return slowCreate(o); };  // longer than the answer timeout below
+  const out = await AI.writeDraft(api, facts, { timeoutMs: 30 });
+  assert.equal(out.lines.length, 5);
+});
+
+test('a download that never finishes ends in a timeout that names the download, and cancel still works', async () => {
+  const hang = (o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  const api = fakeApi(); api.create = hang;
+  await assert.rejects(AI.writeDraft(api, facts, { createTimeoutMs: 30 }), (e) => e.code === 'timeout' && /starting or downloading/.test(e.message));
+  const ctl = new AbortController();
+  const api2 = fakeApi(); api2.create = hang;
+  const p = AI.writeDraft(api2, facts, { signal: ctl.signal, createTimeoutMs: 0 });
+  setTimeout(() => ctl.abort(), 10);
+  await assert.rejects(p, code('aborted'));
+});
+
+test('each answer gets its own timer: a retry after a slow first answer still has its time', async () => {
+  let n = 0;
+  const api = fakeApi({ answers: [() => new Promise((r) => setTimeout(() => r(JSON.stringify({ lines: [] })), 40)), () => new Promise((r) => setTimeout(() => r(GOOD), 40))] });
+  const out = await AI.writeDraft(api, facts, { timeoutMs: 70 });  // 40 + 40 is over 70 in total, each answer is under it
+  assert.equal(out.lines.length, 5);
+});
+
 test('a cancel after a good answer changes nothing and leaves no listener behind', async () => {
   const ctl = new AbortController();
   const out = await AI.writeDraft(fakeApi(), facts, { signal: ctl.signal });

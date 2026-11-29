@@ -19,7 +19,8 @@
   'use strict';
 
   var ATTEMPTS = 2;             // the same as the Python client
-  var TIMEOUT_MS = 120000;      // for one answer; a first run can be slow while the model loads
+  var TIMEOUT_MS = 120000;      // for each answer; it starts when the session exists, so a first download is never counted in it
+  var CREATE_TIMEOUT_MS = 1800000;  // 30 minutes for starting the session, which includes the first download (progress is shown); Clear cancels sooner
   var OPTIONS = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
 
   // code: unavailable | needs_gesture | aborted | timeout | failed | invalid
@@ -44,6 +45,7 @@
   function writeDraft(api, facts, opts) {
     opts = opts || {};
     var outer = opts.signal, attempts = opts.attempts || ATTEMPTS, timeoutMs = opts.timeoutMs === undefined ? TIMEOUT_MS : opts.timeoutMs;
+    var createTimeoutMs = opts.createTimeoutMs === undefined ? CREATE_TIMEOUT_MS : opts.createTimeoutMs;
     var known = facts.cited.map(function (c) { return c.id; });
     var user = HNDraft.buildPrompt(facts);
 
@@ -52,7 +54,7 @@
       if ((state === 'downloadable' || state === 'downloading') && !opts.userActive) throw AiError('needs_gesture', 'The model has to be downloaded first. Click the button again to start it.');
       if (outer && outer.aborted) throw AiError('aborted', 'Stopped.');
 
-      var ctl = new AbortController(), timedOut = false, timer = null, session = null;
+      var ctl = new AbortController(), timedOut = '', timer = null, session = null;
       var onAbort = function () { ctl.abort(); };
       if (outer) outer.addEventListener('abort', onAbort, { once: true });
       var finish = function () {
@@ -62,10 +64,15 @@
       };
       var classify = function (e, what) {
         if (outer && outer.aborted) return AiError('aborted', 'Stopped.');
+        if (timedOut === 'create') return AiError('timeout', 'The built-in model did not finish starting or downloading within ' + Math.round(createTimeoutMs / 60000) + ' minutes.');
         if (timedOut) return AiError('timeout', 'The model did not answer within ' + Math.round(timeoutMs / 1000) + ' seconds.');
         return AiError('failed', what + (e && e.message ? ' (' + String(e.message).slice(0, 160) + ')' : '.'));
       };
-      if (timeoutMs > 0) timer = setTimeout(function () { timedOut = true; ctl.abort(); }, timeoutMs);
+      var arm = function (ms, what) {  // one timer at a time: starting the session, then each answer
+        if (timer) clearTimeout(timer);
+        timer = ms > 0 ? setTimeout(function () { timedOut = what; ctl.abort(); }, ms) : null;
+      };
+      arm(createTimeoutMs, 'create');
 
       return Promise.resolve().then(function () {
         return api.create(Object.assign({}, OPTIONS, {
@@ -80,9 +87,11 @@
       }).catch(function (e) { throw classify(e, 'The built-in model could not be started'); })
         .then(function (s) {
           session = s;
+          arm(0, '');
           var reason = '';
           function attempt(n) {
             var prompt = reason ? user + '\n\nYour last reply was rejected (' + reason + '). Reply again, as instructed.' : user;
+            arm(timeoutMs, 'answer');
             return Promise.resolve().then(function () { return session.prompt(prompt, { responseConstraint: HNDraft.RESPONSE_SCHEMA, signal: ctl.signal }); })
               .catch(function (e) { throw classify(e, 'The built-in model failed while writing'); })
               .then(function (raw) {
