@@ -188,3 +188,18 @@ The full checklist, with the exact commands and the open decisions (placeholder 
 
 ### Match logic in the browser (`hn-fit.js`)
 `hn-fit.js` turns a list of public repos into a profile and ranks jobs the same way `hnradar match` does (issue 56). It has no DOM, network or storage code, and a test fails if it gains any. The Python code (`fingerprint.py`, `match.py`) is the reference: `site/tools/make_fit_golden.py` makes `tests/fixtures/fit_golden.json` from it (32 cases: edge cases and real behaviours such as aliases, ties and the 100 cap), `tests/test_fit_golden.py` fails when that file is out of date, and `site/tests/hn-fit.test.js` fails when the JavaScript gives a different answer. Change either side, run `uv run python site/tools/make_fit_golden.py`, and commit both. The rules for site code are in AGENTS.md ("Site rules").
+
+### Limits in the note code, and the tests that pin them (issue 57)
+Change a limit and its tests together; a limit that exists in Python as well is changed in both places and `uv run python site/tools/make_fit_golden.py` is run.
+
+| Limit | Value | Where | Tests (exactly at the limit, and one over) |
+|---|---|---|---|
+| A line of the note | 300 characters (code points) | `hn-draft.js` `checkDraft`, `draft/schema.py` `MAX_LINE_CHARS` | golden `valid_exactly_300_characters`, `text_301_characters`; `hn-draft.test.js` "exactly 300 ... outside the BMP" |
+| The model's sentence (line 2) | 250 characters | `hn-draft.js` `checkClaim` | `hn-draft.test.js` "250 characters pass, 251 do not" |
+| Words of the sentence that are in neither the problem nor the comments it cites | 2 | `hn-draft.js` `MAX_EXTRA_WORDS` | `hn-draft.test.js` "a sentence that adds claims ..." (0, 2 accepted, 3 refused) |
+| A comment as the model receives it | 500 characters, cut plainly (Python `facts_prompt` does the same); in the browser `signals.json` already holds comments cut at 400 with a visible "…", so the model gets those | `hn-draft.js` `buildPrompt`, `draft/write.py` `facts_prompt`, `build_signals_data.py` `EVIDENCE_CHARS` | `hn-draft.test.js` "cut at exactly 500 characters"; `test_build_signals_data.py` "exactly the cap and the cut is visible" |
+| A comment shown as evidence | 300 characters, cut marked "…" | `hn-draft.js` `toResult` | `hn-draft.test.js` "cut at exactly 300 characters, with the cut marked" |
+| Template line 2 | the summary is added only if 20 characters of it fit; line 3 cut at 300 | `hn-draft.js` `templateDraft` | `hn-draft.test.js` "a very long domain ...", "the template line 2 uses exactly the 300 characters", "line 3 is cut at exactly 300" |
+| The person's instructions for the model | 4000 characters | `hn-ai.js` `MAX_INSTRUCTIONS` | `hn-ai.test.js` "instructions of exactly the limit ..." |
+| Attempts to get an accepted sentence | 2 (the Python client's `ATTEMPTS`) | `hn-ai.js` | `hn-ai.test.js` "retried once", "two rejected answers ..." |
+| Time | 15 s to learn if a model is available; 30 min to start a session (a first download); 120 s per answer | `hn-ai.js` | `hn-ai.test.js` "availability that never answers ...", "a download that never finishes", "a model that never answers times out", "ignores the abort signal" |

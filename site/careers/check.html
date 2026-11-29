@@ -352,7 +352,7 @@
     det.appendChild(el('summary', {}, 'What this note rests on'));
     var repo = str(d.repo);
     det.appendChild(el('p', { className: 'ck-muted' }, 'Your repo named in the note: ' + (repo || 'not stated') + (str(d.repo_language) ? ' (' + str(d.repo_language) + ')' : '') + (str(d.repo_description) ? ' - ' + str(d.repo_description) : ' - no description') + '. A model can say more about a repo than its description states: check that.'));
-    if (/built-in AI/.test(by)) det.appendChild(el('p', { className: 'ck-muted' }, 'The built-in AI was given the first 500 characters of each comment below, and the comments are shown here cut at 300.'));
+    if (/built-in AI/.test(by)) det.appendChild(el('p', { className: 'ck-muted' }, 'The built-in AI was given these comments as the data file holds them: cut at 400 characters, a cut ending in "\u2026". They are shown here cut at 300.'));
     if (ev.length) {
       var ul = el('ul', { className: 'rw-hn-points' });
       ev.forEach(function (e) {
