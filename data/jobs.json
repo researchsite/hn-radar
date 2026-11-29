@@ -754,18 +754,6 @@
     "closed_comment_id": null
   },
   {
-    "comment_id": 50340958,
-    "company": "Jump",
-    "role": "Founding Engineers (Software/AI, Manufacturing) + all roles",
-    "location": "Miami, FL",
-    "remote": true,
-    "stack": [],
-    "url": "https://jumpscientific.com/careers",
-    "raw_text": "Jump | Founding Engineers (Software/AI, Manufacturing) + all roles | Miami, FL | REMOTE (US) until Jan 2027, then ONSITE | Full-time | $140K–$160K + equity | No visa sponsorship | https://jumpscientific.com/careers\nEthan here, founder of Jump.\nMachine shops lose jobs because quoting is slow. A part comes in, someone has to read the drawing, figure out how to make it, and price it, and that can take hours. Many shops also can't put customer drawings in the cloud (ITAR, export control, or just customers who say no).\nWe're building Jump Quote: AI that reads a shop's drawings and drafts quotes in minutes, running on the shop's own computer. We're starting with a small group of founding CNC shops. Long term, we want anyone to be able to make anything, anywhere.\nWe're hiring founding engineers first (software/AI and manufacturing), but every role is open. If you're exceptional at something a startup needs, apply.\nWe care about kindness, honesty, ambition and intelligence. We don't care where you went to school or who you've worked for. We care that you have a winning mindset and can learn and ship fast.\nHow it works: we start now, remote within the US. In January 2027 we're together in person in Miami, and that's when the $140K–$160K + equity package starts. You need to be authorized to work in the US for at least the next 3 years; we can't sponsor visas.\nApply (10 short questions): https://jumpscientific.com/careers\nI read every application myself. Happy to answer questions in this thread.",
-    "closed": false,
-    "closed_comment_id": null
-  },
-  {
     "comment_id": 50340983,
     "company": "VIVA Finance",
     "role": "Front-End + Mobile Developer",
@@ -2468,18 +2456,6 @@
     "closed_comment_id": null
   },
   {
-    "comment_id": 50369728,
-    "company": "Matcha.fm",
-    "role": null,
-    "location": "REMOTE (Worldwide: US / Canada / Europe / UK / LATAM)",
-    "remote": true,
-    "stack": [],
-    "url": "https://matcha.fm",
-    "raw_text": "Matcha.fm | REMOTE (Worldwide: US / Canada / Europe / UK / LATAM) | Full-time | https://matcha.fm\nI'm a Canadian repeat founder working on agents that cut the noise in large dataset search.\nLooking for a great builder (founding software engineer) and a great marketer with a track record of virality and driving product distribution.\nFully remote anywhere in the world, with some US / EU timezone overlap.\nThe same salary regardless of where you live\nNo micromanagement, no unnecessary calls\nCalm, low-distraction culture to do your best work\nFounding Full-stack Software Engineer : https://matcha.fm/apply/fse\nFounding Backend Engineer AI Search : https://matcha.fm/apply/bee\nFounding Growth Marketer :\nhttps://matcha.fm/apply/marketing",
-    "closed": false,
-    "closed_comment_id": null
-  },
-  {
     "comment_id": 50370710,
     "company": "Kaida",
     "role": null,
@@ -2488,29 +2464,6 @@
     "stack": [],
     "url": "https://kaida.dev/",
     "raw_text": "Kaida | Remote | https://kaida.dev/\nHi! I am Max. I do des & dev 13+ years. I am building AI frontend framework & platform for creating digital products. Looking for contributors & founding team members: https://kaida.dev/blog/looking-for-founding-team-members\nLinkedIn: https://www.linkedin.com/in/maxberdnikau/\nEmail: max@kaida.dev",
-    "closed": false,
-    "closed_comment_id": null
-  },
-  {
-    "comment_id": 50370932,
-    "company": "SentiLink",
-    "role": "Engineering & Data Science",
-    "location": "REMOTE, HYBRID, and ONSITE (UNITED STATES ONLY)",
-    "remote": true,
-    "stack": [
-      "Python",
-      "Rust",
-      "Scala",
-      "PostgreSQL",
-      "Kafka",
-      "Redis",
-      "Terraform",
-      "Kubernetes",
-      "PyTorch",
-      "Go"
-    ],
-    "url": "https://www.sentilink.com/",
-    "raw_text": "SentiLink | https://www.sentilink.com/ | Engineering & Data Science | REMOTE, HYBRID, and ONSITE (UNITED STATES ONLY) | Full Time\nPrimarily hiring in the U.S. for more senior level roles.\nWe’re hiring across Engineering (Primarily Backend/Data Platform) and Data Science / ML roles. Hiring at Manager/Director level as well as Senior IC levels. We’re language-agnostic and hire for fundamentals.\nAcross the team you’ll see: • Python, Go, Rust, Scala • PostgreSQL, Snowflake • Kafka, Redis • Terraform, Kubernetes • ML: XGBoost, PyTorch, Feature stores, real-time scoring pipelines\nIf you love solving complex distributed systems challenges, building customer-facing ML products, or working on detection systems that must be both high-precision and low-latency, you’ll fit right in.\nApply for roles here: https://jobs.ashbyhq.com/sentilink?utm_source=hacker_news\nAt SentiLink, we stop identity fraud at scale. Our products protect banks, fintechs, marketplaces, and leading financial institutions from synthetic identity fraud, identity theft, and emerging threat. We analyze millions of applications while keeping real users moving fast.\nWe’ve seen tremendous traction and are growing extremely quickly. Our real-time APIs have helped verify hundreds of millions of identities, starting with financial services and rapidly expanding into new markets. SentiLink is backed by world-class investors including Craft Ventures, Andreessen Horowitz, NYCA, and Max Levchin.\nSentiLink supports a variety of ways to work, ranging from fully remote to in-office. We operate as a digital-first company with strong collaboration across the U.S. and India. We maintain physical offices in Austin, San Francisco, New York City, Seattle, Los Angeles, and Chicago in the U.S. If you’re located near one of these offices, we would love for you to spend time in the office regularly. Some roles are hybrid or in-office by design.\nWe’re a small, high-impact team solving one of the most interesting and adversarial problems in fintech: how do you build systems that reliably determine whether a real human is on the other side of a financial transaction?",
     "closed": false,
     "closed_comment_id": null
   },
@@ -2565,7 +2518,7 @@
   {
     "comment_id": 50377000,
     "company": "N26 SE",
-    "role": null,
+    "role": "Data Platform EMs",
     "location": "Berlin, Barcelona",
     "remote": null,
     "stack": [],
@@ -3070,7 +3023,7 @@
   {
     "comment_id": 50456061,
     "company": "Erica Holloway",
-    "role": null,
+    "role": "Talent Sourcer @ Footprint",
     "location": "NYC & SF, USA (onsite)",
     "remote": false,
     "stack": [
@@ -3286,25 +3239,6 @@
     ],
     "url": null,
     "raw_text": "Early-stage Startup | Software Engineer & Data Analyst | Full-Time | REMOTE (US & US Citizen) | $100,000 - $180,000 USD\nWe’re hiring for two roles: a strong generalist Software Engineer and a Data Analyst.\nFor the Software Engineer role, we’re looking for someone with solid technical ability and strong computer science fundamentals. Experience building reliable systems, performance optimization, clean architecture, and solving complex problems matters more to us than any specific tech stack.\nFor the Data Analyst role, we’re looking for someone who can turn messy data into clear insights. Strong SQL/Python skills and the ability to drive product and business decisions with data are key.\nSome reasons you may enjoy working with us:\n* Collaborative and innovative environment where your voice is heard\n* Fully remote with flexible hours\n* Long-term, full-time role (not a fixed-term contract)\n* High ownership and interesting technical/data challenges\n* Work with a talented team shipping products customers use every day\nOnly US and Canadian applicants will be considered.\nIf you’re interested, send your resume to pauly.devy@kaveronix.com and mention which role you’re applying for.",
-    "closed": false,
-    "closed_comment_id": null
-  },
-  {
-    "comment_id": 50508598,
-    "company": "New Product",
-    "role": "Full Stack Engineer (mostly backend + API)",
-    "location": "Meet In The Bay Area / Work Remotely",
-    "remote": true,
-    "stack": [
-      "Python",
-      "PostgreSQL",
-      "GraphQL",
-      "GCP",
-      "Azure",
-      "AWS"
-    ],
-    "url": null,
-    "raw_text": "New Product | Full Stack Engineer (mostly backend + API) | Meet In The Bay Area / Work Remotely | Currently Employed But Wants To Moonlight, Be Overemployed, Add Hourly Compensation | $XXX/hour\nLooking for a full-stack, senior or staff engineer (6+ years of experience) that is currently working for a company within the Bay Area and is looking to moonlight, be overemployed, or add hourly compensation. I’d be responsible for product, marketing, advertising and will provide the capital to test the product hypothesis.\nPreferred Technical Stack:\n- Raw CSS, Tailwind, or Bootstrap\n- Raw HTML or HTMX\n- Raw JS\n- Go and/or Python\n- Postgres\n- GraphQL\n- Supabase/GCP/Azure/AWS\n- Monolith/SPA/JWT\nAdditional/Bonus:\n- Familiarity with quantitative finance and technical architecture powering market making platforms\n- eCommerce catalog/ETL pipeline ingestion\n- URL normalization and product schema entity matching\n- Shopify Applications\nwebapp @ ross94957.com",
     "closed": false,
     "closed_comment_id": null
   },
