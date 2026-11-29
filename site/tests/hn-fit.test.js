@@ -125,3 +125,11 @@ test('repoForMatch never reads a name off Object.prototype', () => {
   assert.equal(Fit.repoForMatch(profile, { reasons: [{ kind: 'language', text: 'x', evidence: 'Python' }] }), null);
   assert.equal(Fit.repoForMatch({ notable_repos: [] }, match), null);
 });
+
+test('companyFromMatch: fit_tags are the matched languages and topics, once each, never the repo', () => {
+  const profile = Fit.buildProfile('octo', [{ name: 'fastq', language: 'Python', size: 5, stargazers_count: 3, topics: ['docker', 'cli'] }]);
+  const m = Fit.topMatches(profile, [{ comment_id: 7, company: 'A', role: 'Dev', url: 'https://a.com', stack: ['Python', 'Docker', 'Docker'] }])[0];
+  const c = Fit.companyFromMatch(m, null);
+  assert.deepEqual(c.fit_tags, ['Python', 'docker']);
+  assert.deepEqual(Fit.companyFromMatch({ rank: 1, score: 5, job: { comment_id: 1, company: 'B' }, reasons: [{ kind: 'repo', text: 'x', evidence: 'r' }] }, null).fit_tags, []);
+});

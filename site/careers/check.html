@@ -20,46 +20,54 @@
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
 
-<div id="content" class="rw-hn-wrap">
+<div id="content" class="rw-hn-wrap rw-ck">
   <div id="hn-pages"></div>
-  <h1>Check yours</h1>
-  <p class="rw-hn-lead">See which companies in this month's "Who is hiring?" thread fit your public GitHub work. Type your username to see the fit here, in your browser, with any Show HN thread that links to the company's domain and what its users said in it. For a short draft note, make a result file on your own computer with the command line and load it below.</p>
 
-  <section class="rw-hn-panel" aria-labelledby="ck-user-h">
-    <h2 id="ck-user-h">Find matches from your GitHub username</h2>
+  <header class="ck-hero">
+    <h1>Check yours</h1>
+    <p class="ck-sub">See which companies hiring on Hacker News this month fit your GitHub work, then write them a short note.</p>
+    <ol class="ck-steps" id="ck-steps" aria-label="Progress">
+      <li class="ck-step is-active" data-step="1" aria-current="step"><span class="ck-dot">1</span><span class="ck-steplabel">Your GitHub</span></li>
+      <li class="ck-step" data-step="2"><span class="ck-dot">2</span><span class="ck-steplabel">Your matches</span></li>
+      <li class="ck-step" data-step="3"><span class="ck-dot">3</span><span class="ck-steplabel">Your note</span></li>
+    </ol>
+  </header>
+
+  <section class="ck-start" aria-labelledby="ck-start-h">
+    <h2 id="ck-start-h" class="rw-hn-sr">Start with your GitHub username</h2>
     <form id="ck-form" novalidate>
-      <div class="rw-hn-field">
-        <label for="ck-user">GitHub username</label>
+      <label for="ck-user" class="ck-label">Your GitHub username</label>
+      <div class="ck-inputrow">
         <input type="text" id="ck-user" maxlength="39" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="octocat">
+        <button type="submit" class="rw-hn-btn rw-hn-btn--solid ck-go" id="ck-run">Find my matches</button>
       </div>
-      <p class="rw-hn-actions"><button type="submit" class="rw-hn-btn rw-hn-btn--solid" id="ck-run">Find my matches</button></p>
     </form>
-    <p class="rw-hn-note"><strong>Privacy:</strong> your browser asks GitHub for your public repositories and matches them with this month's jobs on this page. Only GitHub receives the username, the way any site you visit receives your network address; this site only serves the page and two data files (the jobs, and what their Show HN threads say), which are the same for every visitor and do not depend on your username. Nothing is saved in this browser, no cookie is set and no analytics script runs here. GitHub allows 60 requests an hour from one network address, and 100 repositories per request. A draft note is built on this computer when you ask for one, from a fixed template. If your browser has a built-in model (Chrome may download it the first time) you can also let it reword one sentence, and edit its instructions; neither sends anything. The command line below writes a longer note with a local model.</p>
-  </section>
-
-  <section class="rw-hn-panel" aria-labelledby="ck-how">
-    <h2 id="ck-how">With the command line, step 1: make your result file</h2>
-    <p class="rw-hn-small">Install HN Radar, then run this with your own GitHub username. It reads only your public repositories and writes one file. Nothing is sent anywhere, and the draft is never sent.</p>
-    <pre class="rw-hn-code" tabindex="0">uv run hnradar radar YOUR-GITHUB-USERNAME --out radar.json</pre>
-    <p class="rw-hn-note"><strong>Privacy:</strong> the file you load below is read inside this browser tab. It is not uploaded, not saved in this browser and not sent in any request. Close the tab or use "Clear" and it is gone. Keep the file private: it is about you.</p>
-  </section>
-
-  <section class="rw-hn-panel" aria-labelledby="ck-load">
-    <h2 id="ck-load">With the command line, step 2: load it</h2>
-    <div id="ck-drop" class="rw-hn-drop">
-      <p><strong>Drop radar.json here</strong> or</p>
-      <p><input type="file" id="ck-file" accept=".json,application/json" class="rw-hn-visually-hidden">
-        <label class="rw-hn-btn" for="ck-file">Choose the file</label></p>
-    </div>
-    <div class="rw-hn-field" style="margin-top:12px">
-      <label for="ck-paste">Or paste the contents of the file</label>
-      <textarea id="ck-paste" rows="5" spellcheck="false" autocomplete="off" placeholder='{"username": "...", "status": "ok", ...}'></textarea>
-    </div>
-    <p class="rw-hn-actions">
-      <button type="button" class="rw-hn-btn rw-hn-btn--solid" id="ck-show">Show my result</button>
-      <button type="button" class="rw-hn-btn" id="ck-example">Try an example</button>
-      <button type="button" class="rw-hn-btn" id="ck-clear">Clear</button>
+    <p class="ck-trust">Runs in your browser. Only GitHub sees your username. Nothing is saved. <span id="ck-privacy-info"></span></p>
+    <p class="ck-alt">
+      <button type="button" class="ck-linkbtn" id="ck-example">Try an example</button>
+      <button type="button" class="ck-linkbtn" id="ck-cli-toggle" aria-expanded="false" aria-controls="ck-cli">Use the command line instead</button>
+      <button type="button" class="ck-linkbtn" id="ck-clear" hidden>Start over</button>
     </p>
+  </section>
+
+  <section id="ck-cli" class="ck-cli" aria-labelledby="ck-cli-h" hidden>
+    <h2 id="ck-cli-h">Use the command line</h2>
+    <p class="ck-muted ck-small">Runs on your computer and writes a longer note with a local model. Nothing is uploaded. <span id="ck-cli-info"></span></p>
+    <ol class="ck-cli-steps">
+      <li><span>Run this with your username:</span><pre class="rw-hn-code" tabindex="0">uv run hnradar radar YOUR-GITHUB-USERNAME --out radar.json</pre></li>
+      <li><span>Load the file it wrote (it is read in this tab, not uploaded):</span>
+        <div id="ck-drop" class="rw-hn-drop">
+          <p><strong>Drop radar.json here</strong> or</p>
+          <p><input type="file" id="ck-file" accept=".json,application/json" class="rw-hn-visually-hidden">
+            <label class="rw-hn-btn" for="ck-file">Choose the file</label></p>
+        </div>
+        <details>
+          <summary>Paste its contents instead</summary>
+          <textarea id="ck-paste" rows="5" spellcheck="false" autocomplete="off" aria-label="Contents of radar.json" placeholder='{"username": "...", "status": "ok", ...}'></textarea>
+          <p class="rw-hn-actions"><button type="button" class="rw-hn-btn rw-hn-btn--solid" id="ck-show">Show my result</button></p>
+        </details>
+      </li>
+    </ol>
   </section>
 
   <div id="ck-out" aria-live="polite"></div>
@@ -252,52 +260,99 @@
 (function () {
   'use strict';
   // A result file is read with FileReader and rendered; a username is sent to the public GitHub API by hn-github.js and nowhere
-  // else (site rule S2). Nothing is stored and no cookie is set: the result never leaves memory.
+  // else (site rule S2). Nothing is stored and no cookie is set: the result never leaves memory. Text from a post, a comment or
+  // a profile is only ever written with textContent (H.el does), never as HTML (S1).
   var H = window.HN, el = H.el, clean = H.clean, cleanBlock = H.cleanBlock;
   var $ = function (id) { return document.getElementById(id); };
   document.getElementById('hn-pages').appendChild(H.pages('check.html'));
 
   var MAX_BYTES = 2 * 1024 * 1024, MAX_COMPANIES = 10;
   var STATUSES = ['ok', 'partial', 'no_matches', 'failed'];
-  var PULSE_NOTES = { no_show_hn: 'No Show HN story that links to this job link\'s domain was found.', not_enough_signal: 'The Show HN thread has too few comments to say what people think.', no_cited_problem: 'No problem is backed by comments in the thread.', no_pulse: 'This Show HN thread has no saved summary of what people said yet. Run hnradar radar on your computer to make one.', not_checked: 'The Show HN data for this job is not available, so nothing is said about its thread.' };
+  var PULSE_NOTES = { no_show_hn: 'No Show HN story that links to this job link\'s domain was found.', not_enough_signal: 'The Show HN thread has too few comments to say what people think.', no_cited_problem: 'No problem is backed by comments in the thread.',
+    no_pulse: 'This Show HN thread has no saved summary of what people said yet. Run hnradar radar on your computer to make one.', not_checked: 'The Show HN data for this job is not available, so nothing is said about its thread.' };
 
   function int(n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n; }
   function str(v) { return typeof v === 'string' ? clean(v) : ''; }
-  function noteBox(text, warn) { return el('p', { className: 'rw-hn-note' + (warn ? ' rw-hn-note--warn' : '') }, text); }
-  function stateBox(title, text) { var d = el('div', { className: 'rw-hn-state', role: 'status' }); d.appendChild(el('strong', {}, title)); d.appendChild(el('span', {}, text)); return d; }
-  function section(title) { var s = el('section', { className: 'rw-hn-section rw-hn-panel' }); s.appendChild(el('h2', {}, title)); return s; }
   function ids(list) { return (Array.isArray(list) ? list : []).filter(function (i) { return int(i) && H.hnItemUrl(i); }); }
+  function box(text, warn) { return el('p', { className: 'ck-box' + (warn ? ' ck-box--warn' : '') }, text); }
+  function stateBox(title, text) { var d = el('div', { className: 'ck-state', role: 'status' }); d.appendChild(el('strong', {}, title)); d.appendChild(el('span', { className: 'ck-muted' }, text)); return d; }
 
-  // ---- one company card ----
+  // ---- progress: 1 your GitHub, 2 your matches, 3 your note ----
+  function setStep(n) {
+    [].forEach.call(document.querySelectorAll('.ck-step'), function (li) {
+      var k = Number(li.getAttribute('data-step'));
+      li.classList.toggle('is-done', k < n); li.classList.toggle('is-active', k === n);
+      if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+  }
+  function showClear(on) { $('ck-clear').hidden = !on; }
+  function toggle(btn, target) { btn.addEventListener('click', function () { var open = target.hidden; target.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }); }
+  toggle($('ck-cli-toggle'), $('ck-cli'));
+
+  // ---- small "i" tooltips: the explanations live here, not on the page. They open on hover, on keyboard focus and on a
+  // click or tap, and close with Escape or a click elsewhere. text is a string, or a list of strings shown as bullets. ----
+  var tipCount = 0, openTip = null;
+  function closeTip() { if (openTip) { openTip.classList.remove('is-open'); openTip.querySelector('.ck-info').setAttribute('aria-expanded', 'false'); openTip = null; } }
+  // Escape closes every tooltip, even one the pointer or the keyboard focus is still on, until it leaves
+  function hushTips() { closeTip(); [].forEach.call(document.querySelectorAll('.ck-infowrap'), function (w) { w.classList.add('is-hushed'); }); }
+  function info(text, label) {
+    var id = 'ck-tip-' + (++tipCount);
+    var wrap = el('span', { className: 'ck-infowrap' });
+    var btn = el('button', { type: 'button', className: 'ck-info', 'aria-label': label || 'More information', 'aria-expanded': 'false', 'aria-describedby': id }, 'i');
+    var tip = el('span', { className: 'ck-tip', role: 'tooltip', id: id });
+    if (Array.isArray(text)) { var ul = el('ul', {}); text.forEach(function (t) { ul.appendChild(el('li', {}, t)); }); tip.appendChild(ul); } else tip.textContent = text;
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var was = wrap.classList.contains('is-open'); closeTip();
+      if (!was) { wrap.classList.add('is-open'); btn.setAttribute('aria-expanded', 'true'); openTip = wrap; }
+    });
+    var unhush = function () { wrap.classList.remove('is-hushed'); };
+    wrap.addEventListener('mouseleave', unhush); wrap.addEventListener('focusout', unhush); wrap.addEventListener('mouseenter', unhush); btn.addEventListener('focus', unhush);
+    wrap.appendChild(btn); wrap.appendChild(tip);
+    return wrap;
+  }
+  document.addEventListener('click', closeTip);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hushTips(); });
+  $('ck-privacy-info').appendChild(info([
+    'Your browser asks GitHub for your public repositories. Only GitHub receives the username, the way any site you visit sees your network address. GitHub allows 60 requests an hour from one address.',
+    'The matching happens on this page. This site only serves the page and two data files (the jobs, and what their Show HN threads say) that are the same for every visitor.',
+    'Nothing is saved: no cookie, no storage, no analytics script runs on this page.',
+    'A note is built on this computer: from a fixed template, or reworded by your browser\'s built-in AI if it has one (Chrome may download it the first time). Nothing is sent.'
+  ], 'How your data is handled'));
+  $('ck-cli-info').appendChild(info('It reads only your public repositories, checks the whole Show HN thread with a local model and writes the result to a file on your machine. The file is read in this tab and is not uploaded.', 'About the command line'));
+
+  // ---- the note ----
   function renderDraft(d) {
     // a draft is five lines; the line that states what users reported must cite a comment (AGENTS.md rule 1)
     if (!d || typeof d !== 'object' || !Array.isArray(d.lines) || d.lines.length !== 5) return { problem: 'its lines are not the five expected' };
     var lines = d.lines.map(function (l) { return l && typeof l === 'object' && typeof l.text === 'string' ? { text: cleanBlock(l.text), ids: ids(l.comment_ids) } : null; });
     if (lines.some(function (l) { return !l || !l.text; })) return { problem: 'a line has no text' };
     if (!lines[1].ids.length) return { problem: 'the line about what users reported cites no comment' };
-    var box = el('div', { className: 'rw-hn-draft' });
-    box.appendChild(el('h4', {}, 'Draft note' + (typeof d.model === 'string' && clean(d.model) ? ' (written by ' + clean(d.model) + ')' : '')));
-    var body = el('div', { className: 'rw-hn-draft-body' });
+    var boxEl = el('div', { className: 'rw-hn-draft ck-draft' });
+    var by = typeof d.model === 'string' && clean(d.model) ? 'Written by ' + clean(d.model) : '';
+    boxEl.appendChild(el('div', { className: 'ck-draft-head' }, [el('h4', { style: 'margin:0' }, 'Your note'), el('span', { className: 'ck-by' }, by)]));
+    var body = el('div', { className: 'rw-hn-draft-body ck-draft-body' });
     lines.forEach(function (l) {
       var p = el('p', {}, l.text);
       if (l.ids.length) p.appendChild(H.citations(l.ids));
       body.appendChild(p);
     });
-    box.appendChild(body);
+    boxEl.appendChild(body);
     var plain = lines.map(function (l) { return l.ids.length ? l.text + ' (' + l.ids.map(function (i) { return H.hnItemUrl(i); }).join(', ') + ')' : l.text; }).join('\n');
-    var status = el('span', { className: 'rw-hn-small rw-hn-muted', role: 'status' });
-    var copy = el('button', { type: 'button', className: 'rw-hn-btn' }, 'Copy draft');
+    var status = el('span', { className: 'ck-muted ck-small', role: 'status' });
+    var copy = el('button', { type: 'button', className: 'rw-hn-btn' }, 'Copy note');
     copy.addEventListener('click', function () {
       var done = function () { status.textContent = 'Copied. Read the sources below before you send anything.'; };
       var fail = function () { status.textContent = 'Could not copy. Select the text above and copy it by hand.'; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(plain).then(done, fail); else fail();
     });
-    box.appendChild(el('p', { className: 'rw-hn-actions' }, [copy, status]));
+    boxEl.appendChild(el('p', { className: 'rw-hn-actions' }, [copy, status]));
     var ev = (Array.isArray(d.evidence) ? d.evidence : []).filter(function (e) { return e && typeof e === 'object' && int(e.comment_id) && H.hnItemUrl(e.comment_id) && typeof e.text === 'string'; });
-    var det = el('details', { className: 'rw-hn-why' });
-    det.appendChild(el('summary', {}, 'Sources: what the draft rests on'));
+    var det = el('details', { className: 'ck-why' });
+    det.appendChild(el('summary', {}, 'What this note rests on'));
     var repo = str(d.repo);
-    det.appendChild(el('p', { className: 'rw-hn-small' }, 'Your repo named in the draft: ' + (repo || 'not stated') + (str(d.repo_language) ? ' (' + str(d.repo_language) + ')' : '') + (str(d.repo_description) ? ' - ' + str(d.repo_description) : ' - no description') + '. A small model can say more about a repo than its description states: check that.'));
+    det.appendChild(el('p', { className: 'ck-muted' }, 'Your repo named in the note: ' + (repo || 'not stated') + (str(d.repo_language) ? ' (' + str(d.repo_language) + ')' : '') + (str(d.repo_description) ? ' - ' + str(d.repo_description) : ' - no description') + '. A model can say more about a repo than its description states: check that.'));
+    if (/built-in AI/.test(by)) det.appendChild(el('p', { className: 'ck-muted' }, 'The built-in AI was given the first 500 characters of each comment below, and the comments are shown here cut at 300.'));
     if (ev.length) {
       var ul = el('ul', { className: 'rw-hn-points' });
       ev.forEach(function (e) {
@@ -307,157 +362,185 @@
         ul.appendChild(li);
       });
       det.appendChild(ul);
-    } else det.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'The file holds no comment text for this draft.'));
-    box.appendChild(det);
-    return { node: box };
+    } else det.appendChild(el('p', { className: 'ck-muted' }, 'The file holds no comment text for this note.'));
+    boxEl.appendChild(det);
+    return { node: boxEl };
   }
 
   var browserCards = new WeakSet();  // companies this page made from the visitor's own GitHub data: never from a file
   var draftFacts = new WeakMap();    // company -> the facts a note can be written from (only for cards made here)
   var drafts = new Set();            // controllers of notes being written: Clear and a new run cancel them (S4)
 
-  function renderCompany(c) {
-    var li = el('li', { className: 'rw-hn-item' });
-    var name = str(c.company) || 'Company not stated';
-    li.appendChild(el('h3', {}, c.rank + '. ' + name));
-    li.appendChild(el('p', { className: 'rw-hn-meta' }, [str(c.role) || 'Role not stated', 'fit ' + c.fit_score + ' out of 100'].join(' · ')));
-    var why = el('details', { className: 'rw-hn-why' });
-    why.appendChild(el('summary', {}, 'Why this match?'));
-    var wl = el('ul', { className: 'rw-hn-points' });
-    c.fit_reasons.forEach(function (r) { if (typeof r === 'string' && clean(r)) wl.appendChild(el('li', {}, clean(r))); });
-    why.appendChild(wl);
-    why.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'The fit is computed from the languages and topics of your public repositories against the technologies named in the post. It says nothing about seniority, pay or whether the job is still open.'));
-    li.appendChild(why);
-    var acts = [el('a', { className: 'rw-hn-link', href: './company.html?job=' + c.job_comment_id }, 'Company page'),
-      H.extLink(H.hnItemUrl(c.job_comment_id), 'Hiring post on HN', 'Hiring post from ' + name)];
-    var ju = H.safeUrl(c.job_url); if (ju) acts.push(H.extLink(ju.href, 'Job link (' + ju.host + ')', 'Job link from ' + name));
-    li.appendChild(el('p', { className: 'rw-hn-actions' }, acts));
+  // ---- one match card ----
+  function signalBlock(c, browser) {
+    var wrap = el('div', { className: 'ck-signal' }), any = false;
     var sh = c.show_hn;
     if (sh && typeof sh === 'object' && int(sh.story_id) && H.hnItemUrl(sh.story_id)) {
-      var p = el('p', {}, [el('span', { className: 'rw-hn-badge rw-hn-badge--note' }, 'Show HN that links to ' + (str(sh.domain) || 'the job link\'s domain')), ' ',
-        H.extLink(H.hnItemUrl(sh.story_id), str(sh.title) || 'Show HN story ' + sh.story_id, 'Hacker News story ' + sh.story_id)]);
-      li.appendChild(p);
-      li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'A link to the domain does not show that the company posted the story.'));
+      any = true;
+      wrap.appendChild(el('p', { className: 'ck-signal-line' }, [el('span', { className: 'ck-badge' }, 'Show HN'),
+        H.extLink(H.hnItemUrl(sh.story_id), str(sh.title) || 'Show HN story ' + sh.story_id, 'Hacker News story ' + sh.story_id),
+        el('span', { className: 'ck-muted ck-small' }, 'links to ' + (str(sh.domain) || 'the job link\'s domain')),
+        info('A link to a domain does not show that the company posted the story.', 'About this Show HN link')]));
     }
     var pr = c.problem;
     var pids = pr && typeof pr === 'object' ? ids(pr.comment_ids) : [];
-    var hidden = 0;
     if (pr && typeof pr === 'object' && typeof pr.summary === 'string' && clean(pr.summary)) {
       if (pids.length) {
-        var box = el('div', { className: 'rw-hn-point' });
-        box.appendChild(el('p', {}, [el('strong', {}, 'Users reported: '), clean(pr.summary)]));
-        box.appendChild(H.citations(pids));
-        li.appendChild(box);
-      } else hidden++;   // a claim with no source comment is never shown
+        any = true;
+        var q = el('div', { className: 'ck-quote' });
+        q.appendChild(el('p', {}, [el('strong', {}, 'Users reported: '), clean(pr.summary)]));
+        q.appendChild(H.citations(pids));
+        wrap.appendChild(q);
+      } else { any = true; wrap.appendChild(box('A point about what users said is not shown because it has no source comment on Hacker News.', true)); }  // a claim with no source comment is never shown
     }
-    if (hidden) li.appendChild(noteBox('A point about what users said is not shown because it has no source comment on Hacker News.', true));
-    if (!pids.length && PULSE_NOTES[c.pulse_status]) li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, PULSE_NOTES[c.pulse_status]));
-    if (typeof c.note === 'string' && clean(c.note)) li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Note: ' + clean(c.note)));
-    if (browserCards.has(c)) {  // a note is written on request, here; a card with nothing to base one on says why
+    if (!pids.length) {
+      var why = PULSE_NOTES[c.pulse_status];
+      // in the browser a job with no Show HN thread says nothing; the other statuses say what is missing
+      if (why && !(browser && c.pulse_status === 'no_show_hn')) { any = true; wrap.appendChild(el('p', { className: 'ck-muted ck-small', style: 'margin:0' }, why)); }
+    }
+    if (!browser && typeof c.note === 'string' && clean(c.note)) { any = true; wrap.appendChild(el('p', { className: 'ck-muted ck-small', style: 'margin:0' }, 'Note: ' + clean(c.note))); }
+    return any ? wrap : null;
+  }
+
+  function renderCompany(c) {
+    var browser = browserCards.has(c);
+    var li = el('li', { className: 'ck-card' });
+    var name = str(c.company) || 'Company not stated';
+    var head = el('div', { className: 'ck-card-head' });
+    head.appendChild(el('span', { className: 'ck-rank', 'aria-hidden': 'true' }, String(c.rank)));
+    head.appendChild(el('div', { className: 'ck-title' }, [el('h3', {}, name), el('p', { className: 'ck-role' }, str(c.role) || 'Role not stated')]));
+    var bar = el('i', {}); bar.style.width = c.fit_score + '%';
+    head.appendChild(el('span', { className: 'ck-fit', role: 'img', 'aria-label': 'Fit ' + c.fit_score + ' out of 100' }, [el('span', { className: 'ck-fit-num' }, String(c.fit_score)), el('span', { className: 'ck-fit-bar' }, bar), el('span', { className: 'ck-fit-lbl', 'aria-hidden': 'true' }, 'fit')]));
+    li.appendChild(head);
+    var tags = (Array.isArray(c.fit_tags) ? c.fit_tags : []).filter(function (t) { return typeof t === 'string' && clean(t); });
+    if (tags.length) {
+      var ul = el('ul', { className: 'ck-tags', 'aria-label': 'What matched' });
+      tags.slice(0, 8).forEach(function (t) { ul.appendChild(el('li', { className: 'ck-chip' }, clean(t))); });
+      li.appendChild(ul);
+    }
+    var sig = signalBlock(c, browser);
+    if (sig) li.appendChild(sig);
+    var why = el('details', { className: 'ck-why' });
+    why.appendChild(el('summary', {}, 'Why this match'));
+    var wl = el('ul', {});
+    c.fit_reasons.forEach(function (r) { if (typeof r === 'string' && clean(r)) wl.appendChild(el('li', {}, clean(r))); });
+    why.appendChild(wl);
+    why.appendChild(el('p', { className: 'ck-muted' }, 'Compares your languages and topics with the post\'s technologies. It says nothing about seniority, pay or whether the job is open.'));
+    li.appendChild(why);
+    var acts = [H.extLink(H.hnItemUrl(c.job_comment_id), 'Hiring post', 'Hiring post from ' + name), el('a', { className: 'rw-hn-link', href: './company.html?job=' + c.job_comment_id }, 'Company page')];
+    var ju = H.safeUrl(c.job_url); if (ju) acts.push(H.extLink(ju.href, 'Job link (' + ju.host + ')', 'Job link from ' + name));
+    li.appendChild(el('p', { className: 'ck-links' }, acts));
+    if (browser) {  // a note is written on request, here; a card with nothing to base one on says so, quietly
       var f = draftFacts.get(c);
       if (f) li.appendChild(draftPanel(f));
-      else li.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, c.pulse_status === 'ok'
-        ? 'No draft: none of your repositories is named by this match, so there is nothing to offer.'
-        : 'No draft: a note is written only from a problem that users reported in a Show HN thread, and the data has none for this company.'));
+      else if (c.pulse_status === 'ok') li.appendChild(el('p', { className: 'ck-muted ck-small', style: 'margin:10px 0 0' }, 'No note: none of your repositories is named by this match, so there is nothing to offer.'));
       return li;
     }
     if (c.draft) {
       var dr = renderDraft(c.draft);
       if (dr.node) li.appendChild(dr.node);
-      else li.appendChild(noteBox('A draft in the file is not shown: ' + dr.problem + '.', true));
-    } else li.appendChild(el('p', { className: 'rw-hn-small' }, [el('span', { className: 'rw-hn-badge rw-hn-badge--warn' }, 'No draft'), ' ', pids.length ? 'No draft was written for this company: see the note above.' : 'Nothing is written when there is no Show HN story with a cited problem.']));
+      else li.appendChild(box('A note in the file is not shown: ' + dr.problem + '.', true));
+    } else li.appendChild(el('p', { className: 'ck-muted ck-small', style: 'margin:10px 0 0' }, pids_of(c) ? 'No note was written for this company: see the message above.' : 'No note: it is written only from a problem that users reported in a Show HN thread.'));
     return li;
   }
+  function pids_of(c) { return !!(c.problem && typeof c.problem === 'object' && ids(c.problem.comment_ids).length); }
 
-  // ---- a draft note, written on request ----
-  // The note is built from a fixed template (always possible, nothing invented). If this browser has a built-in model,
-  // a second button lets it reword line 2 only; the sentence is checked against the facts and the note against the
-  // rules, and when the model fails the template note stays. Without a model the second button and the instruction box are not shown.
+  // ---- a note, written on request ----
+  // The note is built from a fixed template (always possible, nothing invented). If this browser has a built-in model, a
+  // switch lets it reword line 2 only; the sentence is checked against the facts and the note against the rules, and
+  // when the model fails the template note stays. Without a model there is no switch and no instruction box.
   var modelState = 'unsupported';   // what HNAi.availability said for this run
-  var modelControls = [];           // the per-card "reword" button and instruction box, shown only when the browser can run a model
-
+  var modelControls = [];           // each card's note controls, told when the browser's model is known
   function modelOn() { return modelState === 'available' || modelState === 'downloadable' || modelState === 'downloading'; }
-  function showModelControls() {
-    modelControls.forEach(function (c) { c.hidden = !modelOn(); });
-  }
+  function showModelControls() { modelControls.forEach(function (c) { c.refresh(); }); }
 
   function draftPanel(f) {
-    var box = el('div', { className: 'rw-hn-draftbox' });
-    var out = el('div', {}), status = el('span', { className: 'rw-hn-small rw-hn-muted', role: 'status' });
-    var write = el('button', { type: 'button', className: 'rw-hn-btn rw-hn-btn--solid' }, 'Write a draft note');
-    var model = el('button', { type: 'button', className: 'rw-hn-btn' }, 'Reword line 2 with the built-in model (experimental)');
-    // what the model is told to do with line 2: here, next to the button, and editable (checked the same either way)
-    var instr = el('div', { className: 'rw-hn-ai-instr' });
-    instr.appendChild(el('label', { className: 'rw-hn-label' }, 'Instructions for the built-in model (you can change them, then click "Reword line 2")'));
-    var area = el('textarea', { rows: 7, spellcheck: false, autocomplete: 'off', maxlength: HNAi.MAX_INSTRUCTIONS, 'aria-label': 'Instructions for the built-in model' });
+    var panel = el('div', { className: 'ck-note' });
+    var bar = el('div', { className: 'ck-note-bar' });
+    var write = el('button', { type: 'button', className: 'rw-hn-btn rw-hn-btn--solid' }, 'Write a note');
+    var status = el('span', { className: 'ck-muted ck-small', role: 'status' });
+    var tBtn = el('button', { type: 'button', 'aria-pressed': 'true' }, 'Template');
+    var aBtn = el('button', { type: 'button', 'aria-pressed': 'false' }, 'Built-in AI');
+    var seg = el('span', { className: 'ck-seg', role: 'group', 'aria-label': 'Who writes the note' }, [tBtn, aBtn]);
+    var edit = el('button', { type: 'button', className: 'ck-linkbtn', 'aria-expanded': 'false' }, 'Edit AI instructions');
+    // what the model is told to do with line 2: next to the switch, editable (its sentence is checked the same either way)
+    var instr = el('div', { className: 'ck-instr' });
+    var area = el('textarea', { rows: 7, spellcheck: false, autocomplete: 'off', maxlength: HNAi.MAX_INSTRUCTIONS, 'aria-label': 'Instructions for the built-in AI' });
     area.value = HNDraft.CLAIM_PROMPT;
-    var reset = el('button', { type: 'button', className: 'rw-hn-btn' }, 'Reset to the default');
+    var reset = el('button', { type: 'button', className: 'ck-linkbtn' }, 'Reset');
     reset.addEventListener('click', function () { area.value = HNDraft.CLAIM_PROMPT; });
+    instr.appendChild(el('p', { className: 'ck-instr-head' }, [el('strong', {}, 'Instructions for the built-in AI'),
+      info('The AI only rewords line 2. Whatever you write here, its sentence must still start with "A Show HN that links to ...", cite the comments, and add no number, link or claim that is not in them. Nothing is sent anywhere. Click "Built-in AI" to run it.', 'About the AI instructions'), reset]));
     instr.appendChild(area);
-    instr.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'The model is only asked to reword line 2. Whatever you write here, its sentence must still start with "A Show HN that links to ...", cite the comments, and add no number, link or claim that is not in them. Nothing is sent anywhere.'));
-    instr.appendChild(el('p', { className: 'rw-hn-actions' }, [reset]));
-    model.hidden = instr.hidden = !modelOn();
-    modelControls.push({ set hidden(v) { model.hidden = v; instr.hidden = v; } });
+    instr.hidden = true; seg.hidden = true; edit.hidden = true;
+    var out = el('div', {});
+    var ui = { noteShown: false,
+      refresh: function () { var on = ui.noteShown && modelOn(); seg.hidden = edit.hidden = !on; if (!on) { instr.hidden = true; edit.setAttribute('aria-expanded', 'false'); } },
+      writer: function (model) { tBtn.setAttribute('aria-pressed', String(!model)); aBtn.setAttribute('aria-pressed', String(model)); },
+      shown: function (model) { ui.noteShown = true; write.hidden = true; ui.writer(model); ui.refresh(); } };
+    modelControls.push(ui);
     var running = null;
-    var start = function (useModel) { if (running) running.abort(); running = makeDraft(f, out, status, useModel, area); };
+    var start = function (useModel) { if (running) running.abort(); ui.writer(useModel); running = makeDraft(f, out, status, useModel, area, ui); };
     write.addEventListener('click', function () { start(false); });
-    model.addEventListener('click', function () { start(true); });
-    box.appendChild(el('p', { className: 'rw-hn-actions' }, [write, model, status]));
-    box.appendChild(instr);
-    box.appendChild(out);
-    return box;
+    tBtn.addEventListener('click', function () { start(false); });
+    aBtn.addEventListener('click', function () { start(true); });
+    edit.addEventListener('click', function () { var open = instr.hidden; instr.hidden = !open; edit.setAttribute('aria-expanded', String(open)); });
+    bar.appendChild(write); bar.appendChild(seg); bar.appendChild(edit); bar.appendChild(status);
+    panel.appendChild(bar); panel.appendChild(instr); panel.appendChild(out);
+    return panel;
   }
 
   // A click is "active" for a few seconds only, and the browser needs it to start a model download: so it is asked
   // again at the moment the session is made, not remembered from the click.
   function clickIsActive() { return !!(navigator.userActivation && navigator.userActivation.isActive); }
 
-  function makeDraft(f, out, status, useModel, area) {
+  function makeDraft(f, out, status, useModel, area, ui) {
     var mine = gen, c = new AbortController();
     drafts.add(c);
     var done = function () { drafts.delete(c); };
     var live = function () { return mine === gen && !c.signal.aborted; };
-    var shown = function (checked, label, note, decorate) {
+    var shown = function (checked, label, note, decorate, model) {
       if (!live()) return;
       var r = renderDraft(HNDraft.toResult(f, checked, label));
       out.textContent = ''; status.textContent = '';
-      if (note) out.appendChild(noteBox(note, false));
+      if (note) out.appendChild(box(note, false));
       if (r.node && decorate) decorate(r.node);
-      out.appendChild(r.node || noteBox('The draft could not be shown: ' + r.problem + '.', true));
+      out.appendChild(r.node || box('The note could not be shown: ' + r.problem + '.', true));
+      if (r.node) { ui.shown(!!model); setStep(3); }
     };
     var template;
     try { template = HNDraft.templateDraft(f); } catch (e) {
-      if (live()) { out.textContent = ''; status.textContent = ''; out.appendChild(noteBox('No draft was written: the text from the comments failed a safety check (' + clean(e.message) + '), so nothing is shown.', true)); }
+      if (live()) { out.textContent = ''; status.textContent = ''; out.appendChild(box('No note was written: the text from the comments failed a safety check (' + clean(e.message) + '), so nothing is shown.', true)); }
       done(); return c;
     }
-    shown(template, 'a fixed template');
+    shown(template, 'a fixed template', null, null, false);
     if (!useModel) { done(); return c; }
 
     var instructions = area ? area.value : '';
-    var keep = function (why) { shown(template, 'a fixed template', why); };
-    if (!modelOn()) { keep('This browser has no built-in model, so the note stays as the template wrote it.'); done(); return c; }  // the button is hidden then; belt and braces
-    status.textContent = modelState === 'available' ? 'The built-in model is rewording line 2, on this computer. This can take a minute\u2026' : 'The built-in model has to be downloaded first (several GB). Starting\u2026';
-    HNAi.writeClaim(window.LanguageModel, f, { instructions: instructions, signal: c.signal, userActive: clickIsActive, onProgress: function (p) { if (live()) status.textContent = 'Downloading the built-in model\u2026 ' + Math.round(p * 100) + '%'; } })
+    var keep = function (why) { shown(template, 'a fixed template', why, null, false); };
+    if (!modelOn()) { keep('This browser has no built-in AI, so the note stays as the template wrote it.'); done(); return c; }  // the switch is hidden then; belt and braces
+    status.textContent = modelState === 'available' ? 'The built-in AI is rewording line 2, on this computer. This can take a minute…' : 'The built-in AI has to be downloaded first (several GB). Starting…';
+    HNAi.writeClaim(window.LanguageModel, f, { instructions: instructions, signal: c.signal, userActive: clickIsActive, onProgress: function (p) { if (live()) status.textContent = 'Downloading the built-in AI… ' + Math.round(p * 100) + '%'; } })
       .then(function (claim) {
         if (!live()) return;
         var checked;
-        try { checked = HNDraft.claimDraft(f, claim); } catch (e) { keep('The built-in model\'s sentence did not pass the checks (' + clean(e.message) + '), so the note stays as the template wrote it.'); return; }
+        try { checked = HNDraft.claimDraft(f, claim); } catch (e) { keep('The built-in AI\'s sentence did not pass the checks (' + clean(e.message) + '), so the note stays as the template wrote it.'); return; }
         var before = template.lines[1].text, after = checked.lines[1].text;
-        shown(checked, 'a fixed template, with line 2 written by the Chrome built-in model on this computer', after === before ? 'The built-in model gave the same sentence as the template, so the note did not change.' : null, function (node) {
+        shown(checked, 'a fixed template, with line 2 written by the built-in AI on this computer', after === before ? 'The built-in AI gave the same sentence as the template, so the note did not change.' : null, function (node) {
           var paras = node.querySelectorAll('.rw-hn-draft-body p');
-          if (paras[1]) paras[1].appendChild(el('span', { className: 'rw-hn-tag' }, 'reworded by the model'));  // the only line it may change
-          var cmp = el('details', { className: 'rw-hn-why' });
+          if (paras[1]) paras[1].appendChild(el('span', { className: 'ck-chip ck-chip--soft' }, 'reworded by the AI'));  // the only line it may change
+          var cmp = el('details', { className: 'ck-why' });
           cmp.appendChild(el('summary', {}, 'Line 2 as the template wrote it'));
           cmp.appendChild(el('p', {}, before));
-          cmp.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Lines 1, 3, 4 and 5 are always the template\'s; the model changes line 2 only.'));
+          cmp.appendChild(el('p', { className: 'ck-muted' }, 'Lines 1, 3, 4 and 5 are always the template\'s; the AI changes line 2 only.'));
           node.appendChild(cmp);
-        });
+        }, true);
       }, function (e) {
         if (!live() || (e && e.code === 'aborted')) return;
-        keep(e && e.code === 'needs_gesture' ? 'The built-in model has to be downloaded first: click the button again to start it. For now the note stays as the template wrote it.'
+        keep(e && e.code === 'needs_gesture' ? 'The built-in AI has to be downloaded first: click "Built-in AI" again to start it. For now the note stays as the template wrote it.'
           : e && e.code === 'instructions' ? clean(e.message) + ' The note stays as the template wrote it.'
           : e && e.code === 'unavailable' ? clean(e.message) + ' The note stays as the template wrote it.'
-          : 'The built-in model did not give a sentence that passes the checks (' + clean(String(e && e.message || e)) + '), so the note stays as the template wrote it.');
+          : 'The built-in AI did not give a sentence that passes the checks (' + clean(String(e && e.message || e)) + '), so the note stays as the template wrote it.');
       }).then(done, done);
     return c;
   }
@@ -469,7 +552,7 @@
 
   // ---- the whole result ----
   function render(raw) {
-    var out = $('ck-out'); out.textContent = '';
+    var out = $('ck-out'); out.textContent = ''; showClear(true);
     if (!raw || !raw.trim()) { out.appendChild(stateBox('Nothing to show', 'Choose your radar.json file or paste its contents first.')); return; }
     if (raw.length > MAX_BYTES) { out.appendChild(stateBox('The file is too large', 'A result file is a few kilobytes. This one is over 2 MB, so it is not a radar result.')); return; }
     var d;
@@ -480,58 +563,70 @@
     show(d, {});
   }
 
-  // d is a radar result (from a file, or made by this page); opts.browser says the page made it from GitHub's public data.
+  function dateText(value) {
+    var d = value ? new Date(value) : null;
+    return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }) : '';
+  }
+
+  // d is a radar result (from a file, or made by this page); opts.browser says the page made it from GitHub's public data;
+  // opts.meta = { jobs, jobsDate, signalsDate, signalsError } describes the data a browser result was matched with.
   function show(d, opts) {
-    var out = $('ck-out'); out.textContent = '';
+    var out = $('ck-out'); out.textContent = ''; showClear(true);
     var user = str(d.username) || 'unknown';
     if (d.status === 'failed') {
       out.appendChild(stateBox('The run stopped at step "' + (str(d.failed_step) || 'unknown') + '"', (str(d.error) || 'No reason was recorded.') + ' No result is shown: a half-finished run is never presented as a complete one. Fix the cause and run hnradar radar again.'));
+      setStep(1);
       return;
     }
-    var head = section('Radar for ' + user);
+    var meta = opts.meta || {};
+    var sum = el('section', { className: 'ck-summary' });
     var when = new Date(d.generated_at);
-    head.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, opts.browser
-      ? 'Made just now in this browser from your public GitHub repositories. Nothing was saved, and nothing was sent to this site.'
-      : 'Made ' + (isNaN(when.getTime()) ? 'at an unknown time' : when.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })) + ' on your computer. Status: ' + d.status + '.'));
-    if (Array.isArray(d.steps)) {
-      var chips = el('ul', { className: 'rw-hn-chips', 'aria-label': 'Steps of the run' });
-      d.steps.forEach(function (s) {
-        if (s && typeof s === 'object' && typeof s.name === 'string' && typeof s.status === 'string')
-          chips.appendChild(el('li', {}, el('span', { className: 'rw-hn-tag' + (s.status === 'ok' ? '' : ' rw-hn-tag--soft') }, clean(s.name) + ': ' + clean(s.status))));
-      });
-      head.appendChild(chips);
-    }
+    var metaText = opts.browser
+      ? 'Compared with ' + (meta.jobs || 0) + ' jobs' + (dateText(meta.jobsDate) ? ' · data from ' + dateText(meta.jobsDate) : '')
+      : 'Made ' + (isNaN(when.getTime()) ? 'at an unknown time' : when.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })) + ' on your computer';
+    sum.appendChild(el('div', { className: 'ck-summary-head' }, [el('h2', {}, 'Matches for ' + user), el('span', { className: 'ck-meta' }, metaText)]));
     var ps = d.profile_summary;
     if (ps && typeof ps === 'object') {
-      var facts = el('dl', { className: 'rw-hn-facts' });
+      var pick = function (list, n) { return (Array.isArray(list) ? list : []).filter(function (x) { return typeof x === 'string' && clean(x); }).map(clean).slice(0, n); };
+      var chips = el('ul', { className: 'ck-chips', 'aria-label': 'Languages and topics read from GitHub' });
+      pick(ps.languages, 6).forEach(function (t) { chips.appendChild(el('li', { className: 'ck-chip' }, t)); });
+      pick(ps.topics, 6).forEach(function (t) { chips.appendChild(el('li', { className: 'ck-chip ck-chip--soft' }, t)); });
+      if (chips.children.length) sum.appendChild(chips);
+      var more = el('details', { className: 'ck-more' });
+      more.appendChild(el('summary', {}, 'What was read from GitHub'));
+      var facts = el('dl', {});
       [['Languages', ps.languages], ['Topics', ps.topics], ['Notable repos', ps.notable_repos]].forEach(function (row) {
-        var list = (Array.isArray(row[1]) ? row[1] : []).filter(function (x) { return typeof x === 'string' && clean(x); }).map(clean);
+        var list = pick(row[1], 50);
         facts.appendChild(el('dt', {}, row[0])); facts.appendChild(el('dd', {}, list.length ? list.join(', ') : 'none'));
       });
-      head.appendChild(el('h3', {}, 'Your profile, as read from GitHub'));
-      head.appendChild(facts);
+      more.appendChild(facts);
+      sum.appendChild(more);
     }
-    out.appendChild(head);
+    out.appendChild(sum);
 
-    (Array.isArray(d.warnings) ? d.warnings : []).forEach(function (w) { if (typeof w === 'string' && clean(w)) out.appendChild(noteBox(clean(w), true)); });
-    if (d.status === 'no_matches') { out.appendChild(stateBox('No strong match this month', 'Nothing in the thread shares enough with your public repositories. That is a normal result, not an error: nothing is made up to fill the list.')); return; }
+    (Array.isArray(d.warnings) ? d.warnings : []).forEach(function (w) { if (typeof w === 'string' && clean(w)) out.appendChild(box(clean(w), true)); });
+    if (meta.signalsError) out.appendChild(box('The Show HN data could not be loaded (' + meta.signalsError + '), so the fit is shown without it and nothing is said about Show HN threads. Reload the page to try again.', true));
+    if (d.status === 'no_matches') { out.appendChild(stateBox('No strong match this month', 'Nothing in the thread shares enough with your public repositories. That is a normal result, not an error: nothing is made up to fill the list.')); setStep(2); return; }
 
     var valid = d.companies.filter(validCompany).sort(function (a, b) { return a.rank - b.rank; }), skipped = d.companies.length - valid.length;
     if (valid.length > MAX_COMPANIES) { skipped += valid.length - MAX_COMPANIES; valid = valid.slice(0, MAX_COMPANIES); }
-    if (!valid.length) { out.appendChild(stateBox('No company in the file could be shown', 'The companies in the file are missing fields, so none is displayed.')); return; }
-    var sec = section('Your best-fit companies');
-    if (d.status === 'partial' && !opts.browser) sec.appendChild(noteBox('Partial result: some companies have no Show HN story or no cited problem, so they have no draft. Each says why. This is a normal outcome, not a failure.', false));
-    var ul = el('ul', { className: 'rw-hn-list' });
+    if (!valid.length) { out.appendChild(stateBox('No company in the file could be shown', 'The companies in the file are missing fields, so none is displayed.')); setStep(2); return; }
+    if (opts.browser) {
+      var canWrite = valid.some(function (c) { return draftFacts.has(c); });
+      var hint = el('p', { className: 'ck-hint', id: 'ck-hint' }, canWrite ? 'Pick a company and click "Write a note". It is a draft: read what it rests on before you send anything.' : 'None of these matches has a problem reported in a Show HN thread to write about yet. The fit is a starting point: read the hiring post.');
+      sum.appendChild(hint);
+    } else if (d.status === 'partial') sum.appendChild(el('p', { className: 'ck-hint' }, 'Some companies have no Show HN story or no cited problem, so they have no note. Each says why. That is a normal outcome, not a failure.'));
+    var ul = el('ul', { className: 'ck-list' });
     valid.forEach(function (c) { ul.appendChild(renderCompany(c)); });
-    sec.appendChild(ul);
-    if (skipped) sec.appendChild(noteBox(skipped + (skipped === 1 ? ' company' : ' companies') + ' in the file ' + (skipped === 1 ? 'was' : 'were') + ' not shown because ' + (skipped === 1 ? 'it was' : 'they were') + ' not valid.', true));
-    sec.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, opts.browser
-      ? 'The fit compares the languages and topics of your public repositories with the technologies named in each post. It is a starting point, not a verdict: read the hiring post.'
-      : 'Summaries and drafts are written by a small local model and can be wrong. The Hacker News comments are the source: open them before you rely on or send anything.'));
-    out.appendChild(sec);
+    out.appendChild(ul);
+    if (skipped) out.appendChild(box(skipped + (skipped === 1 ? ' company' : ' companies') + ' in the file ' + (skipped === 1 ? 'was' : 'were') + ' not shown because ' + (skipped === 1 ? 'it was' : 'they were') + ' not valid.', true));
+    out.appendChild(el('p', { className: 'ck-foot' }, opts.browser
+      ? 'The fit is a starting point, not a verdict: read the hiring post. ' + (dateText(meta.signalsDate) ? 'Show HN data from ' + dateText(meta.signalsDate) + '.' : '')
+      : 'Summaries and notes come from a small local model and can be wrong. The Hacker News comments are the source: open them before you rely on or send anything.'));
+    setStep(2);
   }
 
-  // ---- input: a file, a drop or pasted text ----
+  // ---- input: a GitHub username, matched in the browser ----
   var gen = 0, reader = null, ctl = null;  // a read or request that finishes after Clear, or after a newer start, must not render (S4)
   function stopRead() {
     gen++;
@@ -539,14 +634,14 @@
     if (ctl) { ctl.abort(); ctl = null; }
     drafts.forEach(function (d) { d.abort(); });
     drafts.clear();
+    setStep(1);
   }
 
-  // ---- input: a GitHub username, matched in the browser ----
   var BROWSER_TOP = 5;
   var PROBLEM_TITLES = { invalid_username: 'That is not a GitHub username', not_found: 'No such GitHub user', rate_limit: 'GitHub\'s hourly limit is used up', too_many_repos: 'Too many repositories',
     network: 'GitHub could not be reached', timeout: 'GitHub did not answer in time', http: 'GitHub returned an error', bad_response: 'GitHub\'s answer could not be used' };
 
-  function showProblem(title, text) { var out = $('ck-out'); out.textContent = ''; out.appendChild(stateBox(title, text)); }
+  function showProblem(title, text) { var out = $('ck-out'); out.textContent = ''; showClear(true); out.appendChild(stateBox(title, text)); }
 
   var DATA_TIMEOUT_MS = 20000;
   // One static file of this site. A stalled request ends in a named failure after DATA_TIMEOUT_MS, like the GitHub request (S3).
@@ -570,7 +665,7 @@
   function loadJobs(signal) { return loadData('jobs.json', signal, HNFit.checkJobs).then(function (v) { return { jobs: v.data, modified: v.modified }; }); }
   function loadSignals(signal) { return loadData('signals.json', signal, HNFit.checkSignals).then(function (v) { return { signals: v.data, modified: v.modified }; }); }
 
-  // The result in the shape of a radar file, so the same cards draw it. Only fit is known here: show_hn, problem and draft stay empty.
+  // The result in the shape of a radar file, so the same cards draw it. Fit, tags, Show HN and the problem are known here; the note is written on request.
   function resultFromMatches(name, profile, matches, signals) {
     var companies = matches.map(function (m) {
       var c = HNFit.companyFromMatch(m, signals ? signals.jobs[String(m.job.comment_id)] : null);
@@ -612,7 +707,7 @@
       })
       .then(function (j) {  // what Show HN and the comments say about each job: one file for everyone; without it the fit is still shown
         if (mine !== gen || !j) return null;
-        return loadSignals(signal).then(function (s) { j.signals = s.signals; return j; }, function (e) {
+        return loadSignals(signal).then(function (s) { j.signals = s.signals; j.signalsModified = s.modified; return j; }, function (e) {
           if (mine !== gen || (e && e.name === 'AbortError')) return null;
           j.signals = null; j.signalsError = clean(String(e && e.message || e)); return j;
         });
@@ -621,25 +716,18 @@
         if (mine !== gen || !loaded) return;
         var profile = HNFit.buildProfile(name, found);
         var result = resultFromMatches(name, profile, HNFit.topMatches(profile, loaded.jobs, BROWSER_TOP), loaded.signals);
-        show(result, { browser: true });
-        var when = loaded.modified ? new Date(loaded.modified) : null;
-        var out = $('ck-out'), head = out.querySelector('section');
-        if (head) head.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Compared with ' + loaded.jobs.length + ' jobs' + (when && !isNaN(when.getTime()) ? ' (data last updated ' + when.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }) + ' UTC)' : '') + '.'));
-        if (loaded.signalsError) out.insertBefore(noteBox('The Show HN data could not be loaded (' + loaded.signalsError + '), so the fit is shown without it and nothing is said about Show HN threads. Reload the page to try again.', true), out.children[1] || null);
-        else if (head && loaded.signals) head.appendChild(el('p', { className: 'rw-hn-small rw-hn-muted' }, 'Show HN threads and what users said come from a file made ' + (isNaN(new Date(loaded.signals.generated_at).getTime()) ? 'at an unknown time' : new Date(loaded.signals.generated_at).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }) + ' UTC') + ' for every job, the same for every visitor.'));
-        if (head && result.companies.some(function (c) { return draftFacts.has(c); })) {  // tell what "Write a draft note" can use, before it is clicked
-          var line = el('p', { className: 'rw-hn-small rw-hn-muted rw-hn-ai' }, 'Draft notes: checking your browser\u2026');
-          head.appendChild(line);
+        show(result, { browser: true, meta: { jobs: loaded.jobs.length, jobsDate: loaded.modified, signalsDate: loaded.signals ? loaded.signals.generated_at : '', signalsError: loaded.signalsError } });
+        var hint = $('ck-hint');
+        if (hint && result.companies.some(function (c) { return draftFacts.has(c); })) {  // tell what a note can use, before it is written
           HNAi.availability(window.LanguageModel).then(function (state) {
             if (mine !== gen) return;
             modelState = state;
-            line.textContent = state === 'available' ? 'Draft notes: a fixed template writes the note. Your browser also has a built-in model: each card then has a "Reword line 2" button with its instructions, which you can edit.'
-              : (state === 'downloadable' || state === 'downloading') ? 'Draft notes: a fixed template writes the note. Your browser can download a built-in model the first time you ask it to reword line 2 (several GB; Chrome asks for 22 GB of free space).'
-              : 'Draft notes: a fixed template writes the note (this browser or computer has no built-in model to reword it).';
+            if (state === 'available') hint.textContent += ' Your browser also has a built-in AI that can reword a note.';
+            else if (state === 'downloadable' || state === 'downloading') hint.textContent += ' Your browser can also download a built-in AI that rewords a note (several GB).';
             showModelControls();
           });
         }
-        out.scrollIntoView({ block: 'start' });
+        $('ck-out').scrollIntoView({ block: 'start' });
       })
       .catch(function (e) {
         if (mine !== gen) return;
@@ -652,14 +740,16 @@
       .then(function () { if (mine === gen) ctl = null; });
   }
   $('ck-form').addEventListener('submit', function (e) { e.preventDefault(); runBrowser($('ck-user').value); });
+
+  // ---- input: a file, a drop or pasted text (the command-line result) ----
   function readFile(file) {
     if (!file) return;
     stopRead();
     var mine = gen;
-    if (file.size > MAX_BYTES) { var big = $('ck-out'); big.textContent = ''; big.appendChild(stateBox('The file is too large', 'A result file is a few kilobytes. This one is over 2 MB, so it is not a radar result.')); return; }
+    if (file.size > MAX_BYTES) { showProblem('The file is too large', 'A result file is a few kilobytes. This one is over 2 MB, so it is not a radar result.'); return; }
     var r = reader = new FileReader();
     r.onload = function () { if (mine !== gen) return; reader = null; $('ck-paste').value = ''; render(String(r.result)); $('ck-out').scrollIntoView({ block: 'start' }); };
-    r.onerror = function () { if (mine !== gen) return; var out = $('ck-out'); out.textContent = ''; out.appendChild(stateBox('The file could not be read', 'The browser could not open it. Try again, or paste its contents.')); };
+    r.onerror = function () { if (mine !== gen) return; showProblem('The file could not be read', 'The browser could not open it. Try again, or paste its contents.'); };
     r.readAsText(file);
   }
   $('ck-file').addEventListener('change', function (e) { readFile(e.target.files[0]); e.target.value = ''; });
@@ -669,10 +759,10 @@
     $('ck-paste').value = '';
     render($('ck-example-data').textContent);
     var out = $('ck-out');
-    out.insertBefore(noteBox('This is an example, not your result. The developer "example-developer" and the repos are made up. The jobs, the Show HN thread and the two comments are real and public. The note was written by hand to show the format and is never sent anywhere.', true), out.firstChild);
+    out.insertBefore(box('This is an example, not your result. The developer "example-developer" is made up; the jobs, the Show HN thread and the two comments are real and public. The note was written by hand to show the format and is never sent anywhere.', true), out.firstChild);
     out.scrollIntoView({ block: 'start' });
   });
-  $('ck-clear').addEventListener('click', function () { stopRead(); $('ck-user').value = ''; $('ck-paste').value = ''; $('ck-out').textContent = ''; $('ck-file').value = ''; });
+  $('ck-clear').addEventListener('click', function () { stopRead(); $('ck-user').value = ''; $('ck-paste').value = ''; $('ck-out').textContent = ''; $('ck-file').value = ''; showClear(false); });
   var drop = $('ck-drop');
   ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('rw-hn-drop--over'); }); });
   ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('rw-hn-drop--over'); }); });

@@ -207,6 +207,8 @@
     var c = {
       rank: match.rank, company: match.job.company, role: match.job.role, job_comment_id: match.job.comment_id, job_url: match.job.url,
       fit_score: match.score, fit_reasons: match.reasons.map(function (r) { return r.text; }),
+      fit_tags: match.reasons.filter(function (r) { return r.kind === 'language' || r.kind === 'topic'; }).map(function (r) { return r.evidence; })
+        .filter(function (t, i, all) { return all.indexOf(t) === i; }),  // the languages and topics that matched, for a card's chips
       show_hn: null, pulse_status: 'not_checked', problem: null, evidence: [], draft_status: 'skipped', draft: null, note: null
     };
     if (!signal) return c;
