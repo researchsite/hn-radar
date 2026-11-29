@@ -167,7 +167,6 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
 .rw-hn-why summary { cursor: pointer; font-weight: 600; color: var(--hn-link); }
 
 /* ===== Check yours (check.html): a guided page. Scoped to .rw-ck so no other page is touched. ===== */
-.rw-ck { max-width: 820px; }
 .rw-ck .ck-muted { color: var(--rw-text-muted); }
 .rw-ck .ck-small { font-size: 0.875rem; }
 .rw-ck button { font-family: inherit; }
@@ -374,6 +373,8 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
 .rw-hn-ico { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rw-hn-hero { border: 1px solid var(--rw-border); border-radius: var(--rw-r-xl); padding: 28px 28px 20px; margin: 14px 0 24px;
   background: radial-gradient(800px 220px at 10% -20%, var(--rw-indigo-light), transparent 70%), radial-gradient(600px 200px at 100% 0%, var(--rw-orange-light), transparent 70%), var(--rw-card); }
+/* pages that fill in from a data file: reserve the space so the footer does not start on screen and jump down when the data arrives (layout shift) */
+.rw-hn-wrap--data { min-height: 100vh; }
 .rw-hn-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 4px 10px; font-size: 0.8rem; font-weight: 600; border-radius: var(--rw-r-full); background: var(--rw-bg); border: 1px solid var(--rw-border-strong); color: var(--rw-text); }
 .rw-hn-hero h1 { font-size: clamp(1.8rem, 5.5vw, 2.5rem); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 10px; }
 .rw-hn-hero h1 em { font-style: normal; color: var(--rw-indigo-hover); }
