@@ -277,3 +277,18 @@ def test_the_privacy_explanation_can_be_opened_before_and_after_a_run():
     after = check[check.index('id="ck-after"'):check.index('<header class="ck-hero')]
     assert 'id="ck-privacy-info2"' in after, "the privacy info must sit inside the after-run bar"
     assert "$('ck-privacy-info2').appendChild(info(PRIVACY" in check and "$('ck-privacy-info').appendChild(info(PRIVACY" in check
+
+
+def test_check_yours_keeps_messages_progress_and_focus_where_the_visitor_is():
+    """What a run says (asking GitHub, a bad username, a failed run, the result) and the progress steps sit right under the form, not below the
+    explanations; the bar shown after a run takes the keyboard focus the hidden form leaves and stays in view while the results scroll."""
+    check = live_html(CAREERS / "check.html")
+    order = [check.index(marker) for marker in ('<header class="ck-hero', 'id="ck-cli"', 'id="ck-progress"', 'id="ck-out"', 'class="ck-landing ck-how"', 'class="ck-landing ck-sample"', 'class="ck-landing ck-faq"')]
+    assert order == sorted(order), "the command-line panel, progress and result area must come right after the form and before the explanations"
+    progress = check[check.index('id="ck-progress"'):check.index('id="ck-out"')]
+    assert 'id="ck-steps"' in progress, "the progress steps must be outside the bar that only shows after a result"
+    bar = check[check.index('id="ck-after"'):check.index('<header class="ck-hero')]
+    assert 'id="ck-steps"' not in bar and 'id="ck-bar" tabindex="-1"' in bar
+    assert "$('ck-bar').focus()" in check, "showResult must move the focus to the bar when the form it came from is hidden"
+    assert "new IntersectionObserver" in check and "stuck(" in check, "the bar must be fixed in place when it scrolls out of view"
+    assert "out.scrollIntoView({ block: 'nearest' })" in check, "a problem or progress message must be scrolled into view"

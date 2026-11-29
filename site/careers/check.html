@@ -35,15 +35,12 @@
 <div id="content" class="rw-hn-wrap rw-ck">
   <div id="hn-pages"></div>
 
-  <!-- After a run: who the result is for, where you are, and a way back. Shown instead of the landing blocks below. -->
+  <!-- After a run: who the result is for, the privacy text and a way back. It replaces the landing blocks and stays on screen while the results scroll. -->
   <div class="ck-after" id="ck-after" hidden>
-    <span class="ck-who"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg> <span id="ck-who" data-clarity-mask="True"></span> <span id="ck-privacy-info2"></span></span>
-    <ol class="ck-steps" id="ck-steps" aria-label="Progress">
-      <li class="ck-step is-active" data-step="1" aria-current="step"><span class="ck-dot">1</span><span class="ck-steplabel">Your GitHub</span></li>
-      <li class="ck-step" data-step="2"><span class="ck-dot">2</span><span class="ck-steplabel">Your matches</span></li>
-      <li class="ck-step" data-step="3"><span class="ck-dot">3</span><span class="ck-steplabel">Your note</span></li>
-    </ol>
-    <button type="button" class="ck-startover" id="ck-startover">Start over</button>
+    <div class="ck-bar" id="ck-bar" tabindex="-1">
+      <span class="ck-who"><svg class="ck-ico" aria-hidden="true" focusable="false"><use href="#i-gh"/></svg> <span id="ck-who" data-clarity-mask="True"></span> <span id="ck-privacy-info2"></span></span>
+      <button type="button" class="ck-startover" id="ck-startover">Start over</button>
+    </div>
   </div>
 
   <header class="ck-hero ck-landing">
@@ -72,6 +69,36 @@
     </ul>
   </header>
 
+  <section id="ck-cli" class="ck-cli" aria-labelledby="ck-cli-h" hidden>
+    <h2 id="ck-cli-h">Use the command line</h2>
+    <p class="ck-muted ck-small">Runs on your computer and writes a longer note with a local model. Nothing is uploaded. <span id="ck-cli-info"></span></p>
+    <ol class="ck-cli-steps">
+      <li><span>Run this with your username:</span><pre class="rw-hn-code" tabindex="0">uv run hnradar radar YOUR-GITHUB-USERNAME --out radar.json</pre></li>
+      <li><span>Load the file it wrote (it is read in this tab, not uploaded):</span>
+        <div id="ck-drop" class="rw-hn-drop">
+          <p><strong>Drop radar.json here</strong> or</p>
+          <p><input type="file" id="ck-file" accept=".json,application/json" class="rw-hn-visually-hidden">
+            <label class="rw-hn-btn" for="ck-file">Choose the file</label></p>
+        </div>
+        <details>
+          <summary>Paste its contents instead</summary>
+          <textarea id="ck-paste" data-clarity-mask="True" rows="5" spellcheck="false" autocomplete="off" aria-label="Contents of radar.json" placeholder='{"username": "...", "status": "ok", ...}'></textarea>
+          <p class="rw-hn-actions"><button type="button" class="rw-hn-btn rw-hn-btn--solid" id="ck-show">Show my result</button></p>
+        </details>
+      </li>
+    </ol>
+  </section>
+
+  <div class="ck-progress" id="ck-progress" hidden>
+    <ol class="ck-steps" id="ck-steps" aria-label="Progress">
+      <li class="ck-step is-active" data-step="1" aria-current="step"><span class="ck-dot">1</span><span class="ck-steplabel">Your GitHub</span></li>
+      <li class="ck-step" data-step="2"><span class="ck-dot">2</span><span class="ck-steplabel">Your matches</span></li>
+      <li class="ck-step" data-step="3"><span class="ck-dot">3</span><span class="ck-steplabel">Your note</span></li>
+    </ol>
+  </div>
+
+  <div id="ck-out" data-clarity-mask="True" aria-live="polite"></div>
+
   <section class="ck-landing ck-how" aria-labelledby="ck-how-h">
     <h2 id="ck-how-h">How it works</h2>
     <ol class="ck-cards">
@@ -97,27 +124,6 @@
     <details><summary>What if my browser has no model?</summary><p>You still get the matches and a template note built from the same facts, and you can use the command line to write a longer note with a local model.</p></details>
   </section>
 
-  <section id="ck-cli" class="ck-cli" aria-labelledby="ck-cli-h" hidden>
-    <h2 id="ck-cli-h">Use the command line</h2>
-    <p class="ck-muted ck-small">Runs on your computer and writes a longer note with a local model. Nothing is uploaded. <span id="ck-cli-info"></span></p>
-    <ol class="ck-cli-steps">
-      <li><span>Run this with your username:</span><pre class="rw-hn-code" tabindex="0">uv run hnradar radar YOUR-GITHUB-USERNAME --out radar.json</pre></li>
-      <li><span>Load the file it wrote (it is read in this tab, not uploaded):</span>
-        <div id="ck-drop" class="rw-hn-drop">
-          <p><strong>Drop radar.json here</strong> or</p>
-          <p><input type="file" id="ck-file" accept=".json,application/json" class="rw-hn-visually-hidden">
-            <label class="rw-hn-btn" for="ck-file">Choose the file</label></p>
-        </div>
-        <details>
-          <summary>Paste its contents instead</summary>
-          <textarea id="ck-paste" data-clarity-mask="True" rows="5" spellcheck="false" autocomplete="off" aria-label="Contents of radar.json" placeholder='{"username": "...", "status": "ok", ...}'></textarea>
-          <p class="rw-hn-actions"><button type="button" class="rw-hn-btn rw-hn-btn--solid" id="ck-show">Show my result</button></p>
-        </details>
-      </li>
-    </ol>
-  </section>
-
-  <div id="ck-out" data-clarity-mask="True" aria-live="polite"></div>
 </div>
 
 <script type="application/json" id="ck-example-data">
@@ -352,8 +358,27 @@
   }
   // showClear: something is shown below, so Start over is offered. showResult: it is a real result, so the landing blocks give way to it.
   // A problem (bad username, empty paste, unreadable file, failed run) keeps the form and the command-line controls on screen so it can be fixed.
-  function showClear(on) { $('ck-clear').hidden = !on; if (!on) { $('ck-after').hidden = true; $('content').classList.remove('has-result'); $('ck-who').textContent = ''; } }
-  function showResult(user) { $('ck-who').textContent = user; $('ck-after').hidden = false; $('content').classList.add('has-result'); }
+  function showClear(on) { $('ck-clear').hidden = !on; $('ck-progress').hidden = !on; if (!on) { $('ck-after').hidden = true; $('content').classList.remove('has-result'); $('ck-who').textContent = ''; stuck(false); } }
+  function showResult(user) {
+    var landing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.ck-landing');
+    $('ck-who').textContent = user; $('ck-after').hidden = false; $('content').classList.add('has-result');
+    if (landing) $('ck-bar').focus();  // the button that was pressed is hidden now: keep the keyboard place on the bar, not on the page top
+    watchBar();
+  }
+  // The bar stays on screen while a long result scrolls: brand.css sets overflow-x: hidden on html and body, which switches position: sticky off,
+  // so when the bar scrolls out of view under the site nav it is fixed in its place instead (the wrapper keeps its height so nothing jumps).
+  var barWatch = null;
+  function stuck(on) { var w = $('ck-after'); w.classList.toggle('is-stuck', on); w.style.minHeight = on ? w.firstElementChild.offsetHeight + 'px' : ''; }
+  function watchBar() {
+    if (barWatch || !('IntersectionObserver' in window)) return;
+    var cs = getComputedStyle(document.documentElement), top = (parseInt(cs.getPropertyValue('--rw-nav-height'), 10) || 64) + (parseInt(cs.getPropertyValue('--rw-announce-height'), 10) || 0);
+    barWatch = new IntersectionObserver(function (es) {
+      var e = es[es.length - 1], w = $('ck-after');
+      if (w.hidden) return;
+      if (!e.isIntersecting && e.boundingClientRect.top < top) stuck(true); else if (e.isIntersecting) stuck(false);
+    }, { rootMargin: '-' + top + 'px 0px 0px 0px' });
+    barWatch.observe($('ck-after'));
+  }
   function toggle(btn, target) { btn.addEventListener('click', function () { var open = target.hidden; target.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }); }
   toggle($('ck-cli-toggle'), $('ck-cli'));
 
@@ -712,7 +737,7 @@
   var PROBLEM_TITLES = { invalid_username: 'That is not a GitHub username', not_found: 'No such GitHub user', rate_limit: 'GitHub\'s hourly limit is used up', too_many_repos: 'Too many repositories',
     network: 'GitHub could not be reached', timeout: 'GitHub did not answer in time', http: 'GitHub returned an error', bad_response: 'GitHub\'s answer could not be used' };
 
-  function showProblem(title, text) { var out = $('ck-out'); out.textContent = ''; showClear(true); out.appendChild(stateBox(title, text)); }
+  function showProblem(title, text) { var out = $('ck-out'); out.textContent = ''; showClear(true); out.appendChild(stateBox(title, text)); out.scrollIntoView({ block: 'nearest' }); }
 
   var DATA_TIMEOUT_MS = 20000;
   // One static file of this site. A stalled request ends in a named failure after DATA_TIMEOUT_MS, like the GitHub request (S3).

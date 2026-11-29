@@ -248,7 +248,12 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
 
 /* after a run: the landing blocks give way to the results, with a bar that says who it is for and how to start over. Not sticky: brand.css sets overflow-x: hidden on html and body, which switches position: sticky off for the whole page. */
 .rw-ck.has-result .ck-landing, .rw-ck.has-result .ck-cli { display: none; }
-.ck-after { scroll-margin-top: calc(var(--rw-nav-height, 64px) + var(--rw-announce-height, 0px) + 12px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r-lg); background: var(--rw-card); box-shadow: var(--rw-shadow-sm); }
+.ck-after { scroll-margin-top: calc(var(--rw-nav-height, 64px) + var(--rw-announce-height, 0px) + 12px); margin: 0 0 20px; }
+.ck-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; padding: 10px 14px; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r-lg); background: var(--rw-card); box-shadow: var(--rw-shadow-sm); }
+.ck-bar:focus { outline: none; }
+.ck-bar:focus-visible { outline: 2px solid var(--hn-focus); outline-offset: 2px; }
+.ck-after.is-stuck .ck-bar { position: fixed; z-index: 5; top: calc(var(--rw-nav-height, 64px) + var(--rw-announce-height, 0px) + 8px); left: 50%; transform: translateX(-50%); width: min(788px, calc(100vw - 32px)); box-sizing: border-box; }
+.ck-progress { margin: 0 0 16px; }
 .ck-who { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .ck-startover { min-height: 36px; padding: 0 14px; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r); background: transparent; color: var(--rw-text); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .ck-startover:hover { border-color: var(--rw-text-muted); }
