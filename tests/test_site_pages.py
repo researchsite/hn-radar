@@ -290,6 +290,8 @@ def test_check_yours_keeps_messages_progress_and_focus_where_the_visitor_is():
     bar = check[check.index('id="ck-after"'):check.index('<header class="ck-hero')]
     assert 'id="ck-steps"' not in bar and 'id="ck-bar" tabindex="-1"' in bar
     assert "$('ck-bar').focus()" in check, "showResult must move the focus to the bar when the form it came from is hidden"
-    assert "new IntersectionObserver" in check and "stuck(" in check, "the bar must be fixed in place when it scrolls out of view"
-    assert "new ResizeObserver" in check, "the height kept for the fixed bar must follow the bar when the window is resized"
+    watch = check[check.index("function watchBar()"):check.index("function watchBar()") + 1600]
+    assert "new IntersectionObserver" in watch and "barWatch.observe($('ck-after'))" in watch and "stuck(true)" in watch and "stuck(false)" in watch, "the bar must be fixed when it scrolls out of view and freed when it returns"
+    resize = next(line for line in watch.splitlines() if "new ResizeObserver" in line)
+    assert ".observe($('ck-bar'))" in resize and "is-stuck" in resize and "minHeight" in resize and "offsetHeight" in resize, "the height kept for the fixed bar must follow the bar itself while it is fixed"
     assert "out.scrollIntoView({ block: 'nearest' })" in check, "a problem or progress message must be scrolled into view"
