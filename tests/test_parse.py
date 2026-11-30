@@ -544,3 +544,30 @@ def test_a_pronoun_a_plain_noun_a_late_line_or_a_lower_case_name_is_not_a_compan
 
 def test_a_company_in_the_header_is_never_replaced_by_a_name_in_the_text():
     assert parse_comment(1, "Acme | Backend Engineer | Berlin<p>Other Corp is looking for people").company == "Acme"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Backend Engineers are looking for a new home",
+        "Full Stack Engineers are hiring",
+        "Companies are hiring right now",
+        "Startups are looking for people",
+        "Founders are seeking help",
+        "Product Hunt is hiring",  # a role word anywhere in the name: stays Unknown rather than risk a wrong company
+        "Dune Employers are hiring",
+    ],
+)
+def test_a_role_phrase_or_a_generic_noun_anywhere_in_the_name_is_not_a_company(line):
+    assert parse_comment(1, "DevOps Engineer<p>" + line).company == "Unknown"
+
+
+@pytest.mark.parametrize("line, company", [("Kaveronix is looking for people", "Kaveronix"), ("Dune Labs are hiring", "Dune Labs"), ("Other Corp is now hiring", "Other Corp")])
+def test_a_plain_company_name_is_still_found(line, company):
+    assert parse_comment(1, "DevOps Engineer<p>" + line).company == company
+
+
+def test_a_name_on_the_third_line_after_the_title_is_the_last_one_read():
+    assert parse_comment(1, "DevOps Engineer<p>one<p>two<p>Kaveronix is looking for people").company == "Kaveronix"
+    assert parse_comment(1, "DevOps Engineer<p>one<p>two<p>three<p>Kaveronix is looking for people").company == "Unknown"
+    assert parse_comment(1, "DevOps Engineer<p>Kaveronix is looking for people<p>Other Corp is hiring").company == "Kaveronix"  # the first name wins
