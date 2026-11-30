@@ -196,3 +196,8 @@ def test_onsite_and_no_work_mode_say_nothing_about_it():
 
 def test_a_hybrid_post_with_no_overlap_is_still_not_a_match():
     assert score_job(PROFILE, hybrid_job(1, ["Go"])) is None
+
+
+def test_the_match_keeps_the_work_mode_of_its_job():
+    for work_mode in ("hybrid", "remote", "onsite", None):
+        assert score_job(PROFILE, hybrid_job(1, ["Python"], work_mode=work_mode)).job.work_mode == work_mode

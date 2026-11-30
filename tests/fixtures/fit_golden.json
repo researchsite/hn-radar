@@ -848,6 +848,7 @@
      "company": "B",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -915,6 +916,7 @@
      "company": "C",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1005,6 +1007,7 @@
      "company": "D",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1076,6 +1079,7 @@
      "company": "E",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1165,6 +1169,7 @@
      "company": "F",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1245,6 +1250,7 @@
      "company": "G",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1341,6 +1347,7 @@
      "company": "H",
      "role": "Dev",
      "remote": true,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1436,6 +1443,7 @@
      "company": "I",
      "role": "Dev",
      "remote": false,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1526,6 +1534,7 @@
      "company": "Hy",
      "role": "Dev",
      "remote": null,
+     "work_mode": "hybrid",
      "url": null
     },
     "reasons": [
@@ -1616,6 +1625,7 @@
      "company": "Hr",
      "role": "Dev",
      "remote": true,
+     "work_mode": "hybrid",
      "url": null
     },
     "reasons": [
@@ -1706,6 +1716,7 @@
      "company": "Os",
      "role": "Dev",
      "remote": false,
+     "work_mode": "onsite",
      "url": null
     },
     "reasons": [
@@ -1812,6 +1823,7 @@
      "company": "J",
      "role": "Dev",
      "remote": true,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -1924,6 +1936,7 @@
      "company": "K",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -2011,6 +2024,7 @@
      "company": "L",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -2102,6 +2116,7 @@
      "company": "M",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -2352,6 +2367,7 @@
       "company": "High",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2380,6 +2396,7 @@
       "company": "Mid",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2403,6 +2420,7 @@
       "company": "Low",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2516,6 +2534,7 @@
       "company": "New",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2539,6 +2558,7 @@
       "company": "Mid",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2562,6 +2582,7 @@
       "company": "Old",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2740,6 +2761,7 @@
       "company": "Co7",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2763,6 +2785,7 @@
       "company": "Co6",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2786,6 +2809,7 @@
       "company": "Co5",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -2889,6 +2913,7 @@
       "company": "A",
       "role": "Dev",
       "remote": null,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -3056,6 +3081,7 @@
       "company": "Remote",
       "role": "Dev",
       "remote": true,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -3079,6 +3105,7 @@
       "company": "Onsite",
       "role": "Dev",
       "remote": false,
+      "work_mode": null,
       "url": null
      },
      "reasons": [
@@ -4979,6 +5006,7 @@
      "company": "High",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5053,6 +5081,7 @@
      "company": "Mid",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5122,6 +5151,7 @@
      "company": "Low",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5186,6 +5216,7 @@
      "company": "New",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5255,6 +5286,7 @@
      "company": "Mid",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5324,6 +5356,7 @@
      "company": "Old",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5393,6 +5426,7 @@
      "company": "Co7",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5462,6 +5496,7 @@
      "company": "Co6",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5531,6 +5566,7 @@
      "company": "Co5",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5600,6 +5636,7 @@
      "company": "A",
      "role": "Dev",
      "remote": null,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5669,6 +5706,7 @@
      "company": "Remote",
      "role": "Dev",
      "remote": true,
+     "work_mode": null,
      "url": null
     },
     "reasons": [
@@ -5738,6 +5776,7 @@
      "company": "Onsite",
      "role": "Dev",
      "remote": false,
+     "work_mode": null,
      "url": null
     },
     "reasons": [

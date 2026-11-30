@@ -72,6 +72,7 @@ class MatchJob(BaseModel):
     company: str
     role: str | None = None
     remote: bool | None = None
+    work_mode: Literal["remote", "hybrid", "onsite"] | None = None  # as Job.work_mode (issue 76)
     url: str | None = None
 
 

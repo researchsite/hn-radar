@@ -72,7 +72,7 @@ def score_job(profile: Profile, job: Job) -> Match | None:
     return Match(
         rank=0,
         score=min(score, MAX_SCORE),
-        job=MatchJob(comment_id=job.comment_id, company=job.company, role=job.role, remote=job.remote, url=job.url),
+        job=MatchJob(comment_id=job.comment_id, company=job.company, role=job.role, remote=job.remote, work_mode=job.work_mode, url=job.url),
         reasons=reasons,
     )
 
