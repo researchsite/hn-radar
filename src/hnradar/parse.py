@@ -189,6 +189,12 @@ _ROLE_HEAD = re.compile(
 )
 
 
+_TITLE_MODIFIER = re.compile(
+    r"ui|ux|research|development|design|product|data|security|cloud|front|back|hardware|software|platform|infrastructure|test|qa|mobile|web",
+    re.I,
+)
+
+
 def _clean_item(item: str) -> str:
     return _PLACE_PREFIX.sub("", re.sub(r"\s*\([^)]*\)", "", item)).strip()
 
@@ -200,8 +206,9 @@ def _role_item(item: str) -> str | None:
 
 def _role_items(phrase: str) -> list[str]:
     """The items of a list of roles. A comma separates items. "and" or "&" separates them too, except inside a title: a piece without a job noun
-    is glued to the piece after it only when it is a single word ("research and development engineer", "UI and UX designer"); a longer piece
-    ("sales reps") stays its own item, fails the job-noun test later and is not read as part of the next title."""
+    is glued to the piece after it only when it is one of the words that modify a title (_TITLE_MODIFIER: "research and development engineer",
+    "UI and UX designer"). Any other piece ("sales reps", "writers") stays its own item, fails the job-noun test later and is not read as part
+    of the next title, so "writers and engineers" is two items and not one role."""
     items = []
     for part in re.split(r",\s*(?:and\s+)?", phrase):
         pending = []
@@ -209,7 +216,7 @@ def _role_items(phrase: str) -> list[str]:
             if not _ROLE_HEAD.search(_clean_item(piece)):
                 pending.append(piece)
                 continue
-            if pending and all(len(_clean_item(p).split()) == 1 for p in pending):
+            if pending and all(_TITLE_MODIFIER.fullmatch(_clean_item(p)) for p in pending):
                 items.append(" and ".join(pending + [piece]))
             else:
                 items.extend(pending)

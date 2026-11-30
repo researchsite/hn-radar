@@ -504,3 +504,16 @@ def test_a_list_with_a_part_that_is_not_a_title_is_not_read_as_one_long_role():
 
 def test_a_single_modifier_before_and_is_part_of_the_title():
     assert parse_comment(1, "Acme is hiring a UI and UX designer").role == "UI and UX designer"
+
+
+def test_two_job_words_joined_by_and_are_not_one_role_when_the_first_is_not_a_title_modifier():
+    assert parse_comment(1, "Acme is hiring writers and engineers").role is None
+    assert parse_comment(1, "Acme is hiring sales and engineers").role is None
+    assert parse_comment(1, "Acme is hiring research and development engineers in Berlin").role == "research and development engineers"
+    assert parse_comment(1, "Acme is hiring a security and cloud engineer").role == "security and cloud engineer"
+    assert parse_comment(1, "Acme is hiring development and test engineers").role == "development and test engineers"
+
+
+@pytest.mark.parametrize("html", ["", "   ", "Acme is hiring", "Acme is hiring ; x", "Acme is hiring - Berlin", "Acme is hiring a,", "Acme is hiring and"])
+def test_an_empty_or_cut_off_hiring_phrase_gives_no_role_and_no_error(html):
+    assert parse_comment(1, html).role is None
