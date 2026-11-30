@@ -376,7 +376,7 @@ def test_the_new_role_words_do_not_match_inside_other_words(first_line):
     "html, company, role",
     [
         ("DevOps Engineer<p>Hybrid, 3 days a week in the office<p>Hong Kong", "Unknown", "DevOps Engineer"),
-        ("*Software Engineer — Remote — US Only* - US Work Authorization Required<p>Acme is looking for engineers", "Unknown", "Software Engineer"),
+        ("*Software Engineer — Remote — US Only* - US Work Authorization Required<p>Acme is looking for engineers", "Acme", "Software Engineer"),
         ("Head of Global GTM + Regional Sales Partners | REMOTE (worldwide) | Commission based", "Unknown", "Head of Global GTM + Regional Sales Partners"),
         ("Erica Holloway | Talent Sourcer @ Footprint | NYC & SF, USA (onsite)", "Footprint", "Talent Sourcer"),
     ],
@@ -517,3 +517,30 @@ def test_two_job_words_joined_by_and_are_not_one_role_when_the_first_is_not_a_ti
 @pytest.mark.parametrize("html", ["", "   ", "Acme is hiring", "Acme is hiring ; x", "Acme is hiring - Berlin", "Acme is hiring a,", "Acme is hiring and"])
 def test_an_empty_or_cut_off_hiring_phrase_gives_no_role_and_no_error(html):
     assert parse_comment(1, html).role is None
+
+
+# ---- a company named in the lines after a title-only first line (PR 86 review) ----
+
+def test_a_company_named_in_the_next_lines_is_used_when_the_first_line_is_a_title():
+    job = parse_comment(1, "*Software Engineer — Remote — US Only* - US Work Authorization Required<p>Kaveronix is looking for experienced Software Engineers currently based in the United States")
+    assert (job.company, job.role) == ("Kaveronix", "Software Engineer")
+    job = parse_comment(1, "Head of Global GTM + Regional Sales Partners | REMOTE (worldwide)<p>ABOUT US<p>Dune Labs are hiring their first sales roles")
+    assert job.company == "Dune Labs"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "DevOps Engineer<p>Hybrid, 3 days a week in the office<p>Hong Kong<p>Full-time<p>We are looking for a DevOps Engineer to own our cloud",
+        "DevOps Engineer<p>Candidates are looking for a clear path",
+        "DevOps Engineer<p>Our team is looking for an engineer",
+        "DevOps Engineer<p>one<p>two<p>three<p>Late Name is looking for people",  # only the next three lines are read
+        "DevOps Engineer<p>acme is looking for people",  # not capitalised
+    ],
+)
+def test_a_pronoun_a_plain_noun_a_late_line_or_a_lower_case_name_is_not_a_company(html):
+    assert parse_comment(1, html).company == "Unknown"
+
+
+def test_a_company_in_the_header_is_never_replaced_by_a_name_in_the_text():
+    assert parse_comment(1, "Acme | Backend Engineer | Berlin<p>Other Corp is looking for people").company == "Acme"

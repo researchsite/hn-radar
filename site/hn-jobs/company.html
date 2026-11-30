@@ -331,14 +331,21 @@
   // ---- one company: the hiring post, Show HN posts, pulse ----
   function renderJob(job, id) {
     $('co-back').hidden = false;
-    $('co-title').textContent = job.company || 'Company not stated';
+    // "Unknown" is the parser's word for a post that names no company; tools/build_showhn_data.py makes no Show HN file for it on purpose.
+    var named = !!job.company && job.company.trim().toLowerCase() !== 'unknown';
+    $('co-title').textContent = named ? job.company : 'Company not stated';
     $('co-lead').textContent = 'The hiring post, the company\'s Show HN posts, and what the people on those threads said. Every point links to the Hacker News comment it came from.';
-    document.title = (job.company || 'Company') + ' | HN Radar | RawWeights';
+    document.title = (named ? job.company : 'Company not stated') + ' | HN Radar | RawWeights';
     var out = $('co-out'); out.textContent = '';
     out.appendChild(renderPost(job));
     var showSec = section('Show HN posts'), pulseSec = section('Pulse');
     out.appendChild(showSec); out.appendChild(pulseSec);
     $('co-state').hidden = true; out.hidden = false;
+    if (!named) {  // no name to look up: say so, and do not ask for a file that is never made
+      showSec.appendChild(stateBox('No Show HN lookup', 'This post does not name a company, so there is nothing to look up on Hacker News.'));
+      pulseSec.appendChild(stateBox('Nothing to summarise', 'The pulse is built from a company\'s Show HN thread, and this post names no company.'));
+      return;
+    }
     H.loadJSON(H.paths.data + 'showhn/' + id + '.json', function (d) { checkShowHN(d, job.company); }).then(function (d) {
       var host = el('div'); var built = renderShowHN(d, job.company, host);
       showSec.replaceWith(built); pulseSec.appendChild(host);

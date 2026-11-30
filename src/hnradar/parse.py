@@ -297,6 +297,26 @@ def _parse_prose(text: str, first_line: str) -> tuple[str, str | None, str | Non
     return company, _prose_role(first_line), None
 
 
+# A post whose first line is a title leaves the company "Unknown"; one of the next lines can still name it: "Kaveronix is looking for experienced
+# Software Engineers ...". Only a capitalised name of one to four words, followed by "is/are looking/hiring/seeking", in the next three lines,
+# and never a pronoun or a plain noun that begins a sentence ("We are looking", "Candidates are hiring").
+_NAMED_IN_TEXT = re.compile(
+    r"^(?P<name>[A-Z][\w&.'’-]*(?:\s[A-Z][\w&.'’-]*){0,3})\s+(?:is|are)\s+(?:currently\s+|now\s+)?(?:looking|hiring|seeking)\b"
+)
+_NOT_A_COMPANY_WORD = {
+    "we", "i", "you", "they", "it", "this", "that", "there", "here", "our", "the", "a", "an", "who", "what", "if", "applicants", "candidates",
+    "engineers", "developers", "people", "everyone", "anyone", "recruiters", "team", "teams",
+}
+
+
+def _company_named_in_text(text: str) -> str | None:
+    for line in text.split("\n")[1:4]:
+        match = _NAMED_IN_TEXT.match(line)
+        if match and match.group("name").split()[0].lower() not in _NOT_A_COMPANY_WORD:
+            return match.group("name")
+    return None
+
+
 def parse_comment(comment_id: int, html: str) -> Job:
     text = html_to_text(html)
     first_line = text.split("\n", 1)[0] if text else ""
@@ -308,6 +328,8 @@ def parse_comment(comment_id: int, html: str) -> Job:
     else:
         company, role, location = _parse_prose(text, first_line)
 
+    if company == "Unknown":
+        company = _clean_company(_company_named_in_text(text) or "")
     return Job(
         comment_id=comment_id,
         company=company,
