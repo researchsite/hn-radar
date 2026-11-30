@@ -297,6 +297,33 @@ def _parse_prose(text: str, first_line: str) -> tuple[str, str | None, str | Non
     return company, _prose_role(first_line), None
 
 
+# A post whose first line is a title leaves the company "Unknown"; one of the next three lines can still name it: "Kaveronix is looking for experienced
+# Software Engineers ...". Only a capitalised name of one to four words, followed by "is/are looking/hiring/seeking". A name is refused when ANY of
+# its words is a pronoun, a role word (_ROLE: "Backend Engineers", "Full Stack Engineers") or a generic noun from the list below ("Companies are
+# hiring", "Founders are looking"): a post then stays Unknown, which is better than a wrong company with a Show HN lookup of its own.
+_NAMED_IN_TEXT = re.compile(
+    r"^(?P<name>[A-Z][\w&.'’-]*(?:\s[A-Z][\w&.'’-]*){0,3})\s+(?:is|are)\s+(?:currently\s+|now\s+)?(?:looking|hiring|seeking)\b"
+)
+_NOT_A_COMPANY_WORD = {
+    "we", "i", "you", "they", "it", "this", "that", "there", "here", "our", "the", "a", "an", "who", "what", "if", "all", "some", "many", "several",
+    "applicants", "candidates", "people", "everyone", "anyone", "recruiters", "team", "teams", "companies", "company", "startups", "startup",
+    "employers", "employer", "founders", "jobs", "job", "roles", "role", "positions", "position", "openings", "hiring", "managers", "agencies",
+    "organizations", "organisations", "businesses", "clients", "customers", "users", "folks", "others", "friends", "colleagues",
+}
+
+
+def _is_a_company_name(name: str) -> bool:
+    return not _ROLE.search(name) and not any(word.lower() in _NOT_A_COMPANY_WORD for word in name.split())
+
+
+def _company_named_in_text(text: str) -> str | None:
+    for line in text.split("\n")[1:4]:
+        match = _NAMED_IN_TEXT.match(line)
+        if match and _is_a_company_name(match.group("name")):
+            return match.group("name")
+    return None
+
+
 def parse_comment(comment_id: int, html: str) -> Job:
     text = html_to_text(html)
     first_line = text.split("\n", 1)[0] if text else ""
@@ -308,6 +335,8 @@ def parse_comment(comment_id: int, html: str) -> Job:
     else:
         company, role, location = _parse_prose(text, first_line)
 
+    if company == "Unknown":
+        company = _clean_company(_company_named_in_text(text) or "")
     return Job(
         comment_id=comment_id,
         company=company,

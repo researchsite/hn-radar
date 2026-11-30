@@ -326,3 +326,14 @@ def test_every_old_address_has_a_redirect_page_that_keeps_the_query_and_names_th
         assert f"location.replace('{target}' + location.search + location.hash)" in stub, f"{page.name}: the script must keep the query and the # part"
         assert f'<meta http-equiv="refresh" content="0; url={target}">' in stub
         assert f'<a href="{target}">' in stub
+
+
+def test_the_company_page_says_a_post_without_a_company_has_no_show_hn_lookup_and_does_not_ask_for_a_file():
+    """The parser says "Unknown" for a post that names no company and the Show HN builder makes no file for it on purpose (PR 85). The page must
+    say so instead of "not produced yet", and must not request a file that is never made."""
+    html = live_html(CAREERS / "company.html")
+    assert "job.company.trim().toLowerCase() !== 'unknown'" in html
+    block = html[html.index("if (!named) {"):html.index("H.loadJSON(H.paths.data + 'showhn/' + id")]
+    assert "No Show HN lookup" in block and "return;" in block
+    assert "Company not stated" in html[html.index("var named"):html.index("if (!named) {")]
+    assert "Show HN data not produced yet" in html, "a post with a company name keeps the existing message for a missing file"
