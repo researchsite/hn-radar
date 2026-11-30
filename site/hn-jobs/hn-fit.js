@@ -118,6 +118,8 @@
       score += REMOTE_POINTS;
       // Not a reason of its own: every reason must name something from the profile, and "remote" names nothing.
       reasons[0] = { kind: reasons[0].kind, text: reasons[0].text + ' (the post says remote)', evidence: reasons[0].evidence };
+    } else if (job.work_mode === 'hybrid') {  // said, never scored: the post says hybrid and not remote (issue 76)
+      reasons[0] = { kind: reasons[0].kind, text: reasons[0].text + ' (the post says hybrid)', evidence: reasons[0].evidence };
     }
 
     return {

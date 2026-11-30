@@ -282,7 +282,7 @@
 
     var dl = el('dl');
     function row(k, v) { dl.appendChild(el('dt', {}, k)); dl.appendChild(el('dd', {}, v)); }
-    row('Remote', j.remote === null ? 'Not stated in the post' : j.remote ? 'Yes (read from the post, not verified)' : 'No (read from the post, not verified)');
+    row('Remote or hybrid', j.workMode === 'hybrid' ? 'Hybrid (read from the post, not verified)' : j.remote === null ? 'Not stated in the post' : j.remote ? 'Remote (read from the post, not verified)' : 'Not remote (read from the post, not verified)');
     var tech = el('div');
     if (j.stack.length) { var u = el('ul', { className: 'rw-hn-chips' }); j.stack.forEach(function (s) { u.appendChild(el('li', {}, el('span', { className: 'rw-hn-tag' }, s))); }); tech = u; }
     else tech = el('span', { className: 'rw-hn-muted' }, 'None recognised. The post may still mention some.');

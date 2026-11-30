@@ -356,3 +356,11 @@ def test_every_page_that_buckets_posts_by_remote_knows_hybrid():
 def test_a_file_without_work_mode_never_counts_as_hybrid():
     hn = (CAREERS / "hn.js").read_text(encoding="utf-8")
     assert "j.work_mode === 'hybrid' || j.workMode === 'hybrid'" in hn
+
+
+def test_the_details_dialog_and_the_detail_ordering_know_hybrid():
+    index, company = live_html(CAREERS / "index.html"), live_html(CAREERS / "company.html")
+    assert "row('Remote or hybrid', j.workMode === 'hybrid' ? 'Hybrid (read from the post, not verified)'" in index
+    assert "(j.remote !== null || j.workMode === 'hybrid' ? 1 : 0)" in company
+    fit = (CAREERS / "hn-fit.js").read_text(encoding="utf-8")
+    assert "job.work_mode === 'hybrid'" in fit and "(the post says hybrid)" in fit
