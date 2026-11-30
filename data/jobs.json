@@ -72,15 +72,15 @@
   },
   {
     "comment_id": 50338809,
-    "company": "UPDATE",
-    "role": null,
-    "location": null,
+    "company": "Bridge AI Consulting",
+    "role": "AI Consultant, Junior AI Consultant",
+    "location": "REMOTE (US)",
     "remote": true,
     "stack": [],
     "url": "https://www.bridgeaiconsulting.com/careers?src=hn",
     "raw_text": "UPDATE (Nov 13): We're no longer taking applications for these roles. Thanks to everyone who applied.\nBridge AI Consulting | AI Consultant, Junior AI Consultant | REMOTE (US) | Full-time | $60K–$100K base + upside for new business, equity possible | Visa sponsorship possible\nWe're a small, bootstrapped, profitable AI consulting firm. We embed with small and mid-size businesses (wealth management, real estate, construction, higher ed, nonprofits), learn how the work actually gets done, build what makes sense (mostly Claude: skills, agents, connectors, MCP) and train every person until they don't need us. We went from 1 client in February to about 20.\nYou'd own client relationships end to end: discovery, the build, the training. Strong builders who can also explain things to a 60-year-old business owner do very well here.\nApply (written answers + a short video, about an hour): https://www.bridgeaiconsulting.com/careers?src=hn",
-    "closed": false,
-    "closed_comment_id": null
+    "closed": true,
+    "closed_comment_id": 50338809
   },
   {
     "comment_id": 50338822,
@@ -744,7 +744,7 @@
   {
     "comment_id": 50340942,
     "company": "Duranta",
-    "role": null,
+    "role": "computer vision engineer",
     "location": null,
     "remote": null,
     "stack": [],
@@ -1137,9 +1137,9 @@
   },
   {
     "comment_id": 50342858,
-    "company": "Apply here",
-    "role": null,
-    "location": null,
+    "company": "Consumer Physical AI (stealth, robotics)",
+    "role": "Mechatronics Engineer, AI Engineer",
+    "location": "California / REMOTE (US)",
     "remote": true,
     "stack": [],
     "url": "https://tally.so/r/BzrbN7?source=hn",
@@ -1327,8 +1327,8 @@
   },
   {
     "comment_id": 50344339,
-    "company": "Software Engineer",
-    "role": null,
+    "company": "Unknown",
+    "role": "Software Engineer",
     "location": null,
     "remote": true,
     "stack": [
@@ -1345,8 +1345,8 @@
   },
   {
     "comment_id": 50344341,
-    "company": "hiring for several roles at StudyTurtle",
-    "role": null,
+    "company": "StudyTurtle",
+    "role": "several roles",
     "location": null,
     "remote": true,
     "stack": [],
@@ -1721,7 +1721,7 @@
   {
     "comment_id": 50348055,
     "company": "Tech Mahindra’s Cloud Advisory division",
-    "role": null,
+    "role": "cloud solution architects",
     "location": null,
     "remote": null,
     "stack": [
@@ -1736,9 +1736,9 @@
   },
   {
     "comment_id": 50348145,
-    "company": "update",
-    "role": null,
-    "location": null,
+    "company": "VALIS (Valis Insights)",
+    "role": "Software Engineer, new product line",
+    "location": "REMOTE (US, East Coast hours)",
     "remote": true,
     "stack": [
       "React",
@@ -1749,8 +1749,8 @@
     ],
     "url": "https://apply.workable.com/valis-insights-1/j/9D0C64C055",
     "raw_text": "update (Nov 20, 2026) - this position has been filled.\nVALIS (Valis Insights) | Software Engineer, new product line | REMOTE (US, East Coast hours) | Full-time | $125k-$155k + equity\nI'm Caleb, co-founder/CTO. VALIS builds data products for scrap metal recyclers. Our product images, weighs, and classifies scrap metal, and our platform turns that into actionable quality analytics to improve physical ops at plants across the US. Recycled metal takes a fraction of the energy of mined metal, and better data means more of it gets recovered.\nWe're hiring an engineer to build our next product line: a production tracking and analytics platform for recycling plants, extended from our existing product. We're a small team (<10 ppl). What you'd work on (ideate, build, deploy, own):\n- Modeling a complex (and intellectually stimulating) physical process\n- Agentic features that dig through production and quality data, surface trends, flag anomalies, and notify the right people\n- Working directly with customers: regular calls with operators and plant managers, plus a few site visits a year\nYou should have 3+ YoE, strong data modeling fundamentals, and enjoy owning ambiguous problems end to end. We care more about how you think than what exactly you've used. Recycling, ERP/MES, or physical ops software experience is a plus.\nOur stack: React/TypeScript, C#/.NET, PostgreSQL, AWS.\nUS work authorization required; no sponsorship.\nApply (read the whole JD, mention HackerNews): https://apply.workable.com/valis-insights-1/j/9D0C64C055",
-    "closed": false,
-    "closed_comment_id": null
+    "closed": true,
+    "closed_comment_id": 50348145
   },
   {
     "comment_id": 50348423,
@@ -1778,9 +1778,9 @@
   },
   {
     "comment_id": 50348693,
-    "company": "India",
+    "company": "Unknown",
     "role": null,
-    "location": null,
+    "location": "India",
     "remote": null,
     "stack": [],
     "url": null,
@@ -1917,7 +1917,7 @@
   {
     "comment_id": 50349615,
     "company": "UNICEF",
-    "role": null,
+    "role": "backend dev",
     "location": null,
     "remote": true,
     "stack": [],
@@ -2139,18 +2139,6 @@
     ],
     "url": "https://www.imc.com/eu/careers/jobs/4567047101",
     "raw_text": "IMC Trading | Machine Learning Engineer | Amsterdam OR London | ONSITE | Full-time\nIMC is a research-driven trading firm and has been a market maker since 1989. Our researchers, traders and engineers work as one team on systems we build ourselves, trading across global markets.\nWe want ML engineers to shorten the path from a research idea to a live trading strategy. You’ll work with quant researchers, HPC specialists and software engineers in one of two overlapping areas:\n- ML research engineering: distributed training pipelines, experiment automation, and making training faster and cheaper to run at scale.\n- ML performance engineering: low-latency, real-time inference, and getting the most out of GPUs.\nStack includes: PyTorch, CUDA\nWe’re looking for 3+ years of hands-on ML systems work and production Python code you’ve owned over time. You should understand what happens beneath the high-level APIs and measure performance before you optimize. Depth in distributed training, GPU optimization, real-time inference or numerics at scale is a big plus.\nApply: https://www.imc.com/eu/careers/jobs/4567047101\nNB - visa sponsorship available",
-    "closed": false,
-    "closed_comment_id": null
-  },
-  {
-    "comment_id": 50352937,
-    "company": "TheraPlug",
-    "role": "Founding CTO / Technical Lead",
-    "location": "Equity-first, pre-funding",
-    "remote": true,
-    "stack": [],
-    "url": "https://theraplug.health",
-    "raw_text": "TheraPlug | Founding CTO / Technical Lead | Detroit preferred; remote considered | Equity-first, pre-funding\nI’m Marcelus Brice, founder of TheraPlug (https://theraplug.health). We’re building a behavioral health platform focused on making it easier for patients to find appropriate therapists and access care through insurance, starting in Detroit.\nWe’re looking for a hands-on technical leader who can build alongside a lean team and help recruit its founding engineers. You don’t need a previous CTO title, but you should have shipped and operated production software.\nThe product will support iOS, Android and responsive web, including:\n• Patient and provider onboarding, scheduling and secure messaging.\n• AI-assisted therapist matching based on clinical needs, preferences, insurance and availability.\n• Provider credential verification and payer enrollment workflows.\n• Insurance eligibility checks and estimated patient costs.\n• Secure video sessions and clinician-reviewed AI documentation.\nRelevant experience includes full-stack development, mobile apps, healthcare integrations, sensitive-data security and practical AI implementation. We value clear architecture, accessible design and thoughtful use of established services.\nCompensation: We are pre-funding and cannot offer an immediate cash salary. We’re seeking someone interested in an equity-first founding role, with a planned transition to salary when funding supports payroll. Equity, responsibilities, time commitment and compensation triggers would be agreed in writing before work begins. Funding timing is not guaranteed.\nTo start a conversation, email marcelus@theraplug.health with:\n• Products you’ve built and your specific contribution.\n• Relevant healthcare, security or AI experience.\n• Your location and realistic availability before funding.\n• Your interest in leading and assembling a small development team.\nI can share the detailed product scope and team requirements.",
     "closed": false,
     "closed_comment_id": null
   },
@@ -2741,8 +2729,8 @@
   },
   {
     "comment_id": 50402383,
-    "company": "Head of Global GTM + Regional Sales Partners",
-    "role": null,
+    "company": "Unknown",
+    "role": "Head of Global GTM + Regional Sales Partners",
     "location": "REMOTE (worldwide)",
     "remote": true,
     "stack": [],
@@ -2797,8 +2785,8 @@
   },
   {
     "comment_id": 50425675,
-    "company": "DevOps Engineer",
-    "role": null,
+    "company": "Unknown",
+    "role": "DevOps Engineer",
     "location": null,
     "remote": null,
     "stack": [
@@ -3022,8 +3010,8 @@
   },
   {
     "comment_id": 50456061,
-    "company": "Erica Holloway",
-    "role": "Talent Sourcer @ Footprint",
+    "company": "Footprint",
+    "role": "Talent Sourcer",
     "location": "NYC & SF, USA (onsite)",
     "remote": false,
     "stack": [
