@@ -101,6 +101,7 @@ dialog.rw-hn-dialog :focus-visible { outline: 2px solid var(--hn-focus); outline
 .rw-hn-split { display: flex; height: 12px; border-radius: var(--rw-r-full); overflow: hidden; background: var(--rw-bg-subtle); margin: 6px 0; }
 .rw-hn-split > span { display: block; height: 100%; min-width: 0; }
 .rw-hn-seg-yes { background: var(--rw-indigo); }
+.rw-hn-seg-hyb { background: var(--rw-cyan); }
 .rw-hn-seg-no { background: var(--rw-text-muted); }
 .rw-hn-seg-unk { background: var(--rw-text-subtle); }
 .rw-hn-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--rw-text); }

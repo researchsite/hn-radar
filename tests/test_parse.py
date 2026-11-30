@@ -571,3 +571,44 @@ def test_a_name_on_the_third_line_after_the_title_is_the_last_one_read():
     assert parse_comment(1, "DevOps Engineer<p>one<p>two<p>Kaveronix is looking for people").company == "Kaveronix"
     assert parse_comment(1, "DevOps Engineer<p>one<p>two<p>three<p>Kaveronix is looking for people").company == "Unknown"
     assert parse_comment(1, "DevOps Engineer<p>Kaveronix is looking for people<p>Other Corp is hiring").company == "Kaveronix"  # the first name wins
+
+
+# ---- issue 76: work_mode, a hybrid value next to the unchanged remote field ----
+
+@pytest.mark.parametrize(
+    "html, remote, work_mode",
+    [
+        ("Acme | Backend Engineer | London | HYBRID", None, "hybrid"),
+        ("Odoo | Software Developer | Hybrid, 3 days/week in office", None, "hybrid"),
+        ("Beacon AI | 3 days hybrid in San Carlos, CA | https://beaconai.co/careers", None, "hybrid"),
+        ("Sunsave | Product Engineer | London (Holborn) | ONSITE (hybrid, 3 days/week in office)", None, "hybrid"),
+        ("Acme | Engineer | Berlin | REMOTE or HYBRID", True, "remote"),
+        ("Acme | Engineer | Hybrid, remote friendly | Berlin", True, "remote"),
+        ("KSC Trading | Remote or NYC Hybrid | Full-Time | Engineer", True, "remote"),
+        ("Acme | Engineer | Berlin | HYBRID<p>Remote candidates are welcome too.", True, "hybrid"),
+        ("Acme | Engineer | Berlin | ONSITE", False, "onsite"),
+        ("Acme | Engineer | Berlin<p>We do not offer remote work.", False, "onsite"),
+        ("Acme | Engineer | Berlin | REMOTE", True, "remote"),
+        ("Acme | Engineer | Berlin", None, None),
+        ("Acme | Engineer | Berlin<p>Our office is hybrid, three days a week.", None, None),  # hybrid in the body only: not read
+    ],
+)
+def test_work_mode_says_hybrid_only_when_the_header_does_and_does_not_also_say_remote(html, remote, work_mode):
+    job = parse_comment(1, html)
+    assert job.remote is remote
+    assert job.work_mode == work_mode
+
+
+def test_a_file_made_before_work_mode_existed_still_loads_and_has_none():
+    from hnradar.models import Job
+
+    job = Job.model_validate({"comment_id": 1, "company": "Acme", "remote": True, "raw_text": "x"})
+    assert job.work_mode is None
+    assert Job.model_validate(job.model_dump()).work_mode is None
+    assert "work_mode" in job.model_dump()
+
+
+def test_the_remote_field_is_the_same_as_before_work_mode_for_every_header():
+    # work_mode is additive: hybrid never changes `remote`
+    assert parse_comment(1, "Acme | Engineer | Berlin | HYBRID").remote is None
+    assert parse_comment(1, "Acme | Engineer | Berlin | HYBRID<p>Remote is possible.").remote is True

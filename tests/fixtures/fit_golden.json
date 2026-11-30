@@ -697,6 +697,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "COBOL"
     ],
@@ -764,6 +765,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [],
     "url": null,
     "raw_text": "A",
@@ -829,6 +831,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Python"
     ],
@@ -895,6 +898,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Go"
     ],
@@ -984,6 +988,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Docker"
     ],
@@ -1052,6 +1057,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "golang",
      "k8s",
@@ -1140,6 +1146,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "C++",
      "C#",
@@ -1218,6 +1225,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "JS",
      "javascript",
@@ -1315,6 +1323,7 @@
     "role": "Dev",
     "location": null,
     "remote": true,
+    "work_mode": null,
     "stack": [
      "Python",
      "Docker"
@@ -1410,6 +1419,7 @@
     "role": "Dev",
     "location": null,
     "remote": false,
+    "work_mode": null,
     "stack": [
      "Python"
     ],
@@ -1510,6 +1520,7 @@
     "role": "Dev",
     "location": null,
     "remote": true,
+    "work_mode": null,
     "stack": [
      "Python",
      "Go",
@@ -1626,6 +1637,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Rust"
     ],
@@ -1710,6 +1722,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "",
      "!!!",
@@ -1801,6 +1814,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Go",
      "Python"
@@ -1940,6 +1954,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "COBOL"
      ],
@@ -1954,6 +1969,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [],
      "url": null,
      "raw_text": "B",
@@ -2015,6 +2031,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Docker"
      ],
@@ -2029,6 +2046,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python",
       "Go"
@@ -2044,6 +2062,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2177,6 +2196,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2191,6 +2211,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2205,6 +2226,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2338,6 +2360,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2352,6 +2375,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2366,6 +2390,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2380,6 +2405,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2394,6 +2420,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2408,6 +2435,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2422,6 +2450,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2555,6 +2584,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2569,6 +2599,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "COBOL"
      ],
@@ -2656,6 +2687,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2719,6 +2751,7 @@
      "role": "Dev",
      "location": null,
      "remote": false,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2733,6 +2766,7 @@
      "role": "Dev",
      "location": null,
      "remote": true,
+     "work_mode": null,
      "stack": [
       "Python"
      ],

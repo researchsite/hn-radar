@@ -76,7 +76,7 @@
 
   function build(jobs) {
     var n = jobs.length, out = $('hn-out'); out.textContent = '';
-    var c = { yes: 0, no: 0, unknown: 0 }, stacks = {}, noRole = 0, noLoc = 0, noLink = 0, noStack = 0;
+    var c = { yes: 0, hybrid: 0, no: 0, unknown: 0 }, stacks = {}, noRole = 0, noLoc = 0, noLink = 0, noStack = 0;
     jobs.forEach(function (j) {
       c[H.remoteKey(j)]++;
       if (!clean(j.role)) noRole++;
@@ -108,12 +108,12 @@
     out.appendChild(s1);
 
     // remote share
-    var s2 = section('Remote or not', 'What the post itself says. "Not stated" is common: the parser only marks remote or not remote when the post says so.');
-    var split = el('div', { className: 'rw-hn-split', style: 'height:20px', role: 'img', 'aria-label': c.yes + ' remote, ' + c.no + ' not remote, ' + c.unknown + ' not stated, out of ' + n });
-    [['yes', 'rw-hn-seg-yes'], ['no', 'rw-hn-seg-no'], ['unknown', 'rw-hn-seg-unk']].forEach(function (p) { var sp = el('span', { className: p[1] }); sp.style.width = (n ? c[p[0]] / n * 100 : 0) + '%'; split.appendChild(sp); });
+    var s2 = section('Remote or not', 'What the post itself says. "Hybrid" is counted when the header says hybrid and not remote. "Not stated" is common: the parser only marks remote or not remote when the post says so.');
+    var split = el('div', { className: 'rw-hn-split', style: 'height:20px', role: 'img', 'aria-label': c.yes + ' remote, ' + c.hybrid + ' hybrid, ' + c.no + ' not remote, ' + c.unknown + ' not stated, out of ' + n });
+    [['yes', 'rw-hn-seg-yes'], ['hybrid', 'rw-hn-seg-hyb'], ['no', 'rw-hn-seg-no'], ['unknown', 'rw-hn-seg-unk']].forEach(function (p) { var sp = el('span', { className: p[1] }); sp.style.width = (n ? c[p[0]] / n * 100 : 0) + '%'; split.appendChild(sp); });
     s2.appendChild(split);
     var leg = el('ul', { className: 'rw-hn-legend' });
-    [['yes', 'rw-hn-seg-yes', 'Remote', 'yes'], ['no', 'rw-hn-seg-no', 'Not remote', 'no'], ['unknown', 'rw-hn-seg-unk', 'Not stated', 'unknown']].forEach(function (p) {
+    [['yes', 'rw-hn-seg-yes', 'Remote', 'yes'], ['hybrid', 'rw-hn-seg-hyb', 'Hybrid', 'hybrid'], ['no', 'rw-hn-seg-no', 'Not remote', 'no'], ['unknown', 'rw-hn-seg-unk', 'Not stated', 'unknown']].forEach(function (p) {
       var a = el('a', { className: 'rw-hn-link', href: './index.html?remote=' + p[3] }, p[2] + ' ' + c[p[0]] + ' (' + pct(c[p[0]], n) + ')');
       leg.appendChild(el('li', {}, [el('span', { className: 'rw-hn-swatch ' + p[1] }), a]));
     });
