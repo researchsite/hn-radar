@@ -129,6 +129,7 @@
         comment_id: job.comment_id, company: job.company,
         role: job.role === undefined ? null : job.role,
         remote: job.remote === undefined ? null : job.remote,
+        work_mode: job.work_mode === undefined ? null : job.work_mode,
         url: job.url === undefined ? null : job.url
       },
       reasons: reasons

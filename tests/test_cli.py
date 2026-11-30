@@ -867,3 +867,22 @@ def test_the_table_label_says_hybrid_for_a_hybrid_post_and_keeps_the_old_labels_
     assert _remote_label(False, "onsite") == "no"
     assert _remote_label(None, None) == "?"
     assert _remote_label(True) == "yes"  # old callers and old files
+
+
+def test_match_table_and_json_say_hybrid_for_a_hybrid_post(tmp_path):
+    # a hybrid-only post has remote null: the table must not show "?" beside a reason that says hybrid, and the json must carry the value (PR 90)
+    jobs = [_job(1, ["Python"], remote=None, work_mode="hybrid", role="Dev"), _job(2, ["Python"], remote=True, work_mode="remote"), _job(3, ["Python"], remote=None)]
+    args = _match_files(tmp_path, jobs, MATCH_PROFILE)
+
+    table = runner.invoke(app, args)
+    assert table.exit_code == 0, table.output
+    rows = {line.split(". ", 1)[1].split(" | ")[0]: line for line in table.output.splitlines() if " | score " in line}
+    assert " | hybrid | score " in rows["Co1"]
+    assert " | yes | score " in rows["Co2"]
+    assert " | ? | score " in rows["Co3"]
+
+    data = json.loads(runner.invoke(app, args + ["--json"]).output)
+    by_company = {m["job"]["company"]: m["job"] for m in data["matches"]}
+    assert by_company["Co1"]["work_mode"] == "hybrid" and by_company["Co1"]["remote"] is None
+    assert by_company["Co2"]["work_mode"] == "remote"
+    assert by_company["Co3"]["work_mode"] is None

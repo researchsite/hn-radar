@@ -262,7 +262,7 @@ def match(
     typer.echo(f"Top {len(matches)} of {len(jobs)} jobs for {_terminal_safe(profile.username)}:")
     for m in matches:
         j = m.job
-        typer.echo(f"{m.rank}. {_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote)} | score {m.score}")
+        typer.echo(f"{m.rank}. {_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote, j.work_mode)} | score {m.score}")
         for reason in m.reasons:
             typer.echo(f"   - {_terminal_safe(reason.text)}")
         if j.url:

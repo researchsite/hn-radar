@@ -364,3 +364,10 @@ def test_the_details_dialog_and_the_detail_ordering_know_hybrid():
     assert "(j.remote !== null || j.workMode === 'hybrid' ? 1 : 0)" in company
     fit = (CAREERS / "hn-fit.js").read_text(encoding="utf-8")
     assert "job.work_mode === 'hybrid'" in fit and "(the post says hybrid)" in fit
+
+
+def test_the_browser_match_result_carries_the_work_mode_of_its_job_like_the_python_one():
+    fit = (CAREERS / "hn-fit.js").read_text(encoding="utf-8")
+    assert "work_mode: job.work_mode === undefined ? null : job.work_mode," in fit
+    golden = (CAREERS.parent.parent / "tests" / "fixtures" / "fit_golden.json").read_text(encoding="utf-8")
+    assert '"work_mode": "hybrid"' in golden, "the shared golden file must hold a match whose job is hybrid"
