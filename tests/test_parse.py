@@ -493,3 +493,14 @@ def test_a_job_title_with_and_inside_stays_one_role():
 def test_two_titles_joined_by_and_are_two_items_and_the_first_wins():
     assert parse_comment(1, "Acme is hiring a backend engineer and a data scientist").role == "backend engineer"
     assert parse_comment(1, "Acme is hiring engineers and cloud solution architects").role == "cloud solution architects"
+
+
+def test_a_list_with_a_part_that_is_not_a_title_is_not_read_as_one_long_role():
+    # "sales reps" has no job noun: it must not be glued to the titles around it
+    assert parse_comment(1, "Acme is hiring engineers and sales reps and marketing managers").role == "marketing managers"
+    assert parse_comment(1, "Acme is hiring sales reps and backend engineers").role == "backend engineers"
+    assert parse_comment(1, "Acme is hiring sales reps and account executives").role is None
+
+
+def test_a_single_modifier_before_and_is_part_of_the_title():
+    assert parse_comment(1, "Acme is hiring a UI and UX designer").role == "UI and UX designer"

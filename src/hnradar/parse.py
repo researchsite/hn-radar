@@ -199,14 +199,23 @@ def _role_item(item: str) -> str | None:
 
 
 def _role_items(phrase: str) -> list[str]:
-    """The items of a list of roles. A comma separates items; "and" or "&" does only when a job title stands on both sides of it."""
+    """The items of a list of roles. A comma separates items. "and" or "&" separates them too, except inside a title: a piece without a job noun
+    is glued to the piece after it only when it is a single word ("research and development engineer", "UI and UX designer"); a longer piece
+    ("sales reps") stays its own item, fails the job-noun test later and is not read as part of the next title."""
     items = []
     for part in re.split(r",\s*(?:and\s+)?", phrase):
-        pieces = re.split(r"\s+(?:and|&)\s+", part)
-        if len(pieces) > 1 and all(_ROLE_HEAD.search(_clean_item(piece)) for piece in pieces):
-            items.extend(pieces)
-        else:
-            items.append(part)
+        pending = []
+        for piece in re.split(r"\s+(?:and|&)\s+", part):
+            if not _ROLE_HEAD.search(_clean_item(piece)):
+                pending.append(piece)
+                continue
+            if pending and all(len(_clean_item(p).split()) == 1 for p in pending):
+                items.append(" and ".join(pending + [piece]))
+            else:
+                items.extend(pending)
+                items.append(piece)
+            pending = []
+        items.extend(pending)
     return items
 
 
