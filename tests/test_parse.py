@@ -342,7 +342,7 @@ def test_a_positive_sentence_with_cant_and_remotely_is_still_remote():
 @pytest.mark.parametrize(
     "first_line, role",
     [
-        ("Erica Holloway | Talent Sourcer @ Footprint | NYC & SF, USA (onsite)", "Talent Sourcer @ Footprint"),
+        ("Erica Holloway | Talent Sourcer @ Footprint | NYC & SF, USA (onsite)", "Talent Sourcer"),  # the company is after the @ (issue 77)
         ("N26 SE | Data Platform EMs | Berlin, Barcelona | HYBRID | Full-time", "Data Platform EMs"),
         ("N26 SE | Engineering EM | Berlin", "Engineering EM"),
         ("Acme | Interns | Berlin", "Interns"),
@@ -368,3 +368,152 @@ def test_sourcer_and_em_are_roles(first_line, role):
 )
 def test_the_new_role_words_do_not_match_inside_other_words(first_line):
     assert parse_comment(1, first_line).role is None
+
+
+# ---- issue 77: a post with no company name must not put a title, a note or a place where the company goes ----
+
+@pytest.mark.parametrize(
+    "html, company, role",
+    [
+        ("DevOps Engineer<p>Hybrid, 3 days a week in the office<p>Hong Kong", "Unknown", "DevOps Engineer"),
+        ("*Software Engineer — Remote — US Only* - US Work Authorization Required<p>Acme is looking for engineers", "Unknown", "Software Engineer"),
+        ("Head of Global GTM + Regional Sales Partners | REMOTE (worldwide) | Commission based", "Unknown", "Head of Global GTM + Regional Sales Partners"),
+        ("Erica Holloway | Talent Sourcer @ Footprint | NYC & SF, USA (onsite)", "Footprint", "Talent Sourcer"),
+    ],
+)
+def test_a_title_where_the_company_should_be_is_the_role_and_the_company_is_unknown(html, company, role):
+    job = parse_comment(1, html)
+    assert (job.company, job.role) == (company, role)
+
+
+@pytest.mark.parametrize(
+    "html, company, role",
+    [
+        ("UPDATE (Nov 13): We&#x27;re no longer taking applications.<p>Bridge AI Consulting | AI Consultant, Junior AI Consultant | REMOTE (US) | Full-time", "Bridge AI Consulting", "AI Consultant, Junior AI Consultant"),
+        ("update (Nov 20, 2026) - this position has been filled.<p>VALIS (Valis Insights) | Software Engineer, new product line | REMOTE (US)", "VALIS (Valis Insights)", "Software Engineer, new product line"),
+    ],
+)
+def test_an_update_line_on_top_of_a_post_is_not_the_company_and_the_real_header_below_it_is_used(html, company, role):
+    job = parse_comment(1, html)
+    assert (job.company, job.role) == (company, role)
+
+
+def test_a_post_that_is_only_a_place_has_no_company():
+    job = parse_comment(1, "India")
+    assert (job.company, job.location) == ("Unknown", "India")
+
+
+def test_a_company_named_like_a_place_keeps_its_name_when_the_post_says_more():
+    assert parse_comment(1, "Zurich is hiring a backend developer in Switzerland").company == "Zurich"
+    assert parse_comment(1, "Zurich | Backend Developer | Zurich").company == "Zurich"
+
+
+def test_a_call_to_action_is_not_the_company_and_the_real_header_on_the_next_line_is_used():
+    job = parse_comment(1, "Apply here: https://tally.so/r/abc<p>Consumer Physical AI (stealth, robotics) | Mechatronics Engineer, AI Engineer | California / REMOTE (US) | Full-time")
+    assert job.company == "Consumer Physical AI (stealth, robotics)"
+    assert job.role == "Mechatronics Engineer, AI Engineer"
+    assert parse_comment(1, "Apply now: https://x.example/jobs<p>We build robots").company == "Unknown"
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "Lead Bank | Backend Engineer | NYC",
+        "Product Hunt | Senior Engineer | Remote",
+        "Writer | Software Engineer | SF",
+        "Nimble Engineering | Backend Developer | Remote",
+        "Staff Pro | Platform Engineer | Berlin",
+    ],
+)
+def test_a_real_company_with_a_role_word_in_its_name_is_kept(header):
+    job = parse_comment(1, header)
+    assert job.company == header.split(" | ")[0]
+    assert job.role == header.split(" | ")[1]
+
+
+def test_a_post_that_names_only_a_company_is_kept_as_it_is():
+    assert parse_comment(1, "EIOU").company == "EIOU"
+    assert parse_comment(1, ".").company == "Unknown"
+
+
+def test_hiring_for_roles_at_a_company_names_the_company_after_at():
+    job = parse_comment(1, "We are hiring for several roles at StudyTurtle, an edutainment brand building learning videos")
+    assert (job.company, job.role) == ("StudyTurtle", "several roles")
+
+
+# ---- issue 78: a role written in a sentence ----
+
+@pytest.mark.parametrize(
+    "first_line, role",
+    [
+        ("Duranta (https://getduranta.com/) is hiring a computer vision engineer, enterprise account representative, and sales representatives. Seattle.", "computer vision engineer"),
+        ("Acme is hiring a senior backend developer to build our payments API", "senior backend developer"),
+        ("Acme are hiring an SRE lead for the platform team", "SRE lead"),
+        ("UNICEF - REMOTE backend dev - Digital Inclusion Division, Connectivity Credits", "backend dev"),
+    ],
+)
+def test_a_role_in_a_hiring_sentence_or_a_dash_header_is_found(first_line, role):
+    assert parse_comment(1, first_line).role == role
+
+
+@pytest.mark.parametrize(
+    "first_line",
+    [
+        "Rapiscan Systems and its parent company OSI are hiring for service techs.",  # no role word
+        "Tech Mahindra is hiring engineers (4+YoE) to help enterprises modernize",  # one generic word stays unknown
+        "DigitalTolk is hiring for remote positions across Pakistan, India and Philippines. Right now, we are looking for Senior Engineers",
+        "DuckDuckGo - we are looking for candidates that are excited to join us on a mission",
+        "telli (YF F24) - customer-facing agents - is hiring in Berlin (Eng, GTM, Design) - https://www.telli.com/careers",
+        "Acme is hiring people who love building things",
+    ],
+)
+def test_a_prose_post_without_a_clear_role_phrase_keeps_role_none(first_line):
+    assert parse_comment(1, first_line).role is None
+
+
+# ---- issue 78, local review: a role must end in a job noun, and a title is not split inside ----
+
+@pytest.mark.parametrize(
+    "first_line",
+    [
+        "Acme - Engineering team - Backend Engineer",  # a team is not a role (and the third part is not read)
+        "Acme is hiring for our engineering team",
+        "Acme is hiring an engineering team lead's friends",
+        "The Very Long Company Name Inc - Backend Engineer - Remote",  # a first part of more than four words is not a short name
+    ],
+)
+def test_a_team_or_a_long_header_is_not_a_prose_role(first_line):
+    assert parse_comment(1, first_line).role is None
+
+
+def test_a_job_title_with_and_inside_stays_one_role():
+    assert parse_comment(1, "Acme is hiring a research and development engineer in Berlin").role == "research and development engineer"
+
+
+def test_two_titles_joined_by_and_are_two_items_and_the_first_wins():
+    assert parse_comment(1, "Acme is hiring a backend engineer and a data scientist").role == "backend engineer"
+    assert parse_comment(1, "Acme is hiring engineers and cloud solution architects").role == "cloud solution architects"
+
+
+def test_a_list_with_a_part_that_is_not_a_title_is_not_read_as_one_long_role():
+    # "sales reps" has no job noun: it must not be glued to the titles around it
+    assert parse_comment(1, "Acme is hiring engineers and sales reps and marketing managers").role == "marketing managers"
+    assert parse_comment(1, "Acme is hiring sales reps and backend engineers").role == "backend engineers"
+    assert parse_comment(1, "Acme is hiring sales reps and account executives").role is None
+
+
+def test_a_single_modifier_before_and_is_part_of_the_title():
+    assert parse_comment(1, "Acme is hiring a UI and UX designer").role == "UI and UX designer"
+
+
+def test_two_job_words_joined_by_and_are_not_one_role_when_the_first_is_not_a_title_modifier():
+    assert parse_comment(1, "Acme is hiring writers and engineers").role is None
+    assert parse_comment(1, "Acme is hiring sales and engineers").role is None
+    assert parse_comment(1, "Acme is hiring research and development engineers in Berlin").role == "research and development engineers"
+    assert parse_comment(1, "Acme is hiring a security and cloud engineer").role == "security and cloud engineer"
+    assert parse_comment(1, "Acme is hiring development and test engineers").role == "development and test engineers"
+
+
+@pytest.mark.parametrize("html", ["", "   ", "Acme is hiring", "Acme is hiring ; x", "Acme is hiring - Berlin", "Acme is hiring a,", "Acme is hiring and"])
+def test_an_empty_or_cut_off_hiring_phrase_gives_no_role_and_no_error(html):
+    assert parse_comment(1, html).role is None

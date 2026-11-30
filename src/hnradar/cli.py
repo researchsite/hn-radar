@@ -9,7 +9,7 @@ from typing import Annotated
 import httpx
 import typer
 
-from hnradar.closed import closing_reply_id
+from hnradar.closed import closing_reply_id, opens_with_closing_notice
 from hnradar.draft.write import write_draft
 from hnradar.match import TOP_MATCHES, top_matches
 from hnradar.models import Job, MatchResult, Profile
@@ -56,6 +56,8 @@ def fetch_hiring(
             skipped += 1
             continue
         closed_id = closing_reply_id(c)
+        if closed_id is None and opens_with_closing_notice(job.raw_text):  # the poster put the notice on the post itself
+            closed_id = job.comment_id
         if closed_id is not None:
             job.closed, job.closed_comment_id = True, closed_id
         jobs.append(job)

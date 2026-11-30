@@ -7,7 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from hnradar.cli import app
-from hnradar.closed import closing_reply_id, says_closed
+from hnradar.closed import closing_reply_id, opens_with_closing_notice, says_closed
 from hnradar.models import Job
 
 from conftest import ITEM_URL, SEARCH_RESPONSE, SEARCH_URL, STORY_ID
@@ -253,3 +253,32 @@ def test_fetch_hiring_picks_up_a_notice_posted_after_the_first_run(respx_mock, t
     assert runner.invoke(app, ["fetch-hiring", "--out", str(out)]).exit_code == 0
     second = json.loads(out.read_text(encoding="utf-8"))[0]
     assert (second["closed"], second["closed_comment_id"]) == (True, 11)
+
+
+# ---- issue 77: a post whose first line is an update saying its own job is filled ----
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "UPDATE (Nov 13): We're no longer taking applications for these roles. Thanks to everyone who applied.\nBridge AI Consulting | AI Consultant | REMOTE (US)",
+        "update (Nov 20, 2026) - this position has been filled.\nVALIS | Software Engineer | REMOTE (US)\nWe are hiring and I'm the co-founder.",
+        "Update: the role is closed.",
+    ],
+)
+def test_a_post_that_opens_with_an_update_saying_the_job_is_filled_is_closed(text):
+    assert opens_with_closing_notice(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Acme | Engineer | Berlin\nWe are no longer taking applications for the Berlin role.",  # not an update line: the reply logic handles posts like this
+        "UPDATE: we are now also hiring a designer. The backend position is filled, but we are still hiring.",  # still open
+        "Update: remote is fine now. Apply at https://acme.example",  # not about closing
+        "Acme | Backend Engineer | Berlin | this position has been filled",  # says it, but not as an update line: only an UPDATE line is read here
+        "Acme | Engineer | Berlin\nUPDATE: the position is filled.",  # only the first line counts
+        "UPDATE: " + "Details about the team and the stack follow here. " * 6 + "The position is filled.",  # a first line too long to be a notice
+    ],
+)
+def test_other_posts_do_not_open_with_a_closing_notice(text):
+    assert not opens_with_closing_notice(text)

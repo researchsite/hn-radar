@@ -117,6 +117,22 @@ def _is_place(segment: str) -> bool:
     return bool(_CITY_COMMA.match(segment) or _PLACES.search(segment))
 
 
+# A "company" that is really a job title: "DevOps Engineer", "Head of Global GTM + Regional Sales Partners" (issue 77). At least two
+# words and a title noun at the end (or "Head of ...", "VP of ...", "Chief ...") so a real name such as "Lead Bank", "Product Hunt", a
+# company called "Writer" or "Nimble Engineering" is not read as a title. A company that really ends in "Engineers" would be wrongly
+# read as a title: measured on the live thread, none does.
+_TITLE_NOUN = r"(?:engineers?|developers?|designers?|scientists?|analysts?|managers?|architects?|recruiters?|researchers?|administrators?|consultants?|technicians?|officers?|directors?)"
+_TITLE_ONLY = re.compile(r"^(?:[\w&/+.#-]+\s+){1,5}" + _TITLE_NOUN + r"$|^(?:head|vp|vice president|director|chief)\s+of\s+\S", re.I)
+# "Erica Holloway | Talent Sourcer @ Footprint | NYC": a recruiter's name where the company goes, the company after the "@".
+_PERSON = re.compile(r"^[A-Z][a-z]+(?:\s[A-Z][a-z]+){1,2}$")
+_ROLE_AT = re.compile(r"^(?P<role>.+?)\s+@\s+(?P<company>\S.*)$")
+
+
+def _is_title_only(name: str) -> bool:
+    name = name.strip()
+    return len(name) <= 60 and bool(_TITLE_ONLY.match(name))
+
+
 def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
     company, rest = segments[0], segments[1:]
     role = next((s for s in rest if _ROLE.search(s)), None)
@@ -125,6 +141,12 @@ def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
     location = next((s for s in candidates if _is_place(s)), None) or next(
         (s for s in candidates if _LOCATION_KEYWORD.search(s)), None
     )
+    if role and _PERSON.match(company):
+        at = _ROLE_AT.match(role)
+        if at:
+            return at.group("company"), at.group("role"), location
+    if role is None and _is_title_only(company):  # the title stands where the company should be: say the company is unknown
+        return "Unknown", company, location
     return company, role, location
 
 
@@ -137,7 +159,85 @@ def _guess_company(first_line: str) -> str:
     name = _COMPANY_END.split(line, maxsplit=1)[0]
     # The cut can land on the comma in "Acme, Inc."; keep the legal suffix.
     suffix = _COMPANY_SUFFIX.match(line, len(name))
-    return _clean_company(name + (suffix.group(0) if suffix else ""))
+    name = name + (suffix.group(0) if suffix else "")
+    at = _HIRING_AT.match(name.strip())  # "We are hiring for several roles at StudyTurtle, ...": the company is after "at"
+    return _clean_company(at.group("company") if at else name)
+
+
+_HIRING_AT = re.compile(r"^hiring\s+(?:for\s+)?.+?\s+at\s+(?P<company>[A-Z][\w&.'’-]*(?:\s[A-Z][\w&.'’-]*){0,3})$")
+# Not a company name: a call to action or a note where the header should be ("Apply here: https://...", "UPDATE (Nov 13): ...").
+_NOT_A_NAME = re.compile(r"^(?:apply(?:\s+(?:here|now|below))?|click here|see below|more info(?:rmation)?|details|contact(?:\s+us)?|update)$", re.I)
+
+
+# A role said in a sentence, not in a header (issue 78). Two tight shapes, both measured on a real thread:
+# 1) "X is hiring a computer vision engineer, enterprise account representative, and sales rep" (also "are hiring", "hiring for"): the first
+#    listed item that is a job title (see _ROLE_HEAD), of at least two words and at most 60 characters, so a bare "engineers" stays unknown;
+# 2) "UNICEF - REMOTE backend dev - Digital Inclusion": the second part of a spaced-dash header whose first part is a short name (at most four
+#    words), when that part is a job title. This one has no "is hiring" in it; it is in because the ticket names UNICEF, and on the November
+#    thread it gave a role to that post only.
+# A wrong role is worse than none, so anything else stays None: an item must END in a job noun, so a team ("Engineering team", "our engineering
+# team") is not a role, and a title is not split inside ("research and development engineer" stays one role).
+_HIRING_PHRASE = re.compile(r"\b(?:is|are)\s+hiring\s+(?:for\s+)?(?:an?\s+)?(?P<phrase>[^.!?\n]{1,160})", re.I)
+_PHRASE_END = re.compile(r"\s+(?:to|who|for|in|at|across|based|with|on|near|from)\s+|\s+[-–—]\s+|[;:]", re.I)
+_DASH = re.compile(r"\s+[-–—]\s+")
+_PLACE_PREFIX = re.compile(r"^(?:remote|on-?site|hybrid)\s+", re.I)
+_ROLE_HEAD = re.compile(
+    r"(?:engineers?|developers?|devs?|designers?|scientists?|analysts?|managers?|architects?|recruiters?|researchers?|administrators?|"
+    r"consultants?|technicians?|officers?|directors?|leads?|interns?|sourcers?|devops|sre|founders?|cto|"
+    r"(?:multiple|several)(?:\s+senior)?\s+(?:roles|positions))$",
+    re.I,
+)
+
+
+_TITLE_MODIFIER = re.compile(
+    r"ui|ux|research|development|design|product|data|security|cloud|front|back|hardware|software|platform|infrastructure|test|qa|mobile|web",
+    re.I,
+)
+
+
+def _clean_item(item: str) -> str:
+    return _PLACE_PREFIX.sub("", re.sub(r"\s*\([^)]*\)", "", item)).strip()
+
+
+def _role_item(item: str) -> str | None:
+    item = _clean_item(item)
+    return item if len(item.split()) >= 2 and len(item) <= 60 and _ROLE_HEAD.search(item) else None
+
+
+def _role_items(phrase: str) -> list[str]:
+    """The items of a list of roles. A comma separates items. "and" or "&" separates them too, except inside a title: a piece without a job noun
+    is glued to the piece after it only when it is one of the words that modify a title (_TITLE_MODIFIER: "research and development engineer",
+    "UI and UX designer"). Any other piece ("sales reps", "writers") stays its own item, fails the job-noun test later and is not read as part
+    of the next title, so "writers and engineers" is two items and not one role."""
+    items = []
+    for part in re.split(r",\s*(?:and\s+)?", phrase):
+        pending = []
+        for piece in re.split(r"\s+(?:and|&)\s+", part):
+            if not _ROLE_HEAD.search(_clean_item(piece)):
+                pending.append(piece)
+                continue
+            if pending and all(_TITLE_MODIFIER.fullmatch(_clean_item(p)) for p in pending):
+                items.append(" and ".join(pending + [piece]))
+            else:
+                items.extend(pending)
+                items.append(piece)
+            pending = []
+        items.extend(pending)
+    return items
+
+
+def _prose_role(first_line: str) -> str | None:
+    hiring = _HIRING_PHRASE.search(first_line)
+    if hiring:
+        phrase = _PHRASE_END.split(hiring.group("phrase"), maxsplit=1)[0]
+        for item in _role_items(phrase):
+            role = _role_item(item)
+            if role:
+                return role
+    parts = _DASH.split(first_line)
+    if len(parts) >= 2 and len(parts[0].split()) <= 4:
+        return _role_item(parts[1])
+    return None
 
 
 # A person offering themselves, not a company hiring. Conservative on purpose: when unsure the post is kept,
@@ -180,6 +280,23 @@ def is_candidate_profile(text: str) -> bool:
     return any(_INTRO.match(line) for line in lines[:2]) and not _HIRE_CUE.search(text)
 
 
+def _parse_prose(text: str, first_line: str) -> tuple[str, str | None, str | None]:
+    """A first line without a pipe: the company is the words before the first cut, unless those words are not a company."""
+    company = _guess_company(first_line)
+    if _PLACES.fullmatch(text.strip()):  # the whole post is "India": a place is no company
+        return "Unknown", None, company
+    if _NOT_A_NAME.match(company):  # "Apply here: ...": the real header can be one of the next lines ("Name | Role | Place")
+        for line in text.split("\n")[1:4]:
+            header = [x.strip() for x in line.split("|") if x.strip()]
+            if len(header) >= 2:
+                found, role, location = _parse_pipe_line(header)
+                return _clean_company(found), role, location
+        return "Unknown", None, None
+    if _is_title_only(company):  # "DevOps Engineer" on its own line: the title, and no company
+        return "Unknown", company, None
+    return company, _prose_role(first_line), None
+
+
 def parse_comment(comment_id: int, html: str) -> Job:
     text = html_to_text(html)
     first_line = text.split("\n", 1)[0] if text else ""
@@ -189,7 +306,7 @@ def parse_comment(comment_id: int, html: str) -> Job:
         company, role, location = _parse_pipe_line(segments)
         company = _clean_company(company)
     else:
-        company, role, location = _guess_company(first_line), None, None
+        company, role, location = _parse_prose(text, first_line)
 
     return Job(
         comment_id=comment_id,
