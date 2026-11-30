@@ -64,6 +64,27 @@ def test_post_without_company_is_counted_and_skipped(tmp_path):
     assert counts["no_company"] == 2 and counts["written"] == 0 and calls == []
 
 
+def test_unknown_is_no_company_and_is_never_searched(tmp_path):
+    calls = []
+    counts = run([job(1, company="Unknown"), job(2, company=" unknown "), job(3, company="UNKNOWN")], tmp_path, search=fake_search(calls))
+    assert counts["no_company"] == 3 and counts["written"] == 0 and calls == []
+    assert not (tmp_path / "showhn").exists() or not list((tmp_path / "showhn").glob("*.json"))
+
+
+def test_a_company_that_only_contains_the_word_unknown_is_still_searched(tmp_path):
+    calls = []
+    run([job(1, company="Unknown Labs")], tmp_path, search=fake_search(calls))
+    assert calls == [("Unknown Labs", "acme.com")]
+
+
+def test_a_file_saved_before_the_post_lost_its_company_is_removed(tmp_path):
+    run([job(1, company="Acme")], tmp_path, search=fake_search([]))
+    assert (tmp_path / "showhn" / "1.json").exists()
+    counts = run([job(1, company="Unknown")], tmp_path, search=fake_search([]))
+    assert counts["no_company"] == 1
+    assert not (tmp_path / "showhn" / "1.json").exists()
+
+
 def test_query_is_one_clean_line_so_the_page_can_compare_it(tmp_path):
     run([job(1, company="Acme‮   Corp\n(YC S11)")], tmp_path, search=fake_search([]))
     data = json.loads((tmp_path / "showhn" / "1.json").read_text(encoding="utf-8"))

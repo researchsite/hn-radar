@@ -66,9 +66,11 @@ def load_jobs(path: Path) -> list[Job]:
 
 
 def job_query(job: Job) -> str | None:
-    """The company name as company.html compares it (one line, single spaces); None when the post names no company."""
+    """The company name as company.html compares it (one line, single spaces); None when the post names no company.
+    "Unknown" is the parser's word for "no company" (a post with only a title, a note or a place): searching Hacker News for it would show
+    unrelated Show HN stories on the company page, so it is no company."""
     name = " ".join(_PAGE_BAD.sub(" ", job.company or "").split())
-    return name or None
+    return None if not name or name.casefold() == "unknown" else name
 
 
 def job_domain(job: Job) -> str | None:
@@ -122,6 +124,7 @@ def build(
         query = job_query(job)
         if query is None:
             counts["no_company"] += 1
+            target.unlink(missing_ok=True)  # a file saved when the post still had a company name (or "Unknown") is for nothing now
             continue
         domain = job_domain(job)
         if target.exists() and not refresh and is_current(target, query, domain):
