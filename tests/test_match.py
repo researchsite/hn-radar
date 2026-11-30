@@ -166,3 +166,33 @@ def test_a_persons_looking_for_work_post_is_never_matched_as_a_job():
     opening = job(1, ["Python"])
     assert [m.job.comment_id for m in top_matches(PROFILE, [person, opening])] == [1]
     assert top_matches(PROFILE, [person]) == []
+
+
+# ---- issue 76: the fit text can say hybrid, and never scores it ----
+
+def hybrid_job(comment_id, stack, *, remote=None, work_mode="hybrid"):
+    return Job(comment_id=comment_id, company="Acme", role="Engineer", remote=remote, work_mode=work_mode, stack=stack, raw_text="x")
+
+
+def test_a_hybrid_post_is_said_to_be_hybrid_and_gets_no_remote_bonus():
+    match = score_job(PROFILE, hybrid_job(1, ["Python"]))
+    assert match.score == 20
+    assert match.reasons[0].text.endswith(" (the post says hybrid)")
+    assert "remote" not in match.reasons[0].text
+
+
+def test_hybrid_with_remote_true_keeps_the_remote_text_and_bonus():
+    match = score_job(PROFILE, hybrid_job(1, ["Python"], remote=True))
+    assert match.score == 25
+    assert match.reasons[0].text.endswith(" (the post says remote)")
+    assert "hybrid" not in match.reasons[0].text
+
+
+def test_onsite_and_no_work_mode_say_nothing_about_it():
+    for job_ in (hybrid_job(1, ["Python"], remote=False, work_mode="onsite"), hybrid_job(2, ["Python"], work_mode=None)):
+        text = score_job(PROFILE, job_).reasons[0].text
+        assert "(the post says" not in text
+
+
+def test_a_hybrid_post_with_no_overlap_is_still_not_a_match():
+    assert score_job(PROFILE, hybrid_job(1, ["Go"])) is None

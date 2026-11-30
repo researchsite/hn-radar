@@ -34,8 +34,8 @@ def repo(name, language=None, stars=0, topics=(), size=100, fork=False, descript
             "fork": fork, "description": description}
 
 
-def job(cid, company, stack=(), remote=None, role="Dev", url=None):
-    return Job(comment_id=cid, company=company, role=role, remote=remote, stack=list(stack), url=url, raw_text=company).model_dump(mode="json")
+def job(cid, company, stack=(), remote=None, role="Dev", url=None, work_mode=None):
+    return Job(comment_id=cid, company=company, role=role, remote=remote, work_mode=work_mode, stack=list(stack), url=url, raw_text=company).model_dump(mode="json")
 
 
 def profile_cases() -> list[dict]:
@@ -76,6 +76,9 @@ def score_cases() -> list[dict]:
         "duplicate_terms_count_once": (_profile(languages=["JavaScript"], topics=["react"]), job(7, "G", ["JS", "javascript", "React", "ReactJS"])),
         "remote_bonus_and_suffix": (py_go, job(8, "H", ["Python", "Docker"], remote=True)),
         "remote_false_and_none_give_no_bonus": (py_go, job(9, "I", ["Python"], remote=False)),
+        "hybrid_is_said_and_gives_no_bonus": (py_go, job(31, "Hy", ["Python"], work_mode="hybrid")),
+        "hybrid_with_remote_true_keeps_the_remote_text_and_bonus": (py_go, job(32, "Hr", ["Python"], remote=True, work_mode="hybrid")),
+        "onsite_and_remote_work_modes_add_no_text_of_their_own": (py_go, job(33, "Os", ["Python"], remote=False, work_mode="onsite")),
         "score_is_capped_at_100": (five, job(10, "J", ["Python", "Go", "Rust", "Java", "Kotlin", "Docker"], remote=True)),
         "a_matched_language_without_a_notable_repo_has_no_repo_reason": (rusty, job(11, "K", ["Rust"])),
         "blank_terms_are_ignored": (py_go, job(12, "L", ["", "!!!", "Python"])),

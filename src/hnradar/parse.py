@@ -111,6 +111,18 @@ def _extract_remote(text: str, first_line: str) -> bool | None:
     return None
 
 
+_REMOTE_WORD = re.compile(r"\bremote(?:ly)?\b", re.I)
+
+
+def _extract_work_mode(first_line: str, remote: bool | None) -> str | None:
+    """hybrid when the header (the first line: its segments, its location) says hybrid and does not also say remote ("REMOTE or HYBRID" and
+    "Hybrid, remote friendly" offer remote, so they stay remote); otherwise the same as `remote`: true is remote, false is onsite, None is
+    not stated. A hybrid word further down the post is not read: a "hybrid" that is not in the header is often a different thing."""
+    if _HYBRID.search(first_line) and not _REMOTE_WORD.search(first_line):
+        return "hybrid"
+    return "remote" if remote is True else "onsite" if remote is False else None
+
+
 def _is_place(segment: str) -> bool:
     if extract_stack(segment):
         return False
@@ -337,12 +349,14 @@ def parse_comment(comment_id: int, html: str) -> Job:
 
     if company == "Unknown":
         company = _clean_company(_company_named_in_text(text) or "")
+    remote = _extract_remote(text, first_line)
     return Job(
         comment_id=comment_id,
         company=company,
         role=role,
         location=location,
-        remote=_extract_remote(text, first_line),
+        remote=remote,
+        work_mode=_extract_work_mode(first_line, remote),
         stack=extract_stack(text),
         url=extract_url(html),
         raw_text=text,

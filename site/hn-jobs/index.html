@@ -48,6 +48,7 @@
         <div class="rw-hn-seg" id="hn-remote" role="radiogroup" aria-labelledby="hn-remote-label">
           <input type="radio" name="remote" id="r-all" value="all" checked><label for="r-all">Any</label>
           <input type="radio" name="remote" id="r-yes" value="yes"><label for="r-yes">Remote</label>
+          <input type="radio" name="remote" id="r-hyb" value="hybrid"><label for="r-hyb">Hybrid</label>
           <input type="radio" name="remote" id="r-no" value="no"><label for="r-no">Not remote</label>
           <input type="radio" name="remote" id="r-unk" value="unknown"><label for="r-unk">Not stated</label>
         </div>
@@ -123,6 +124,7 @@
       role: clean(j.role),
       location: clean(j.location),
       remote: j.remote === true ? true : j.remote === false ? false : null,
+      workMode: j.work_mode === 'hybrid' ? 'hybrid' : null,
       stack: (Array.isArray(j.stack) ? j.stack : []).map(clean).filter(Boolean),
       url: url,
       text: H.cleanBlock(j.raw_text),
@@ -185,7 +187,7 @@
   // ---- insights over the current results ----
   function insights(list, total) {
     var box = $('hn-insight'); box.textContent = '';
-    var c = { yes: 0, no: 0, unknown: 0 }, stacks = {}, noStack = 0;
+    var c = { yes: 0, hybrid: 0, no: 0, unknown: 0 }, stacks = {}, noStack = 0;
     list.forEach(function (j) {
       c[H.remoteKey(j)]++;
       if (!j.stack.length) noStack++;
@@ -193,13 +195,13 @@
     });
     var n = list.length;
     var left = el('div', {}, [el('h3', {}, 'Remote, in these results')]);
-    var split = el('div', { className: 'rw-hn-split', role: 'img', 'aria-label': c.yes + ' remote, ' + c.no + ' not remote, ' + c.unknown + ' not stated, out of ' + n });
-    [['yes', 'rw-hn-seg-yes'], ['no', 'rw-hn-seg-no'], ['unknown', 'rw-hn-seg-unk']].forEach(function (p) {
+    var split = el('div', { className: 'rw-hn-split', role: 'img', 'aria-label': c.yes + ' remote, ' + c.hybrid + ' hybrid, ' + c.no + ' not remote, ' + c.unknown + ' not stated, out of ' + n });
+    [['yes', 'rw-hn-seg-yes'], ['hybrid', 'rw-hn-seg-hyb'], ['no', 'rw-hn-seg-no'], ['unknown', 'rw-hn-seg-unk']].forEach(function (p) {
       var s = el('span', { className: p[1] }); s.style.width = (n ? c[p[0]] / n * 100 : 0) + '%'; split.appendChild(s);
     });
     left.appendChild(split);
     var leg = el('ul', { className: 'rw-hn-legend' });
-    [['yes', 'rw-hn-seg-yes', 'Remote'], ['no', 'rw-hn-seg-no', 'Not remote'], ['unknown', 'rw-hn-seg-unk', 'Not stated']].forEach(function (p) {
+    [['yes', 'rw-hn-seg-yes', 'Remote'], ['hybrid', 'rw-hn-seg-hyb', 'Hybrid'], ['no', 'rw-hn-seg-no', 'Not remote'], ['unknown', 'rw-hn-seg-unk', 'Not stated']].forEach(function (p) {
       leg.appendChild(el('li', {}, [el('span', { className: 'rw-hn-swatch ' + p[1] }), p[2] + ' ' + c[p[0]] + (n ? ' (' + Math.round(c[p[0]] / n * 100) + '%)' : '')]));
     });
     left.appendChild(leg);
@@ -280,7 +282,7 @@
 
     var dl = el('dl');
     function row(k, v) { dl.appendChild(el('dt', {}, k)); dl.appendChild(el('dd', {}, v)); }
-    row('Remote', j.remote === null ? 'Not stated in the post' : j.remote ? 'Yes (read from the post, not verified)' : 'No (read from the post, not verified)');
+    row('Remote or hybrid', j.workMode === 'hybrid' ? 'Hybrid (read from the post, not verified)' : j.remote === null ? 'Not stated in the post' : j.remote ? 'Remote (read from the post, not verified)' : 'Not remote (read from the post, not verified)');
     var tech = el('div');
     if (j.stack.length) { var u = el('ul', { className: 'rw-hn-chips' }); j.stack.forEach(function (s) { u.appendChild(el('li', {}, el('span', { className: 'rw-hn-tag' }, s))); }); tech = u; }
     else tech = el('span', { className: 'rw-hn-muted' }, 'None recognised. The post may still mention some.');
@@ -330,7 +332,7 @@
   // Links from other pages: ?stack=Python&remote=yes&link=1&q=text&noRole=... (only known values are used)
   function fromQuery() {
     var q = new URLSearchParams(location.search);
-    var r = q.get('remote'); if (['yes', 'no', 'unknown'].indexOf(r) !== -1) $('r-' + (r === 'unknown' ? 'unk' : r)).checked = true;
+    var r = q.get('remote'); if (['yes', 'hybrid', 'no', 'unknown'].indexOf(r) !== -1) $('r-' + (r === 'unknown' ? 'unk' : r === 'hybrid' ? 'hyb' : r)).checked = true;
     if (q.get('link') === '1') $('hn-link').checked = true;
     if (q.get('q')) $('hn-q').value = clean(q.get('q')).slice(0, 80);
     q.getAll('stack').forEach(function (s) {

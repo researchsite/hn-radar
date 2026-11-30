@@ -80,7 +80,7 @@ def fetch_hiring(
     if skipped:
         typer.echo(skipped_note)
     for j in jobs:
-        typer.echo(f"{_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote)}")
+        typer.echo(f"{_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote, j.work_mode)}")
 
 
 def _terminal_safe(text: str | None) -> str:
@@ -92,7 +92,9 @@ def _terminal_safe(text: str | None) -> str:
     return " ".join("".join(kept).split())
 
 
-def _remote_label(remote: bool | None) -> str:
+def _remote_label(remote: bool | None, work_mode: str | None = None) -> str:
+    if work_mode == "hybrid":
+        return "hybrid"
     return "?" if remote is None else ("yes" if remote else "no")
 
 

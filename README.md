@@ -22,7 +22,7 @@ commit it.
 
 | Command | What it does | Writes |
 |---|---|---|
-| `fetch-hiring` | Fetches the latest "Who is hiring?" thread and parses each top-level post into a job (company, role, location, remote, stack, link). | `data/jobs.json` |
+| `fetch-hiring` | Fetches the latest "Who is hiring?" thread and parses each top-level post into a job (company, role, location, remote, work mode, stack, link). | `data/jobs.json` |
 | `showhn <company>` | Finds up to 5 candidate Show HN stories for a company, domain matches first. | nothing |
 | `fingerprint <user>` | Summarises a public GitHub user's languages, topics and notable repos. | `data/profiles/<user>.json` |
 | `match <user>` | Scores the jobs against the user's profile and shows the top 3, each with reasons. | nothing |

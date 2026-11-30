@@ -139,8 +139,11 @@
     return d.filter(function (j) { return j && typeof j === 'object' && hnItemUrl(j.comment_id); });
   }
 
-  function remoteKey(j) { return j.remote === true ? 'yes' : j.remote === false ? 'no' : 'unknown'; }
-  function remoteLabel(j) { return j.remote === true ? 'Remote' : j.remote === false ? 'Not remote' : 'Remote not stated'; }
+  // work_mode (issue 76) only adds "hybrid": the header says hybrid and not remote. Every other value mirrors `remote`, and a file made before
+  // work_mode existed has none, so it never counts as hybrid. A prepared job keeps it as workMode, a raw one as work_mode.
+  function isHybrid(j) { return j.work_mode === 'hybrid' || j.workMode === 'hybrid'; }
+  function remoteKey(j) { return isHybrid(j) ? 'hybrid' : j.remote === true ? 'yes' : j.remote === false ? 'no' : 'unknown'; }
+  function remoteLabel(j) { return isHybrid(j) ? 'Hybrid' : j.remote === true ? 'Remote' : j.remote === false ? 'Not remote' : 'Remote not stated'; }
 
   // The page switcher shown on every page. current = file name of this page.
   function pages(current) {

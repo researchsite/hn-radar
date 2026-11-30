@@ -337,3 +337,30 @@ def test_the_company_page_says_a_post_without_a_company_has_no_show_hn_lookup_an
     assert "No Show HN lookup" in block and "return;" in block
     assert "Company not stated" in html[html.index("var named"):html.index("if (!named) {")]
     assert "Show HN data not produced yet" in html, "a post with a company name keeps the existing message for a missing file"
+
+
+# ---- issue 76: the hybrid value shows in the explorer, the insights and the company page ----
+
+def test_every_page_that_buckets_posts_by_remote_knows_hybrid():
+    index, insights, company = (live_html(CAREERS / name) for name in ("index.html", "insights.html", "company.html"))
+    hn = (CAREERS / "hn.js").read_text(encoding="utf-8")
+    assert "function isHybrid(j)" in hn and "isHybrid(j) ? 'hybrid'" in hn and "isHybrid(j) ? 'Hybrid'" in hn
+    assert 'id="r-hyb" value="hybrid"' in index and "workMode: j.work_mode === 'hybrid' ? 'hybrid' : null" in index
+    assert "['hybrid', 'rw-hn-seg-hyb', 'Hybrid']" in index and "['hybrid', 'rw-hn-seg-hyb', 'Hybrid', 'hybrid']" in insights
+    assert "hybrid: 0" in index and "hybrid: 0" in insights
+    assert "['yes', 'hybrid', 'no', 'unknown'].indexOf(r)" in index, "?remote=hybrid from the insights page must be accepted"
+    assert "workMode: j.work_mode === 'hybrid' ? 'hybrid' : null" in company and company.count("workMode: j.workMode") == 2
+    assert ".rw-hn-seg-hyb" in (CAREERS / "hn.css").read_text(encoding="utf-8")
+
+
+def test_a_file_without_work_mode_never_counts_as_hybrid():
+    hn = (CAREERS / "hn.js").read_text(encoding="utf-8")
+    assert "j.work_mode === 'hybrid' || j.workMode === 'hybrid'" in hn
+
+
+def test_the_details_dialog_and_the_detail_ordering_know_hybrid():
+    index, company = live_html(CAREERS / "index.html"), live_html(CAREERS / "company.html")
+    assert "row('Remote or hybrid', j.workMode === 'hybrid' ? 'Hybrid (read from the post, not verified)'" in index
+    assert "(j.remote !== null || j.workMode === 'hybrid' ? 1 : 0)" in company
+    fit = (CAREERS / "hn-fit.js").read_text(encoding="utf-8")
+    assert "job.work_mode === 'hybrid'" in fit and "(the post says hybrid)" in fit

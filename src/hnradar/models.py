@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -7,6 +9,9 @@ class Job(BaseModel):
     role: str | None = None
     location: str | None = None
     remote: bool | None = None
+    # remote | hybrid | onsite | None. Next to `remote`, which is unchanged: it mirrors `remote` (true is remote, false is onsite, None is
+    # not stated) except that "hybrid" is set when the header says hybrid without saying remote (issue 76). Files made before it have none.
+    work_mode: Literal["remote", "hybrid", "onsite"] | None = None
     stack: list[str] = Field(default_factory=list)
     url: str | None = None
     raw_text: str

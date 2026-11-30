@@ -697,6 +697,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "COBOL"
     ],
@@ -764,6 +765,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [],
     "url": null,
     "raw_text": "A",
@@ -829,6 +831,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Python"
     ],
@@ -895,6 +898,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Go"
     ],
@@ -984,6 +988,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Docker"
     ],
@@ -1052,6 +1057,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "golang",
      "k8s",
@@ -1140,6 +1146,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "C++",
      "C#",
@@ -1218,6 +1225,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "JS",
      "javascript",
@@ -1315,6 +1323,7 @@
     "role": "Dev",
     "location": null,
     "remote": true,
+    "work_mode": null,
     "stack": [
      "Python",
      "Docker"
@@ -1410,6 +1419,7 @@
     "role": "Dev",
     "location": null,
     "remote": false,
+    "work_mode": null,
     "stack": [
      "Python"
     ],
@@ -1424,6 +1434,276 @@
     "job": {
      "comment_id": 9,
      "company": "I",
+     "role": "Dev",
+     "remote": false,
+     "url": null
+    },
+    "reasons": [
+     {
+      "kind": "language",
+      "text": "Your Python work matches this job's stack",
+      "evidence": "Python"
+     },
+     {
+      "kind": "repo",
+      "text": "Your repo fastq is written in Python",
+      "evidence": "fastq"
+     }
+    ]
+   }
+  },
+  {
+   "name": "hybrid_is_said_and_gives_no_bonus",
+   "profile": {
+    "username": "octo",
+    "languages": [
+     {
+      "name": "Python",
+      "size_kb": 1100
+     },
+     {
+      "name": "Go",
+      "size_kb": 999
+     }
+    ],
+    "topics": [
+     "cli",
+     "docker"
+    ],
+    "notable_repos": [
+     {
+      "name": "fastq",
+      "description": null,
+      "stars": 1,
+      "language": "Python"
+     },
+     {
+      "name": "l0",
+      "description": null,
+      "stars": 0,
+      "language": "Python"
+     },
+     {
+      "name": "l1",
+      "description": null,
+      "stars": 0,
+      "language": "Go"
+     },
+     {
+      "name": "t0",
+      "description": null,
+      "stars": 0,
+      "language": null
+     },
+     {
+      "name": "t1",
+      "description": null,
+      "stars": 0,
+      "language": null
+     }
+    ]
+   },
+   "job": {
+    "comment_id": 31,
+    "company": "Hy",
+    "role": "Dev",
+    "location": null,
+    "remote": null,
+    "work_mode": "hybrid",
+    "stack": [
+     "Python"
+    ],
+    "url": null,
+    "raw_text": "Hy",
+    "closed": false,
+    "closed_comment_id": null
+   },
+   "expected": {
+    "rank": 0,
+    "score": 20,
+    "job": {
+     "comment_id": 31,
+     "company": "Hy",
+     "role": "Dev",
+     "remote": null,
+     "url": null
+    },
+    "reasons": [
+     {
+      "kind": "language",
+      "text": "Your Python work matches this job's stack (the post says hybrid)",
+      "evidence": "Python"
+     },
+     {
+      "kind": "repo",
+      "text": "Your repo fastq is written in Python",
+      "evidence": "fastq"
+     }
+    ]
+   }
+  },
+  {
+   "name": "hybrid_with_remote_true_keeps_the_remote_text_and_bonus",
+   "profile": {
+    "username": "octo",
+    "languages": [
+     {
+      "name": "Python",
+      "size_kb": 1100
+     },
+     {
+      "name": "Go",
+      "size_kb": 999
+     }
+    ],
+    "topics": [
+     "cli",
+     "docker"
+    ],
+    "notable_repos": [
+     {
+      "name": "fastq",
+      "description": null,
+      "stars": 1,
+      "language": "Python"
+     },
+     {
+      "name": "l0",
+      "description": null,
+      "stars": 0,
+      "language": "Python"
+     },
+     {
+      "name": "l1",
+      "description": null,
+      "stars": 0,
+      "language": "Go"
+     },
+     {
+      "name": "t0",
+      "description": null,
+      "stars": 0,
+      "language": null
+     },
+     {
+      "name": "t1",
+      "description": null,
+      "stars": 0,
+      "language": null
+     }
+    ]
+   },
+   "job": {
+    "comment_id": 32,
+    "company": "Hr",
+    "role": "Dev",
+    "location": null,
+    "remote": true,
+    "work_mode": "hybrid",
+    "stack": [
+     "Python"
+    ],
+    "url": null,
+    "raw_text": "Hr",
+    "closed": false,
+    "closed_comment_id": null
+   },
+   "expected": {
+    "rank": 0,
+    "score": 25,
+    "job": {
+     "comment_id": 32,
+     "company": "Hr",
+     "role": "Dev",
+     "remote": true,
+     "url": null
+    },
+    "reasons": [
+     {
+      "kind": "language",
+      "text": "Your Python work matches this job's stack (the post says remote)",
+      "evidence": "Python"
+     },
+     {
+      "kind": "repo",
+      "text": "Your repo fastq is written in Python",
+      "evidence": "fastq"
+     }
+    ]
+   }
+  },
+  {
+   "name": "onsite_and_remote_work_modes_add_no_text_of_their_own",
+   "profile": {
+    "username": "octo",
+    "languages": [
+     {
+      "name": "Python",
+      "size_kb": 1100
+     },
+     {
+      "name": "Go",
+      "size_kb": 999
+     }
+    ],
+    "topics": [
+     "cli",
+     "docker"
+    ],
+    "notable_repos": [
+     {
+      "name": "fastq",
+      "description": null,
+      "stars": 1,
+      "language": "Python"
+     },
+     {
+      "name": "l0",
+      "description": null,
+      "stars": 0,
+      "language": "Python"
+     },
+     {
+      "name": "l1",
+      "description": null,
+      "stars": 0,
+      "language": "Go"
+     },
+     {
+      "name": "t0",
+      "description": null,
+      "stars": 0,
+      "language": null
+     },
+     {
+      "name": "t1",
+      "description": null,
+      "stars": 0,
+      "language": null
+     }
+    ]
+   },
+   "job": {
+    "comment_id": 33,
+    "company": "Os",
+    "role": "Dev",
+    "location": null,
+    "remote": false,
+    "work_mode": "onsite",
+    "stack": [
+     "Python"
+    ],
+    "url": null,
+    "raw_text": "Os",
+    "closed": false,
+    "closed_comment_id": null
+   },
+   "expected": {
+    "rank": 0,
+    "score": 20,
+    "job": {
+     "comment_id": 33,
+     "company": "Os",
      "role": "Dev",
      "remote": false,
      "url": null
@@ -1510,6 +1790,7 @@
     "role": "Dev",
     "location": null,
     "remote": true,
+    "work_mode": null,
     "stack": [
      "Python",
      "Go",
@@ -1626,6 +1907,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Rust"
     ],
@@ -1710,6 +1992,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "",
      "!!!",
@@ -1801,6 +2084,7 @@
     "role": "Dev",
     "location": null,
     "remote": null,
+    "work_mode": null,
     "stack": [
      "Go",
      "Python"
@@ -1940,6 +2224,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "COBOL"
      ],
@@ -1954,6 +2239,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [],
      "url": null,
      "raw_text": "B",
@@ -2015,6 +2301,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Docker"
      ],
@@ -2029,6 +2316,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python",
       "Go"
@@ -2044,6 +2332,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2177,6 +2466,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2191,6 +2481,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2205,6 +2496,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2338,6 +2630,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2352,6 +2645,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2366,6 +2660,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2380,6 +2675,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2394,6 +2690,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2408,6 +2705,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2422,6 +2720,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2555,6 +2854,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2569,6 +2869,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "COBOL"
      ],
@@ -2656,6 +2957,7 @@
      "role": "Dev",
      "location": null,
      "remote": null,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2719,6 +3021,7 @@
      "role": "Dev",
      "location": null,
      "remote": false,
+     "work_mode": null,
      "stack": [
       "Python"
      ],
@@ -2733,6 +3036,7 @@
      "role": "Dev",
      "location": null,
      "remote": true,
+     "work_mode": null,
      "stack": [
       "Python"
      ],

@@ -67,7 +67,7 @@
     function row(k, v) { dl.appendChild(el('dt', {}, k)); dl.appendChild(el('dd', {}, v)); }
     row('Role', j.role || el('span', { className: 'rw-hn-muted' }, 'not stated'));
     row('Location', j.location || el('span', { className: 'rw-hn-muted' }, 'not stated'));
-    row('Remote', H.remoteLabel({ remote: j.remote }));
+    row('Remote or hybrid', H.remoteLabel({ remote: j.remote, workMode: j.workMode }));
     var tech = j.stack.length ? el('ul', { className: 'rw-hn-chips' }, j.stack.map(function (t) { return el('li', {}, el('span', { className: 'rw-hn-tag' }, t)); })) : el('span', { className: 'rw-hn-muted' }, 'none recognised');
     row('Technologies', tech);
     row('Original', H.extLink(H.hnItemUrl(j.id), 'HN comment ' + j.id, 'HN comment ' + j.id));
@@ -218,6 +218,7 @@
   function prep(j) {
     return { id: parseInt(j.comment_id, 10), company: clean(j.company), role: clean(j.role), location: clean(j.location),
       remote: j.remote === true ? true : j.remote === false ? false : null,
+      workMode: j.work_mode === 'hybrid' ? 'hybrid' : null,
       stack: (Array.isArray(j.stack) ? j.stack : []).map(clean).filter(Boolean), url: H.safeUrl(j.url), text: H.cleanBlock(j.raw_text),
       closed: j.closed === true, closedId: j.closed_comment_id };
   }
@@ -233,7 +234,7 @@
   var showIndex = {};
   function detailScore(j) {
     var s = showIndex[j.id] || { strong: 0, found: 0 };
-    return Math.min(j.stack.length, 6) + (j.role ? 1 : 0) + (j.location ? 1 : 0) + (j.remote !== null ? 1 : 0)
+    return Math.min(j.stack.length, 6) + (j.role ? 1 : 0) + (j.location ? 1 : 0) + (j.remote !== null || j.workMode === 'hybrid' ? 1 : 0)
       + (j.url ? 1 : 0) + Math.min(3, Math.floor(j.text.length / 500))
       + (s.strong > 0 ? 8 + Math.min(s.strong, 3) : s.found > 0 ? 1 : 0);
   }
@@ -289,7 +290,7 @@
       var href = './company.html?job=' + j.id, name = j.company || 'this company';
       var li = el('li', { className: 'rw-hn-item' });
       li.appendChild(el('h2', {}, el('a', { className: 'rw-hn-link', href: href }, j.company || 'Company not stated')));
-      li.appendChild(el('p', { className: 'rw-hn-meta' }, [j.role || 'Role not stated', j.location || 'Location not stated', H.remoteLabel({ remote: j.remote })].join(' \u00b7 ')));
+      li.appendChild(el('p', { className: 'rw-hn-meta' }, [j.role || 'Role not stated', j.location || 'Location not stated', H.remoteLabel({ remote: j.remote, workMode: j.workMode })].join(' \u00b7 ')));
       if (j.stack.length) {
         var chips = el('ul', { className: 'rw-hn-chips', 'aria-label': 'Technologies' });
         j.stack.slice(0, 5).forEach(function (t) { chips.appendChild(el('li', {}, el('span', { className: 'rw-hn-tag' }, t))); });

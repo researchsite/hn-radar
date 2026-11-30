@@ -857,3 +857,13 @@ def test_showhn_upstream_errors_still_exit_1_with_an_unwritable_cache(respx_mock
     result = runner.invoke(app, ["showhn", "Acme"])
 
     assert result.exit_code == 1 and "Error:" in result.stderr
+
+
+def test_the_table_label_says_hybrid_for_a_hybrid_post_and_keeps_the_old_labels_otherwise():
+    from hnradar.cli import _remote_label
+
+    assert _remote_label(None, "hybrid") == "hybrid"
+    assert _remote_label(True, "remote") == "yes"
+    assert _remote_label(False, "onsite") == "no"
+    assert _remote_label(None, None) == "?"
+    assert _remote_label(True) == "yes"  # old callers and old files

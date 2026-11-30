@@ -11,7 +11,7 @@ site/
   README.md              this file (committed)
   hn-jobs/               THE deployable folder
     index.html           job explorer (search, filters, detail view)
-    insights.html        top technologies, remote share, what posts leave out
+    insights.html        top technologies, remote and hybrid share, what posts leave out
     company.html         without ?job=: directory of every company with a teaser and a search box;
                          with ?job=<comment_id>: that company's hiring post, Show HN posts, pulse (issue 41)
     journey.html         placeholder: coming soon (issue 31)
@@ -203,6 +203,10 @@ Change a limit and its tests together; a limit that exists in Python as well is 
 | The person's instructions for the model | 4000 characters | `hn-ai.js` `MAX_INSTRUCTIONS` | `hn-ai.test.js` "instructions of exactly the limit ..." |
 | Attempts to get an accepted sentence | 2 (the Python client's `ATTEMPTS`) | `hn-ai.js` | `hn-ai.test.js` "retried once", "two rejected answers ..." |
 | Time | 15 s to learn if a model is available; 30 min to start a session (a first download); 120 s per answer | `hn-ai.js` | `hn-ai.test.js` "availability that never answers ...", "a download that never finishes", "a model that never answers times out", "ignores the abort signal" |
+
+### Remote, hybrid and on-site (`work_mode`, issue 76)
+
+`jobs.json` has a `work_mode` next to `remote`: `remote`, `hybrid`, `onsite` or `null`. `remote` is unchanged (true, false or null). `work_mode` mirrors it (true is `remote`, false is `onsite`, null is `null`) except that it says `hybrid` when the header (the first line of the post, its segments and its location) says hybrid and does not also say remote: `REMOTE or HYBRID` and `Hybrid, remote friendly` offer remote and stay `remote`, and a "hybrid" further down the post is not read. A file made before the field existed has none and never counts as hybrid. The explorer has a Hybrid filter (`index.html?remote=hybrid`), the insights page counts it, and the company page says it; every post is in exactly one of Remote, Hybrid, Not remote and Not stated. The fit text gives the remote bonus for `remote: true` only; a hybrid post (with `remote` not true) gets "(the post says hybrid)" on the first reason, in `match.py` and `hn-fit.js` together (shared golden cases), with no points.
 
 ### The old address /careers/
 
