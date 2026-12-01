@@ -10,7 +10,7 @@ Only public build-time data is shown (`data/jobs.json`, later pulse and Show HN 
 site/
   README.md              this file (committed)
   hn-jobs/               THE deployable folder
-    index.html           job explorer (search, filters, detail view)
+    index.html           job explorer (search, filters, detail view; a month filter, badge and row when the file holds two or more months, issue 112)
     insights.html        top technologies, remote and hybrid share, what posts leave out
     company.html         without ?job=: directory of every company with a teaser and a search box;
                          with ?job=<comment_id>: that company's hiring post, Show HN posts, pulse (issue 41)
@@ -26,7 +26,7 @@ site/
     pagefind/            jobs-only search index, built by tools/build_careers_index.py (git-ignored)
   tools/                 build_careers_index.py: builds that index (tested in tests/test_careers_index.py)
                          make_fit_golden.py: makes the shared test cases for hn-fit.js from the Python reference
-  tests/                 hn-fit.test.js, hn-github.test.js, hn-draft.test.js, hn-ai.test.js: Node tests (node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js); also run by uv run pytest when node is installed
+  tests/                 hn-fit.test.js, hn-github.test.js, hn-draft.test.js, hn-ai.test.js, hn.test.js: Node tests (node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js site/tests/hn.test.js); also run by uv run pytest when node is installed
   includes/, fonts/      dev copies of the live site's design system, nav, footer and fonts (git-ignored)
   favicon.svg, site.webmanifest, images/favicon-*.png   dev copies of the site's icons (git-ignored)
   _private/              local-only notes, templates, prompts and scripts (git-ignored; never committed)
@@ -146,7 +146,7 @@ python -m http.server 8000 --directory site
 
 Open http://localhost:8000/hn-jobs/. Use a server, not a `file://` URL, because the page loads JSON with `fetch`. The pages show real data only after the build steps in "Building every data file, in order" (the sync alone gives the job list; Show HN, the company teasers, the username box's Show HN threads and the search need steps 3 to 6).
 
-Tests for the site code: `node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js` (Node 20 or newer, no packages; the files are named because PowerShell does not expand `*` for Node and Node 20 does not either; a new test file goes into this command, into the README and into AGENTS.md), and `uv run pytest -q`, which runs the same Node tests when `node` is installed and checks that the pages and this README agree (`tests/test_site_pages.py`).
+Tests for the site code: `node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js site/tests/hn.test.js` (Node 20 or newer, no packages; the files are named because PowerShell does not expand `*` for Node and Node 20 does not either; a new test file goes into this command, into the README and into AGENTS.md), and `uv run pytest -q`, which runs the same Node tests when `node` is installed and checks that the pages and this README agree (`tests/test_site_pages.py`).
 
 ## Rules for every page
 

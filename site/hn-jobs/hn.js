@@ -145,6 +145,34 @@
   function remoteKey(j) { return isHybrid(j) ? 'hybrid' : j.remote === true ? 'yes' : j.remote === false ? 'no' : 'unknown'; }
   function remoteLabel(j) { return isHybrid(j) ? 'Hybrid' : j.remote === true ? 'Remote' : j.remote === false ? 'Not remote' : 'Remote not stated'; }
 
+  // The month a post is under (issue 112): "YYYY-MM", written by `fetch-hiring` from the thread title. Anything else is no month,
+  // so a value from a file is never shown unless it is exactly a month, and never used as markup.
+  var MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function validMonth(m) { return typeof m === 'string' && MONTH.test(m) ? m : null; }
+  function monthOf(j) { return j && typeof j === 'object' ? validMonth(j.month) : null; }
+  function monthLabel(m) { var v = validMonth(m); return v ? MONTH_NAMES[parseInt(v.slice(5, 7), 10) - 1] + ' ' + v.slice(0, 4) : null; }
+  // The distinct valid months of a list of jobs, newest first.
+  function monthsIn(list) {
+    var seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (j) { var m = monthOf(j); if (m) seen[m] = true; });
+    return Object.keys(seen).sort().reverse();
+  }
+  // "December 2026", "December 2026 and November 2026", "A, B and C".
+  function monthsText(months) {
+    var names = (Array.isArray(months) ? months : []).map(monthLabel).filter(Boolean);
+    return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+  // A filter value that is not a valid month (including "all") matches every job; a valid one matches only jobs of that month.
+  function matchesMonth(j, wanted) { var w = validMonth(wanted); return !w || monthOf(j) === w; }
+  // A month from a link is used only when the file holds it.
+  function monthFromQuery(value, months) { var v = validMonth(value); return v && Array.isArray(months) && months.indexOf(v) !== -1 ? v : 'all'; }
+  // The story id of the thread a post is under (raw `thread_id` or prepared `threadId`): a positive integer, else none.
+  function threadOf(j) {
+    var n = j && typeof j === 'object' ? (j.thread_id !== undefined ? j.thread_id : j.threadId) : null;
+    return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null;
+  }
+
   // The page switcher shown on every page. current = file name of this page.
   function pages(current) {
     var items = [['index.html', 'Jobs'], ['insights.html', 'Insights'], ['company.html', 'Companies'], ['journey.html', 'How this was built'], ['check.html', 'Check yours']];
@@ -158,5 +186,6 @@
   }
 
   window.HN = { paths: PATHS, search: search, clean: clean, cleanBlock: cleanBlock, hnItemUrl: hnItemUrl, safeUrl: safeUrl, el: el, extLink: extLink,
-    citations: citations, state: state, loadJSON: loadJSON, jobsList: jobsList, remoteKey: remoteKey, remoteLabel: remoteLabel, pages: pages };
+    citations: citations, state: state, loadJSON: loadJSON, jobsList: jobsList, remoteKey: remoteKey, remoteLabel: remoteLabel, pages: pages,
+    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf };
 })();

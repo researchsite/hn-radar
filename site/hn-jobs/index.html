@@ -37,13 +37,13 @@
   <p class="rw-hn-small rw-hn-muted" id="hn-crawled" hidden></p>
 
   <div class="rw-hn-panel" role="search" aria-label="Filter jobs">
-    <div class="rw-hn-row">
-      <div class="rw-hn-field rw-hn-grow">
-        <label for="hn-q">Search company, role, location, stack or the post text</label>
-        <input id="hn-q" data-clarity-mask="True" type="search" autocomplete="off" placeholder="for example: rust, climate, Berlin" aria-describedby="hn-search-note">
-        <p class="rw-hn-small rw-hn-muted" id="hn-search-note" role="status" hidden>Full-text search is not available right now, so only company, role, location and technologies are matched.</p>
-      </div>
-      <div class="rw-hn-field">
+    <div class="rw-hn-field rw-hn-find">
+      <label for="hn-q">Search company, role, location, stack or the post text</label>
+      <input id="hn-q" data-clarity-mask="True" type="search" autocomplete="off" placeholder="for example: rust, climate, Berlin" aria-describedby="hn-search-note">
+      <p class="rw-hn-small rw-hn-muted" id="hn-search-note" role="status" hidden>Full-text search is not available right now, so only company, role, location and technologies are matched.</p>
+    </div>
+    <div class="rw-hn-filters">
+      <div class="rw-hn-field rw-hn-field--seg">
         <span class="rw-hn-label" id="hn-remote-label">Remote</span>
         <div class="rw-hn-seg" id="hn-remote" role="radiogroup" aria-labelledby="hn-remote-label">
           <input type="radio" name="remote" id="r-all" value="all" checked><label for="r-all">Any</label>
@@ -53,7 +53,11 @@
           <input type="radio" name="remote" id="r-unk" value="unknown"><label for="r-unk">Not stated</label>
         </div>
       </div>
-      <div class="rw-hn-field">
+      <div class="rw-hn-field rw-hn-field--select" id="hn-month-field" hidden>
+        <label for="hn-month">Month</label>
+        <select id="hn-month"><option value="all">All months</option></select>
+      </div>
+      <div class="rw-hn-field rw-hn-field--select">
         <label for="hn-sort">Sort</label>
         <select id="hn-sort">
           <option value="thread">Thread order (best match first when searching)</option>
@@ -61,10 +65,12 @@
           <option value="stack">Most technologies listed</option>
         </select>
       </div>
-      <label class="rw-hn-check"><input type="checkbox" id="hn-link"> Has a job link</label>
     </div>
-    <div style="margin-top:14px">
-      <div class="rw-hn-label" id="hn-stack-label">Technologies (pick several to require all of them)</div>
+    <div class="rw-hn-techs">
+      <div class="rw-hn-techhead">
+        <div class="rw-hn-label" id="hn-stack-label">Technologies (pick several to require all of them)</div>
+        <label class="rw-hn-check"><input type="checkbox" id="hn-link"> Has a job link</label>
+      </div>
       <ul class="rw-hn-chips" id="hn-stack" aria-labelledby="hn-stack-label" style="margin-top:6px"></ul>
       <button type="button" class="rw-hn-linkbtn" id="hn-stack-more" hidden></button>
     </div>
@@ -112,6 +118,7 @@
   var jobs = [];          // normalised copies; the post text is cleaned once, here
   var sel = {};           // selected stack names (lower-case key)
   var limit = PAGE, showAllStack = false, lastOpener = null;
+  var showMonths = false;   // the month filter, badge and row appear only when the file holds two or more months (issue 112)
   var hits = null, hitsFor = '', searchToken = 0;   // full-text result for one query: Map comment_id -> rank, or null (fallback match)
 
   document.getElementById('hn-pages').appendChild(H.pages('index.html'));
@@ -125,6 +132,8 @@
       location: clean(j.location),
       remote: j.remote === true ? true : j.remote === false ? false : null,
       workMode: j.work_mode === 'hybrid' ? 'hybrid' : null,
+      month: H.monthOf(j),
+      threadId: H.threadOf(j),
       stack: (Array.isArray(j.stack) ? j.stack : []).map(clean).filter(Boolean),
       url: url,
       text: H.cleanBlock(j.raw_text),
@@ -134,11 +143,12 @@
   function key(s) { return s.toLowerCase(); }
 
   function filters() {
-    return { q: clean($('hn-q').value).toLowerCase(), remote: document.querySelector('input[name="remote"]:checked').value, link: $('hn-link').checked };
+    return { q: clean($('hn-q').value).toLowerCase(), remote: document.querySelector('input[name="remote"]:checked').value, link: $('hn-link').checked, month: $('hn-month').value };
   }
   function passes(j, f, ignoreStack) {
     if (f.remote !== 'all' && H.remoteKey(j) !== f.remote) return false;
     if (f.link && !j.url) return false;
+    if (!H.matchesMonth(j, f.month)) return false;
     if (!ignoreStack) {
       var have = j.stack.map(key);
       for (var k in sel) if (have.indexOf(k) === -1) return false;
@@ -158,12 +168,14 @@
     else if (by === 'stack') out.sort(function (a, b) { return b.stack.length - a.stack.length; });
     return out;
   }
-  function active(f) { return !!(f.q || f.remote !== 'all' || f.link || Object.keys(sel).length); }
+  function active(f) { return !!(f.q || f.remote !== 'all' || f.link || f.month !== 'all' || Object.keys(sel).length); }
 
   // ---- list ----
   function card(j) {
     var li = el('li', { className: 'rw-hn-item' });
-    li.appendChild(el('h2', {}, j.company || 'Company not stated'));
+    var title = el('h2', {}, j.company || 'Company not stated');
+    if (showMonths && j.month) title.appendChild(el('span', { className: 'rw-hn-month' }, H.monthLabel(j.month)));
+    li.appendChild(title);
     li.appendChild(el('p', { className: 'rw-hn-meta' }, [j.role || 'Role not stated', j.location || 'Location not stated', H.remoteLabel(j)].join(' · ')));
     if (j.stack.length) {
       var chips = el('ul', { className: 'rw-hn-chips', 'aria-label': 'Technologies' });
@@ -267,7 +279,7 @@
     });
   }
   function clearAll() {
-    $('hn-q').value = ''; $('r-all').checked = true; $('hn-link').checked = false; $('hn-sort').value = 'thread'; sel = {};
+    $('hn-q').value = ''; $('r-all').checked = true; $('hn-link').checked = false; $('hn-sort').value = 'thread'; $('hn-month').value = 'all'; sel = {};
     runSearch(''); reset();
   }
 
@@ -282,6 +294,10 @@
 
     var dl = el('dl');
     function row(k, v) { dl.appendChild(el('dt', {}, k)); dl.appendChild(el('dd', {}, v)); }
+    if (showMonths && j.month) {
+      var monthName = H.monthLabel(j.month) + ' thread';
+      row('Month', j.threadId ? el('span', {}, [monthName + ' · ', H.extLink(H.hnItemUrl(j.threadId), 'HN thread ' + j.threadId, 'HN thread ' + j.threadId)]) : monthName);
+    }
     row('Remote or hybrid', j.workMode === 'hybrid' ? 'Hybrid (read from the post, not verified)' : j.remote === null ? 'Not stated in the post' : j.remote ? 'Remote (read from the post, not verified)' : 'Not remote (read from the post, not verified)');
     var tech = el('div');
     if (j.stack.length) { var u = el('ul', { className: 'rw-hn-chips' }); j.stack.forEach(function (s) { u.appendChild(el('li', {}, el('span', { className: 'rw-hn-tag' }, s))); }); tech = u; }
@@ -315,6 +331,7 @@
   document.querySelectorAll('input[name="remote"]').forEach(function (r) { r.addEventListener('change', reset); });
   $('hn-link').addEventListener('change', reset);
   $('hn-sort').addEventListener('change', reset);
+  $('hn-month').addEventListener('change', reset);
   $('hn-clear').addEventListener('click', clearAll);
   $('hn-more').addEventListener('click', function () { limit += PAGE; render(); });
   $('hn-stack-more').addEventListener('click', function () { showAllStack = !showAllStack; render(); });
@@ -334,11 +351,22 @@
     var q = new URLSearchParams(location.search);
     var r = q.get('remote'); if (['yes', 'hybrid', 'no', 'unknown'].indexOf(r) !== -1) $('r-' + (r === 'unknown' ? 'unk' : r === 'hybrid' ? 'hyb' : r)).checked = true;
     if (q.get('link') === '1') $('hn-link').checked = true;
+    if (showMonths) { var mo = H.monthFromQuery(q.get('month'), H.monthsIn(jobs)); if (mo !== 'all') $('hn-month').value = mo; }
     if (q.get('q')) $('hn-q').value = clean(q.get('q')).slice(0, 80);
     q.getAll('stack').forEach(function (s) {
       var k = key(clean(s)), hit = jobs.some(function (j) { return j.stack.map(key).indexOf(k) !== -1; });
       if (hit) sel[k] = clean(s);
     });
+  }
+
+  // The month filter exists only when the file holds two or more months; with one month the page is as it was.
+  function buildMonths() {
+    var months = H.monthsIn(jobs), counts = {}, box = $('hn-month');
+    showMonths = months.length >= 2;
+    $('hn-month-field').hidden = !showMonths;
+    if (!showMonths) return;
+    jobs.forEach(function (j) { if (j.month) counts[j.month] = (counts[j.month] || 0) + 1; });
+    months.forEach(function (m) { box.appendChild(el('option', { value: m }, H.monthLabel(m) + ' (' + counts[m] + ')')); });
   }
 
   function load() {
@@ -349,6 +377,7 @@
         jobs = H.jobsList(data).map(prep);
         if (!jobs.length) { $('hn-results').hidden = true; H.state(st, 'No jobs in the data yet', 'The jobs file is there but has no posts. It is filled when the monthly thread is fetched.'); return; }
         $('hn-results').hidden = false; st.hidden = true;
+        buildMonths();
         fromQuery();
         render();
         var m = /^#c(\d+)$/.exec(location.hash); if (m) open(parseInt(m[1], 10), null);
