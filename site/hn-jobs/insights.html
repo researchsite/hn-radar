@@ -94,6 +94,11 @@
       tiles.appendChild(el('li', { className: 'rw-hn-stat' }, [el('b', {}, String(t[0])), el('span', {}, t[1])]));
     });
     out.appendChild(tiles);
+    var months = H.monthsIn(jobs);   // which threads these numbers come from (issue 112); a file without months says nothing
+    if (months.length) {
+      var withMonth = jobs.filter(function (j) { return H.monthOf(j); }).length, where = 'the ' + H.monthsText(months) + (months.length === 1 ? ' thread.' : ' threads.');
+      out.appendChild(el('p', { className: 'rw-hn-muted rw-hn-small' }, withMonth === n ? 'Based on ' + n + ' posts from ' + where : 'Based on ' + n + ' posts; ' + withMonth + ' of them are from ' + where));
+    }
 
     // top technologies
     var s1 = section('Top technologies', 'Posts that name each technology, out of ' + n + '. A post counts once per technology. Select a name to see those posts.');
