@@ -206,6 +206,7 @@ HN Radar was built in public as a small "software factory", with AI doing most o
 - **Qodo reviews every pull request**, and a local `qodo review` runs before the push. A pull request into `main` is not merged while a valid High or Medium finding is open. A finding is fixed, or dismissed by the author with evidence (a few were dismissed as false positives, and the PR says why).
 - **Tests are the proof.** A change ships edge-case tests, and the pull request description shows a table of every input, limit and upstream call with the test that covers it, or `N/A` with a reason. GitHub Actions runs the test suite on a clean machine for every pull request.
 - **Real data, not only mocks.** The parser and the site were run against the live "Who is hiring?" thread and the output was read before merging.
+- **A stranger can follow the README.** The setup was checked four times from a clean clone by a new AI session that was told to use only the README, and each gap it found in the README was fixed. [docs/fresh-setup-check.md](docs/fresh-setup-check.md) has the prompt to repeat the check, what each pass found, and what is still open or was not proven.
 
 The decisions and the Qodo findings are in this repository's closed issues and pull requests; the day-by-day replies are in the [Qodo Hackathon 2026 discussions](https://github.com/orgs/qodo-hackathon/discussions).
 
