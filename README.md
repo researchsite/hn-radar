@@ -46,7 +46,7 @@ All commands below are run as `uv run hnradar <command>` from the repository roo
 
 | Command | What it does | Writes |
 |---|---|---|
-| `fetch-hiring` | Fetches the latest "Who is hiring?" thread and parses each top-level post into a job (company, role, location, remote, work mode, stack, link, month). | `data/jobs.json` |
+| `fetch-hiring` | Fetches the latest "Who is hiring?" thread and parses each top-level post into a job (company, role, location, remote, work mode, stack, link). | `data/jobs.json` |
 | `showhn <company>` | Finds up to 5 candidate Show HN stories for a company, domain matches first. | nothing |
 | `fingerprint <user>` | Summarises a public GitHub user's languages, topics and notable repos. | `data/profiles/<user>.json` |
 | `match <user>` | Scores the jobs against the user's profile and shows the top 3, each with reasons. | nothing |
@@ -65,7 +65,7 @@ uv run hnradar fetch-hiring --json          # print JSON instead of a table (wri
 
 Without `--out` the command writes `data/jobs.json`, which is committed (the careers site reads it), so a limited run would replace the full file: pass `--out` for every experiment, and undo a slip with `git checkout data/jobs.json`. In the table, `-` means the post names no role and `?` means it does not say whether the job is remote.
 
-Each job records the thread it came from: `month` (such as `2026-12`, read from the thread title) and `thread_id`. Both are empty in a file made before they existed, and `month` stays empty when the title names no English month (it is never guessed from a date).
+Each job also records the thread it is under, which is not read from the post: `month` (such as `2026-12`) comes from the thread title, and `thread_id` is the Hacker News story id of that "Who is hiring?" thread. Both are empty in a file made before they existed, and `month` stays empty when the title names no English month (it is never guessed from a date).
 
 Posts by people looking for work (not hiring) are skipped and counted (`Skipped N candidate profile(s)`), so `--limit 20` can give fewer than 20 jobs.
 

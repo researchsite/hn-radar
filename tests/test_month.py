@@ -175,3 +175,49 @@ def test_the_cli_readers_accept_a_file_that_has_the_fields(tmp_path):
     path = tmp_path / "jobs.json"
     path.write_text(json.dumps([record(month="2026-12", thread_id=9)]), encoding="utf-8")
     assert [(j.month, j.thread_id) for j in _load_jobs(path)] == [("2026-12", 9)]
+
+
+# ---- limits, bad ids and bad responses ----
+
+@pytest.mark.parametrize("limit, expected", [(0, 0), (1, 1), (3, 3), (99, 3)])  # the mocked thread has 3 jobs: empty, below, exactly at, over
+def test_every_job_that_is_kept_is_stamped_at_any_limit(mock_hn, tmp_path, monkeypatch, limit, expected):
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "jobs.json"
+    assert runner.invoke(app, ["fetch-hiring", "--limit", str(limit), "--out", str(out)]).exit_code == 0
+    records = json.loads(out.read_text(encoding="utf-8"))
+    assert len(records) == expected
+    assert all(r["month"] == "2026-11" and r["thread_id"] == STORY_ID for r in records)
+
+
+@pytest.mark.parametrize("story_id", ["0", "00", "-3", "abc", "", "\u0662"])
+def test_a_newest_thread_without_a_positive_numeric_id_is_an_error_and_writes_no_file(respx_mock, tmp_path, monkeypatch, story_id):
+    monkeypatch.chdir(tmp_path)
+    search = {"hits": [{"objectID": story_id, "title": "Ask HN: Who is hiring? (November 2026)", "created_at_i": 1792900000}]}
+    respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=search))
+    out = tmp_path / "jobs.json"
+    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    assert result.exit_code == 1
+    assert "no positive numeric id" in result.output
+    assert not out.exists()
+
+
+def test_a_thread_response_that_is_not_json_is_an_error_and_writes_no_file(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=SEARCH_RESPONSE))
+    respx_mock.get(ITEM_URL).mock(return_value=httpx.Response(200, text="<html>not json</html>"))
+    out = tmp_path / "jobs.json"
+    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    assert result.exit_code == 1
+    assert not out.exists()
+
+
+# ---- the committed file ----
+
+def test_every_record_in_the_committed_jobs_file_has_its_month_and_thread_and_a_thread_has_one_month():
+    records = json.loads((ROOT / "data" / "jobs.json").read_text(encoding="utf-8"))
+    jobs = [Job.model_validate(r) for r in records]  # month and thread_id are validated here
+    assert jobs and all(j.month is not None and j.thread_id is not None for j in jobs), "run fetch-hiring: a record has no month or thread_id"
+    months_by_thread = {}
+    for j in jobs:
+        months_by_thread.setdefault(j.thread_id, set()).add(j.month)
+    assert all(len(months) == 1 for months in months_by_thread.values()), months_by_thread
