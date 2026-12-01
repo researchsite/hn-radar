@@ -328,6 +328,22 @@ def is_candidate_profile(text: str) -> bool:
     return any(_INTRO.match(line) for line in lines[:2]) and not _HIRE_CUE.search(text)
 
 
+EMPTY_POST_CHARS = 40  # a post shorter than this that gives fewer than two facts is not a job (issue 115)
+
+
+def job_facts(job: Job) -> int:
+    """How many of these the post gave: a named company (`Unknown` and empty are not), a role, a location, a technology, a job link."""
+    named = job.company.strip().casefold() not in ("", "unknown")
+    return sum([named, bool(job.role), bool(job.location), bool(job.stack), bool(job.url)])
+
+
+def is_empty_post(job: Job) -> bool:
+    """True for a comment that is not a job because it has almost no text and gives almost no facts ("India", ".", a single word). Length and
+    facts are both needed: "Acme | Dev | Berlin" is 19 characters and three facts, a real one-line post; a long post with one fact is a job the
+    parser read badly, which must stay visible in the data. Characters are counted after whitespace is collapsed."""
+    return len(" ".join(job.raw_text.split())) < EMPTY_POST_CHARS and job_facts(job) < 2
+
+
 def _parse_prose(text: str, first_line: str) -> tuple[str, str | None, str | None]:
     """A first line without a pipe: the company is the words before the first cut, unless those words are not a company."""
     company = _guess_company(first_line)
