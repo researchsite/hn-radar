@@ -146,19 +146,19 @@ def test_junk_posts_are_skipped_and_counted_apart_from_candidate_profiles(respx_
     assert result.exit_code == 0, result.output
     assert [r["comment_id"] for r in records] == [1]
     assert "Skipped 1 candidate profile" in result.output
-    assert "Skipped 3 posts with no job information" in result.output
+    assert "Skipped 3 posts with almost no text" in result.output
 
 
 def test_one_junk_post_is_singular(respx_mock, tmp_path, monkeypatch):
     mock_threads(respx_mock, [comment(1, REAL), comment(2, "India")])
     result, _ = fetch(tmp_path, monkeypatch, "--keep-previous-below", "0")
-    assert "Skipped 1 post with no job information" in result.output
+    assert "Skipped 1 post with almost no text" in result.output
 
 
 def test_no_junk_post_says_nothing(respx_mock, tmp_path, monkeypatch):
     mock_threads(respx_mock, [comment(1, REAL)])
     result, _ = fetch(tmp_path, monkeypatch, "--keep-previous-below", "0")
-    assert result.exit_code == 0 and "no job information" not in result.output and "Skipped" not in result.output
+    assert result.exit_code == 0 and "almost no text" not in result.output and "Skipped" not in result.output
 
 
 def test_json_keeps_stdout_valid_and_puts_both_notes_on_stderr(respx_mock, tmp_path, monkeypatch):
@@ -167,7 +167,7 @@ def test_json_keeps_stdout_valid_and_puts_both_notes_on_stderr(respx_mock, tmp_p
     result = runner.invoke(app, ["fetch-hiring", "--json", "--keep-previous-below", "0"])
     assert result.exit_code == 0, result.output
     assert [j["comment_id"] for j in json.loads(result.stdout)] == [1]
-    assert "Skipped 1 candidate profile" in result.stderr and "Skipped 1 post with no job information" in result.stderr
+    assert "Skipped 1 candidate profile" in result.stderr and "Skipped 1 post with almost no text" in result.stderr
     assert "Skipped" not in result.stdout
 
 
@@ -176,7 +176,7 @@ def test_the_previous_thread_is_read_the_same_way_and_the_counts_add_up(respx_mo
     result, records = fetch(tmp_path, monkeypatch)
     assert result.exit_code == 0, result.output
     assert [r["comment_id"] for r in records] == [1, 11]
-    assert "Skipped 1 candidate profile" in result.output and "Skipped 3 posts with no job information" in result.output
+    assert "Skipped 1 candidate profile" in result.output and "Skipped 3 posts with almost no text" in result.output
 
 
 def test_a_junk_post_does_not_count_towards_the_threshold(respx_mock, tmp_path, monkeypatch):
@@ -192,7 +192,7 @@ def test_limit_counts_comments_read_and_the_skipped_ones_are_counted(respx_mock,
     result, records = fetch(tmp_path, monkeypatch, "--limit", "2")
     assert result.exit_code == 0, result.output
     assert [r["comment_id"] for r in records] == [1]  # the first two comments: a job and a junk post
-    assert "Skipped 1 post with no job information" in result.output
+    assert "Skipped 1 post with almost no text" in result.output
 
 
 def test_the_committed_jobs_file_still_holds_the_three_junk_posts_until_the_data_refresh():

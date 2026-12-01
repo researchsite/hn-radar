@@ -81,7 +81,7 @@ def fetch_hiring(
         target.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     skipped_note = f"Skipped {skipped} candidate {'profile' if skipped == 1 else 'profiles'}"
-    empty_note = f"Skipped {empty} {'post' if empty == 1 else 'posts'} with no job information"
+    empty_note = f"Skipped {empty} {'post' if empty == 1 else 'posts'} with almost no text"
     if json_output:
         # ensure_ascii escapes every non-ASCII character (incl. C1 controls such as U+009B) on stdout.
         typer.echo(json.dumps(records, indent=2, ensure_ascii=True))
@@ -112,7 +112,7 @@ def fetch_hiring(
 
 def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int, int]:
     """The jobs of one thread, each stamped with that thread's month and story id, how many candidate profiles were skipped, and how many
-    posts with no job information (issue 115)."""
+    posts with almost no text (issue 115)."""
     month = thread_month(story["title"])
     jobs: list[Job] = []
     skipped = empty = 0
