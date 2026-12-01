@@ -49,6 +49,10 @@ def load_jobs(path: Path) -> list[Job]:
         raise IndexBuildError(
             f"cannot read {path}: {exc.strerror or exc}. Run `hnradar fetch-hiring` and the sync script first."
         ) from exc
+    except UnicodeDecodeError as exc:  # a ValueError, not an OSError: without this clause it surfaced as a traceback
+        raise IndexBuildError(
+            f"{path} is not valid UTF-8 text ({type(exc).__name__}). Run `hnradar fetch-hiring` again."
+        ) from exc
     try:
         data = json.loads(raw)
     except (json.JSONDecodeError, RecursionError) as exc:

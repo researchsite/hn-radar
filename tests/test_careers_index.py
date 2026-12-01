@@ -52,6 +52,51 @@ def test_not_json_is_a_clear_error(tmp_path):
         bci.load_jobs(write_jobs(tmp_path, "{not json"))
 
 
+BAD_BYTES = {
+    "latin-1 byte": b'[{"company": "Caf\xe9"}]',
+    "truncated utf-8 sequence": b'[{"company": "\xe2\x82',
+    "lone continuation byte": b"\x80[]",
+    "utf-16 with byte order mark": "[]".encode("utf-16"),
+}
+
+
+@pytest.mark.parametrize("raw", BAD_BYTES.values(), ids=BAD_BYTES.keys())
+def test_a_file_that_is_not_utf8_text_is_a_clear_error(tmp_path, raw):
+    path = tmp_path / "jobs.json"
+    path.write_bytes(raw)
+    with pytest.raises(bci.IndexBuildError, match=r"not valid UTF-8 text \(UnicodeDecodeError\)") as caught:
+        bci.load_jobs(path)
+    assert str(path) in str(caught.value)
+    assert "Caf" not in str(caught.value)  # names the file and the exception type, never the file's text
+
+
+def test_a_utf8_byte_order_mark_and_an_empty_file_stay_not_valid_json(tmp_path):
+    path = tmp_path / "jobs.json"
+    for raw in (b"\xef\xbb\xbf[]", b""):
+        path.write_bytes(raw)
+        with pytest.raises(bci.IndexBuildError, match="not valid JSON"):
+            bci.load_jobs(path)
+
+
+def test_every_loader_of_the_jobs_file_refuses_the_same_bad_bytes(tmp_path):
+    """The careers, Show HN and CLI loaders read the same file; the signals builder delegates to the Show HN one."""
+    from hnradar.cli import _load_jobs
+
+    showhn_script = SCRIPT.with_name("build_showhn_data.py")
+    showhn_spec = importlib.util.spec_from_file_location("build_showhn_data_for_encoding", showhn_script)
+    showhn = importlib.util.module_from_spec(showhn_spec)
+    showhn_spec.loader.exec_module(showhn)
+    path = tmp_path / "jobs.json"
+    for raw in BAD_BYTES.values():
+        path.write_bytes(raw)
+        with pytest.raises(bci.IndexBuildError):
+            bci.load_jobs(path)
+        with pytest.raises(showhn.ShowHNBuildError):
+            showhn.load_jobs(path)
+        with pytest.raises(ValueError):
+            _load_jobs(path)
+
+
 def test_deeply_nested_json_is_a_clear_error(tmp_path):
     with pytest.raises(bci.IndexBuildError, match="not valid JSON"):
         bci.load_jobs(write_jobs(tmp_path, "[" * 100000))
