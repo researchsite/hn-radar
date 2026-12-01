@@ -207,7 +207,7 @@ def test_fetch_hiring_flags_closed_jobs_with_the_citing_reply(respx_mock, tmp_pa
     )
     out = tmp_path / "jobs.json"
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     jobs = {j["comment_id"]: j for j in json.loads(out.read_text(encoding="utf-8"))}
@@ -220,7 +220,7 @@ def test_fetch_hiring_still_works_when_the_thread_has_no_authors_at_all(mock_hn,
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "jobs.json"
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     assert not any(j["closed"] for j in json.loads(out.read_text(encoding="utf-8")))
@@ -240,7 +240,7 @@ def test_fetch_hiring_picks_up_a_notice_posted_after_the_first_run(respx_mock, t
     mock_thread(respx_mock, open_thread)
     out = tmp_path / "jobs.json"
 
-    assert runner.invoke(app, ["fetch-hiring", "--out", str(out)]).exit_code == 0
+    assert runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)]).exit_code == 0
     first = json.loads(out.read_text(encoding="utf-8"))[0]
     assert (first["closed"], first["closed_comment_id"]) == (False, None)
 
@@ -250,7 +250,7 @@ def test_fetch_hiring_picks_up_a_notice_posted_after_the_first_run(respx_mock, t
     for cached in (tmp_path / "data" / "cache").glob("*.json"):
         os.utime(cached, (stale, stale))
 
-    assert runner.invoke(app, ["fetch-hiring", "--out", str(out)]).exit_code == 0
+    assert runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)]).exit_code == 0
     second = json.loads(out.read_text(encoding="utf-8"))[0]
     assert (second["closed"], second["closed_comment_id"]) == (True, 11)
 

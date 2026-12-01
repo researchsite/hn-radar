@@ -18,6 +18,30 @@ def thread_month(title: str | None) -> str | None:
             return f"{year}-{_MONTHS.index(name.lower()) + 1:02d}"
     return None
 
+
+def previous_month(month: str) -> str:
+    """The calendar month before a "YYYY-MM" month: 2026-01 gives 2025-12."""
+    year, number = int(month[:4]), int(month[5:7])
+    return f"{year - 1:04d}-12" if number == 1 else f"{year:04d}-{number - 1:02d}"
+
+
+def previous_thread(stories: list[dict]) -> tuple[dict | None, str]:
+    """The story of the calendar month before the newest one, from stories listed newest first (issue 110), and a note.
+    Without a story it gives None and the reason; a month is never guessed. Of two threads for the same month the newest is used
+    and the note says which others were ignored, so a pick between competitors is never silent."""
+    newest = thread_month(stories[0]["title"])
+    if newest is None:
+        return None, "the newest thread's title names no month"
+    wanted = previous_month(newest)
+    matches = [story for story in stories[1:] if thread_month(story["title"]) == wanted]
+    if not matches:
+        return None, f"no thread for {wanted} was found"
+    chosen, ignored = matches[0], ", ".join(str(story["id"]) for story in matches[1:])
+    if ignored:
+        return chosen, f"{len(matches)} threads are titled for {wanted}: used the newest ({chosen['id']}) and ignored {ignored}"
+    return chosen, ""
+
+
 _BREAK = re.compile(r"<\s*(?:p|br)\s*/?>", re.I)
 _TAG = re.compile(r"<[^>]+>")
 _HREF = re.compile(r'href\s*=\s*"([^"]+)"', re.I)

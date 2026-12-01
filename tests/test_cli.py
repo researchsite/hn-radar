@@ -28,7 +28,7 @@ def test_fetch_hiring_writes_jobs(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # keeps data/cache/ out of the repo
     out = tmp_path / "out" / "jobs.json"
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     assert "Wrote 3 jobs" in result.output
@@ -51,7 +51,7 @@ def test_fetch_hiring_network_error_exits_nonzero(respx_mock, tmp_path, monkeypa
     monkeypatch.chdir(tmp_path)
     respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(503))
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(tmp_path / "jobs.json")])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(tmp_path / "jobs.json")])
 
     assert result.exit_code == 1
     assert not (tmp_path / "jobs.json").exists()
@@ -105,7 +105,7 @@ def test_fingerprint_invalid_username_exits_1(respx_mock, tmp_path, monkeypatch)
 def test_fetch_hiring_default_prints_table(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(tmp_path / "jobs.json")])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(tmp_path / "jobs.json")])
 
     assert result.exit_code == 0, result.output
     assert "Acme | Senior Backend Engineer | yes" in result.output
@@ -116,7 +116,7 @@ def test_fetch_hiring_default_prints_table(mock_hn, tmp_path, monkeypatch):
 def test_fetch_hiring_json_alone_writes_no_file(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
-    result = runner.invoke(app, ["fetch-hiring", "--json"])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--json"])
 
     assert result.exit_code == 0, result.output
     assert [j["comment_id"] for j in json.loads(result.stdout)] == [101, 102, 104]
@@ -127,7 +127,7 @@ def test_fetch_hiring_json_with_out_prints_and_writes(mock_hn, tmp_path, monkeyp
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "jobs.json"
 
-    result = runner.invoke(app, ["fetch-hiring", "--json", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--json", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     printed = json.loads(result.stdout)
@@ -160,7 +160,7 @@ def test_fetch_hiring_json_network_error_exits_nonzero(respx_mock, tmp_path, mon
     monkeypatch.chdir(tmp_path)
     respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(503))
 
-    result = runner.invoke(app, ["fetch-hiring", "--json"])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--json"])
 
     assert result.exit_code == 1
 
@@ -191,7 +191,7 @@ def test_fetch_hiring_table_strips_control_characters(respx_mock, tmp_path, monk
     monkeypatch.chdir(tmp_path)
     mock_hostile_post(respx_mock, "Evil" + chr(27) + "[2J" + chr(7) + " Corp | DevOps | REMOTE")
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(tmp_path / "jobs.json")])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(tmp_path / "jobs.json")])
 
     assert result.exit_code == 0, result.output
     assert not any(ord(c) < 32 and c != chr(10) for c in result.output)  # no ESC, BEL or CR reaches the terminal
@@ -202,7 +202,7 @@ def test_fetch_hiring_table_strips_bidi_overrides(respx_mock, tmp_path, monkeypa
     monkeypatch.chdir(tmp_path)
     mock_hostile_post(respx_mock, "Acme" + chr(0x202E) + "evil | DevOps | REMOTE")
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(tmp_path / "jobs.json")])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(tmp_path / "jobs.json")])
 
     assert result.exit_code == 0, result.output
     assert chr(0x202E) not in result.output
@@ -213,7 +213,7 @@ def test_fetch_hiring_json_stdout_escapes_c1_controls(respx_mock, tmp_path, monk
     monkeypatch.chdir(tmp_path)
     mock_hostile_post(respx_mock, "Acme" + chr(0x9B) + "2J | DevOps | REMOTE")
 
-    result = runner.invoke(app, ["fetch-hiring", "--json"])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--json"])
 
     assert result.exit_code == 0, result.output
     assert all(ord(c) < 128 for c in result.stdout)  # nothing a terminal could act on
@@ -695,7 +695,7 @@ def test_fetch_hiring_skips_candidate_profiles_and_says_so(respx_mock, tmp_path,
     _thread_with_profile(respx_mock, [PIPE_COMMENT, PROFILE_HTML, ONSITE_COMMENT])
     out = tmp_path / "jobs.json"
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     assert "Wrote 2 jobs" in result.output
@@ -707,7 +707,7 @@ def test_fetch_hiring_json_keeps_stdout_valid_and_reports_skips_on_stderr(respx_
     monkeypatch.chdir(tmp_path)
     _thread_with_profile(respx_mock, [PROFILE_HTML, PROFILE_HTML, PIPE_COMMENT])
 
-    result = runner.invoke(app, ["fetch-hiring", "--json"])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--json"])
 
     assert result.exit_code == 0, result.output
     assert [j["comment_id"] for j in json.loads(result.stdout)] == [302]
@@ -718,7 +718,7 @@ def test_fetch_hiring_json_keeps_stdout_valid_and_reports_skips_on_stderr(respx_
 def test_fetch_hiring_prints_no_skip_note_when_nothing_was_skipped(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(tmp_path / "jobs.json")])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(tmp_path / "jobs.json")])
 
     assert result.exit_code == 0, result.output
     assert "Skipped" not in result.output
@@ -743,7 +743,7 @@ def test_fetch_hiring_keeps_a_post_that_opens_with_an_update_saying_its_job_is_f
     _thread_with_profile(respx_mock, [PIPE_COMMENT, UPDATED_POST_HTML])
     out = tmp_path / "jobs.json"
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     assert "Wrote 2 jobs" in result.output
@@ -841,7 +841,7 @@ def test_showhn_with_an_unwritable_cache_prints_its_result_and_one_warning(respx
 def test_fetch_hiring_with_an_unwritable_cache_still_writes_the_jobs(mock_hn, tmp_path, monkeypatch):
     _blocked_cache(tmp_path, monkeypatch)
 
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(tmp_path / "jobs.json")])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(tmp_path / "jobs.json")])
 
     assert result.exit_code == 0, result.output
     assert "Wrote 3 jobs" in result.stdout
