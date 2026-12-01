@@ -5,12 +5,17 @@ GitHub user's public profile. It reads public data only and runs on your machine
 
 ## Setup
 
-You need:
+What you do by hand, once. Everything else in this README is a command.
 
-- Python 3.13+ and [uv](https://docs.astral.sh/uv/). `uv sync` creates `.venv` and installs the locked dependencies.
-- An internet connection: `fetch-hiring`, `showhn` and `fingerprint` read public Hacker News and GitHub data.
-- Optional: [Node.js](https://nodejs.org/) 20+, only for the site's JavaScript tests (`uv run pytest` skips them without Node).
-- Only for `pulse`, `draft` and `radar`: [Ollama](https://ollama.com/) running on your machine (open the Ollama app, or run `ollama serve`) with the default model (`ollama pull qwen2.5:7b`). The other commands do not use a model.
+| Step | How | Needed for |
+|---|---|---|
+| Install Python 3.13+ and [uv](https://docs.astral.sh/uv/) | the commands below; `uv sync` then creates `.venv` and installs the locked dependencies | everything |
+| Have an internet connection | | `fetch-hiring`, `showhn`, `fingerprint` (they read public Hacker News and GitHub data) |
+| Install [Ollama](https://ollama.com/) and start it | open the Ollama app, or run `ollama serve` | `pulse`, `draft`, `radar` only |
+| Download the default model | `ollama pull qwen2.5:7b` | `pulse`, `draft`, `radar` only (the other commands use no model) |
+| Choose a GitHub username with several public repos | your own works | `fingerprint`, `match`, `draft`, `radar` |
+| Optional: install [Node.js](https://nodejs.org/) 20+ | | the site's JavaScript tests (`uv run pytest` skips them without Node) |
+| Optional: set `GITHUB_TOKEN` (a token with no scopes; never commit it) | | a higher GitHub rate limit for `fingerprint` |
 
 Install uv with its official installer (from the [uv installation page](https://docs.astral.sh/uv/getting-started/installation/), which also lists `pip install uv`, `winget install --id=astral-sh.uv -e` and other ways), then open a new terminal so `uv` is found:
 
@@ -35,9 +40,6 @@ uv run hnradar --help
 All commands below are run as `uv run hnradar <command>` from the repository root. Files are written under
 `data/` (git-ignored where they contain per-user data).
 
-Optional: set `GITHUB_TOKEN` (a token with no scopes) to raise GitHub's rate limit for `fingerprint`. Never
-commit it.
-
 ## Commands
 
 | Command | What it does | Writes |
@@ -60,6 +62,8 @@ uv run hnradar fetch-hiring --json          # print JSON instead of a table (wri
 ```
 
 Without `--out` the command writes `data/jobs.json`, which is committed (the careers site reads it), so a limited run would replace the full file: pass `--out` for every experiment, and undo a slip with `git checkout data/jobs.json`. In the table, `-` means the post names no role and `?` means it does not say whether the job is remote.
+
+Posts by people looking for work (not hiring) are skipped and counted (`Skipped N candidate profile(s)`), so `--limit 20` can give fewer than 20 jobs.
 
 Run it once a month, or after a parser change, to refresh `data/jobs.json`. HN responses are cached in
 `data/cache/`. If the cache cannot be written, the command still finishes and prints one
@@ -122,9 +126,9 @@ link. Read them before you send anything: any model, large or small, can say mor
 platform (`acme.github.io`) and a company that is itself a listed platform are skipped on purpose: the safe
 side, not a solved case. If the 10 best matches give no draft, it says lower-ranked matches were not checked.
 
-If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and no draft was written (`radar --out` still saves a file, with `status: failed` and the step). That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`; it may pass the check, but it does not stop a draft from claiming more than its evidence supports, see above), or try another GitHub user. A draft is not guaranteed for every user.
+If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and no draft was written (`radar --out` still saves a file, with `status: failed` and the step). That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`; it needs more memory than the default and is about a 9 GB download, it may pass the check, but it does not stop a draft from claiming more than its evidence supports, see above), or try another GitHub user. A draft is not guaranteed for every user.
 
-Two other errors come from Ollama itself. `cannot reach Ollama at <url>; is it running?` means Ollama is not running: open the Ollama app or run `ollama serve`. `Ollama returned HTTP <status> for model <name>` usually means that model is not installed: run `ollama pull <name>` and try again.
+Two other errors come from Ollama itself. `cannot reach Ollama at <url>; is it running?` means Ollama is not running: open the Ollama app or run `ollama serve`. `Ollama returned HTTP <status> for model <name>: <reason>` ends with Ollama's own reason, so read it. A reason about the model not being found means it is not installed: run `ollama pull <name>` and try again. A reason about running out of memory means the model does not fit: close other models or apps, or use the default `qwen2.5:7b`, then run it again. In one test run, `radar` with `qwen2.5:14b` stopped with `HTTP 500 ... CUDA error: out of memory` and the same command passed when it was run again (one machine, one run: the cause was not investigated). For any other reason, read it and run the command again: a model run can fail once and pass on the next try. If it keeps failing, the reason is Ollama's to explain.
 
 ### radar
 
