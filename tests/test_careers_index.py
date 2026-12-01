@@ -70,22 +70,27 @@ def test_a_file_that_is_not_utf8_text_is_a_clear_error(tmp_path, raw):
     assert "Caf" not in str(caught.value)  # names the file and the exception type, never the file's text
 
 
-def test_a_utf8_byte_order_mark_and_an_empty_file_stay_not_valid_json(tmp_path):
+def test_a_utf8_byte_order_mark_an_empty_file_and_nul_bytes_stay_not_valid_json(tmp_path):
+    """All three are valid UTF-8 (or empty), so they pass the decode clause and fail in the JSON parser, as before."""
     path = tmp_path / "jobs.json"
-    for raw in (b"\xef\xbb\xbf[]", b""):
+    for raw in (b"\xef\xbb\xbf[]", b"", b"[\x00]", b"\x00\x00\x00"):
         path.write_bytes(raw)
         with pytest.raises(bci.IndexBuildError, match="not valid JSON"):
             bci.load_jobs(path)
 
 
 def test_every_loader_of_the_jobs_file_refuses_the_same_bad_bytes(tmp_path):
-    """The careers, Show HN and CLI loaders read the same file; the signals builder delegates to the Show HN one."""
+    """The careers, Show HN, signals and CLI loaders read the same file. The signals builder delegates to the Show HN
+    one and re-raises its error as its own, so it is called too: a break in that wrapper must fail a test."""
     from hnradar.cli import _load_jobs
 
     showhn_script = SCRIPT.with_name("build_showhn_data.py")
     showhn_spec = importlib.util.spec_from_file_location("build_showhn_data_for_encoding", showhn_script)
     showhn = importlib.util.module_from_spec(showhn_spec)
     showhn_spec.loader.exec_module(showhn)
+    signals_spec = importlib.util.spec_from_file_location("build_signals_data_for_encoding", SCRIPT.with_name("build_signals_data.py"))
+    signals = importlib.util.module_from_spec(signals_spec)
+    signals_spec.loader.exec_module(signals)
     path = tmp_path / "jobs.json"
     for raw in BAD_BYTES.values():
         path.write_bytes(raw)
@@ -93,6 +98,8 @@ def test_every_loader_of_the_jobs_file_refuses_the_same_bad_bytes(tmp_path):
             bci.load_jobs(path)
         with pytest.raises(showhn.ShowHNBuildError):
             showhn.load_jobs(path)
+        with pytest.raises(signals.SignalsBuildError):
+            signals.load_jobs(path)
         with pytest.raises(ValueError):
             _load_jobs(path)
 
