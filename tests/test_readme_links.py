@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 INLINE_LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^)]*[\"'])?\s*\)")  # [t](x), [t](<x>), [t](x "title")
-REFERENCE_LINK = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MULTILINE)  # [ref]: x
+REFERENCE_LINK = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MULTILINE)  # [ref]: x (not a footnote, [^1]: note)
 
 
 def relative_links(text):
@@ -60,6 +60,12 @@ def test_titled_angle_bracket_and_reference_style_links_are_checked(tmp_path):
         "[web]: https://example.com\n"
     )
     assert missing_links(text, tmp_path) == ["gone1.md", "gone2.md", "gone3.md"]
+
+
+def test_a_footnote_definition_is_not_a_link(tmp_path):
+    text = "A claim.[^1]\n\n[^1]: some note about it\n[^long note]: another note\n[ref]: gone.md\n"
+    assert relative_links(text) == ["gone.md"]
+    assert missing_links(text, tmp_path) == ["gone.md"]
 
 
 def test_a_root_relative_link_is_read_from_the_repository_root(tmp_path):
