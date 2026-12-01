@@ -17,6 +17,10 @@ class Job(BaseModel):
     raw_text: str
     closed: bool = False  # True only with evidence; False means "no evidence", not "open"
     closed_comment_id: int | None = None  # the poster's reply that says so
+    # The "Who is hiring?" thread the post is under (issue 107): `month` is "YYYY-MM" from the thread title, `thread_id` its story id.
+    # Both are optional so a file made before them still loads; the month is None, never guessed, when the title names none.
+    month: str | None = Field(default=None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
+    thread_id: int | None = Field(default=None, gt=0)
 
 
 class ShowHNCandidate(BaseModel):

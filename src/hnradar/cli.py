@@ -13,7 +13,7 @@ from hnradar.closed import closing_reply_id, opens_with_closing_notice
 from hnradar.draft.write import write_draft
 from hnradar.match import TOP_MATCHES, top_matches
 from hnradar.models import Job, MatchResult, Profile
-from hnradar.parse import is_candidate_profile, parse_comment
+from hnradar.parse import is_candidate_profile, parse_comment, thread_month
 from hnradar import radar as radar_mod
 from hnradar.pulse.cluster import MIN_COMMENTS, PulseError, cluster
 from hnradar.showhn import build_result, normalize_domain
@@ -48,6 +48,7 @@ def fetch_hiring(
 
     if limit is not None:
         comments = comments[:limit]
+    month = thread_month(story["title"])
     jobs = []
     skipped = 0
     for c in comments:
@@ -60,6 +61,7 @@ def fetch_hiring(
             closed_id = job.comment_id
         if closed_id is not None:
             job.closed, job.closed_comment_id = True, closed_id
+        job.month, job.thread_id = month, int(story["id"])
         jobs.append(job)
 
     records = [j.model_dump() for j in jobs]

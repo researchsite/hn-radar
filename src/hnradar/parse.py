@@ -6,6 +6,18 @@ from urllib.parse import urlparse
 
 from hnradar.models import Job
 
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+_THREAD_MONTH = re.compile(r"\(\s*([A-Za-z]+)\s+([0-9]{4})\s*\)", re.ASCII)
+
+
+def thread_month(title: str | None) -> str | None:
+    """"YYYY-MM" from a thread title such as "Ask HN: Who is hiring? (December 2026)". Only a full English month name counts: a title
+    without one (another language, an abbreviation, a misspelling) gives None, and the date is never used to guess (issue 107)."""
+    for name, year in _THREAD_MONTH.findall(title or ""):
+        if name.lower() in _MONTHS:
+            return f"{year}-{_MONTHS.index(name.lower()) + 1:02d}"
+    return None
+
 _BREAK = re.compile(r"<\s*(?:p|br)\s*/?>", re.I)
 _TAG = re.compile(r"<[^>]+>")
 _HREF = re.compile(r'href\s*=\s*"([^"]+)"', re.I)
