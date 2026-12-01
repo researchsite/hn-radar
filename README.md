@@ -15,7 +15,7 @@ What you do by hand, once. Everything else in this README is a command.
 | Download the default model | `ollama pull qwen2.5:7b` | `pulse`, `draft`, `radar` only (the other commands use no model) |
 | Choose a GitHub username with several public repos | your own works | `fingerprint`, `match`, `draft`, `radar` |
 | Optional: install [Node.js](https://nodejs.org/) 20+ | | the site's JavaScript tests (`uv run pytest` skips them without Node) |
-| Optional: set `GITHUB_TOKEN` (a token with no scopes) | | a higher GitHub rate limit for `fingerprint` |
+| Optional: set `GITHUB_TOKEN` (a token with no scopes; never commit it) | | a higher GitHub rate limit for `fingerprint` |
 
 Install uv with its official installer (from the [uv installation page](https://docs.astral.sh/uv/getting-started/installation/), which also lists `pip install uv`, `winget install --id=astral-sh.uv -e` and other ways), then open a new terminal so `uv` is found:
 
@@ -39,9 +39,6 @@ uv run hnradar --help
 
 All commands below are run as `uv run hnradar <command>` from the repository root. Files are written under
 `data/` (git-ignored where they contain per-user data).
-
-Optional: set `GITHUB_TOKEN` (a token with no scopes) to raise GitHub's rate limit for `fingerprint`. Never
-commit it.
 
 ## Commands
 
@@ -131,7 +128,7 @@ side, not a solved case. If the 10 best matches give no draft, it says lower-ran
 
 If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and no draft was written (`radar --out` still saves a file, with `status: failed` and the step). That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`; it needs more memory than the default and is about a 9 GB download, it may pass the check, but it does not stop a draft from claiming more than its evidence supports, see above), or try another GitHub user. A draft is not guaranteed for every user.
 
-Two other errors come from Ollama itself. `cannot reach Ollama at <url>; is it running?` means Ollama is not running: open the Ollama app or run `ollama serve`. `Ollama returned HTTP <status> for model <name>: <reason>` ends with Ollama's own reason, so read it. A reason about the model not being found means it is not installed: run `ollama pull <name>` and try again. A reason about running out of memory means the model does not fit: close other models or apps, or use the default `qwen2.5:7b`, then run it again. In one test run, `radar` with `qwen2.5:14b` stopped with `HTTP 500 ... CUDA error: out of memory` and the same command passed when it was run again (one machine, one run: the cause was not investigated).
+Two other errors come from Ollama itself. `cannot reach Ollama at <url>; is it running?` means Ollama is not running: open the Ollama app or run `ollama serve`. `Ollama returned HTTP <status> for model <name>: <reason>` ends with Ollama's own reason, so read it. A reason about the model not being found means it is not installed: run `ollama pull <name>` and try again. A reason about running out of memory means the model does not fit: close other models or apps, or use the default `qwen2.5:7b`, then run it again. In one test run, `radar` with `qwen2.5:14b` stopped with `HTTP 500 ... CUDA error: out of memory` and the same command passed when it was run again (one machine, one run: the cause was not investigated). For any other reason, read it and run the command again: a model run can fail once and pass on the next try. If it keeps failing, the reason is Ollama's to explain.
 
 ### radar
 
