@@ -4981,6 +4981,198 @@
    "valid": false
   }
  ],
+ "template_cases": [
+  {
+   "name": "with_language_and_description",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "A job queue"
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work: A job queue.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "no_language",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq",
+    "language": null,
+    "description": "A job queue"
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq is an example of my work: A job queue.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "empty_language_and_description",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq",
+    "language": "",
+    "description": ""
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq is an example of my work.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "no_description",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": null
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "only_a_name",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq"
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq is an example of my work.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "username_only_no_first_name",
+   "username": "jacobian",
+   "company": "SadServers",
+   "repo": {
+    "name": "djangobook.com",
+    "language": "Python",
+    "description": null
+   },
+   "expected": {
+    "0": "Hello SadServers, I am jacobian.",
+    "2": "My public repo djangobook.com (Python) is an example of my work.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "whitespace_collapsed",
+   "username": "octo",
+   "company": "Acme\n  Corp\t",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "A  job\n\nqueue "
+   },
+   "expected": {
+    "0": "Hello Acme Corp, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work: A job queue.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "company_that_makes_line_1_exactly_300",
+   "username": "octo",
+   "company": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "A job queue"
+   },
+   "expected": {
+    "0": "Hello AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work: A job queue.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "company_that_makes_line_1_301_cut",
+   "username": "octo",
+   "company": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "A job queue"
+   },
+   "expected": {
+    "0": "Hello AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, I am oct\u2026",
+    "2": "My public repo fastq (Python) is an example of my work: A job queue.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "description_1000_characters_cut",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work: ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\u2026",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "cut_inside_non_basic_plane_characters",
+   "username": "octo",
+   "company": "Acme",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+   },
+   "expected": {
+    "0": "Hello Acme, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work: ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\u2026",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  },
+  {
+   "name": "non_latin_text",
+   "username": "octo",
+   "company": "Z\u00fcrich Caf\u00e9 \ud83d\ude80",
+   "repo": {
+    "name": "fastq",
+    "language": "Python",
+    "description": "\u041e\u0447\u0435\u0440\u0435\u0434\u044c \u0437\u0430\u0434\u0430\u0447"
+   },
+   "expected": {
+    "0": "Hello Z\u00fcrich Caf\u00e9 \ud83d\ude80, I am octo.",
+    "2": "My public repo fastq (Python) is an example of my work: \u041e\u0447\u0435\u0440\u0435\u0434\u044c \u0437\u0430\u0434\u0430\u0447.",
+    "3": "I would start by reading those comments and trying to reproduce the problem.",
+    "4": "Would you be open to a short conversation?"
+   }
+  }
+ ],
  "prompt": {
   "cases": [
    {

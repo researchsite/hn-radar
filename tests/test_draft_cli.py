@@ -30,17 +30,8 @@ class FakeClient:
 
 
 def lines(extra=""):
-    return json.dumps(
-        {
-            "lines": [
-                {"text": "Hello Acme, I am octo."},
-                {"text": f"A Show HN that links to acme.com got a crash report.{extra}", "comment_ids": [1000]},
-                {"text": "My repo fastq could help."},
-                {"text": "I would start with a reproduction."},
-                {"text": "Could we talk for ten minutes?"},
-            ]
-        }
-    )
+    """The model's reply: one sentence, line 2 of the note (the other four lines are fixed text, issue 114)."""
+    return json.dumps({"text": f"A Show HN that links to acme.com got a crash report.{extra}", "comment_ids": [1000]})
 
 
 def pulse_json(kind="bug", ids=(1000,)):
@@ -116,7 +107,9 @@ def test_draft_prints_five_lines_and_the_cited_evidence(env):
     assert client.calls == 1  # the saved pulse was used: only the draft needed the model
     out = result.output.splitlines()
     start = out.index("Hello Acme, I am octo.")
-    assert out[start + 4] == "Could we talk for ten minutes?"
+    assert out[start + 2] == "My public repo fastq (Python) is an example of my work: A job queue."  # fixed text, not the model's (issue 114)
+    assert out[start + 3] == "I would start by reading those comments and trying to reproduce the problem."
+    assert out[start + 4] == "Would you be open to a short conversation?"
     assert "repo fastq | Python | A job queue" in result.output
     assert "line 2 cites comment 1000" in result.output
     assert "comment 1000 | Comment 0 about it | https://news.ycombinator.com/item?id=1000" in result.output

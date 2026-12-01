@@ -43,13 +43,7 @@ class FakeClient:
             return json.dumps({"items": [{"kind": "bug", "summary": "It crashes on start", "comment_ids": [first]}]})
         facts = json.loads(user.removeprefix("Facts:\n"))
         cid = facts["comments"][0]["id"]
-        return json.dumps({"lines": [
-            {"text": f"Hello {facts['company']}, I am {facts['developer']}."},
-            {"text": f"A Show HN that links to {facts['show_hn_domain']} got a crash report.", "comment_ids": [cid]},
-            {"text": f"My repo {facts['repo']['name']} could help."},
-            {"text": "I would start with a reproduction."},
-            {"text": "Could we talk for ten minutes?"},
-        ]})
+        return json.dumps({"text": f"A Show HN that links to {facts['show_hn_domain']} got a crash report.", "comment_ids": [cid]})
 
 
 class Hn:

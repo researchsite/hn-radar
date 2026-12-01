@@ -7,8 +7,8 @@
  * cases in tests/fixtures/fit_golden.json are made by the Python code, and site/tests/hn-draft.test.js checks this file
  * against them.
  *
- * How a note is made here (the Python CLI lets a model write all five lines; a small built-in model invented facts
- * when it did, so the browser does less):
+ * How a note is made here (the Python CLI does the same since issue 114: lines 1, 3, 4 and 5 are fixed text and a model writes
+ * line 2 only. It once let a model write all five lines, and a small model invented facts, a first name and a claim about a repo):
  *   - templateDraft: five fixed lines built from the facts. It cannot say anything the facts do not say.
  *   - claimDraft: the same note with line 2 reworded by a model (see hn-ai.js). Only that one sentence comes from the
  *     model, and checkClaim holds it to the facts: it starts with the required words, cites held comments, and
@@ -17,7 +17,8 @@
  *
  * Known differences (the browser is the stricter one, so it fails safe): a comment id must be an integer here, while
  * pydantic also accepts "901" from a model. Both count a line's length in code points (Array.from here), and
- * lower-case with toLowerCase here and .lower() there, which agree for the names and phrases that are checked.
+ * lower-case with toLowerCase here and .lower() there, which agree for the names and phrases that are checked. The Python claim check
+ * (write.py check_claim) has no unsupported-words rule: checkClaim here is the stricter of the two.
  */
 (function (root, factory) {
   var api = factory();

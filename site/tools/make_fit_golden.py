@@ -16,7 +16,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from hnradar.draft.schema import ModelDraft
-from hnradar.draft.write import _check, facts_prompt
+from hnradar.draft.write import _check, facts_prompt, template_lines
 from hnradar.fingerprint import build_profile
 from hnradar.match import score_job, top_matches
 from hnradar.models import Job, Match, Profile
@@ -241,6 +241,31 @@ def prompt_cases() -> dict:
     return {"cases": facts}
 
 
+def template_cases() -> list[dict]:
+    """The fixed lines 1, 3, 4 and 5 (write.template_lines): the browser's templateDraft must make the same text (issue 114)."""
+    repo = {"name": "fastq", "language": "Python", "description": "A job queue"}
+    emoji_edge = "d" * 290 + "\U0001F600" * 20  # the cut falls inside a run of characters outside the basic plane
+    cases = [
+        ("with_language_and_description", "octo", "Acme", repo),
+        ("no_language", "octo", "Acme", {**repo, "language": None}),
+        ("empty_language_and_description", "octo", "Acme", {"name": "fastq", "language": "", "description": ""}),
+        ("no_description", "octo", "Acme", {**repo, "description": None}),
+        ("only_a_name", "octo", "Acme", {"name": "fastq"}),
+        ("username_only_no_first_name", "jacobian", "SadServers", {"name": "djangobook.com", "language": "Python", "description": None}),
+        ("whitespace_collapsed", "octo", "Acme\n  Corp\t", {**repo, "description": "A  job\n\nqueue "}),
+        ("company_that_makes_line_1_exactly_300", "octo", "A" * 282, repo),
+        ("company_that_makes_line_1_301_cut", "octo", "A" * 283, repo),
+        ("description_1000_characters_cut", "octo", "Acme", {**repo, "description": "d" * 1000}),
+        ("cut_inside_non_basic_plane_characters", "octo", "Acme", {**repo, "description": emoji_edge}),
+        ("non_latin_text", "octo", "Zürich Café \U0001F680", {"name": "fastq", "language": "Python", "description": "Очередь задач"}),
+    ]
+    return [
+        {"name": name, "username": user, "company": company, "repo": r,
+         "expected": {str(i): text for i, text in template_lines(user, company, r).items()}}
+        for name, user, company, r in cases
+    ]
+
+
 def repo_cases() -> list[dict]:
     """Which repo of the profile a match names (steps.repo_for_match), for the browser's repoForMatch."""
     out = []
@@ -254,7 +279,7 @@ def repo_cases() -> list[dict]:
 
 def make() -> dict:
     return {"profile_cases": profile_cases(), "score_cases": score_cases(), "top_cases": top_cases(), "signals_cases": signals_cases(),
-            "draft_cases": draft_cases(), "prompt": prompt_cases(), "repo_cases": repo_cases()}
+            "draft_cases": draft_cases(), "template_cases": template_cases(), "prompt": prompt_cases(), "repo_cases": repo_cases()}
 
 
 def render() -> str:
