@@ -208,7 +208,7 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
 .ck-hero h1 { font-size: clamp(1.9rem, 6vw, 2.9rem); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 12px; max-width: 22ch; }
 .ck-hero h1 em { font-style: normal; color: var(--rw-indigo-hover); }
 [data-theme="dark"] .ck-hero h1 em { color: var(--rw-orange); }
-.ck-hero .ck-sub { font-size: 1.1rem; max-width: 54ch; margin: 0 0 22px; }
+.ck-hero .ck-sub { font-size: 1.1rem; max-width: none; margin: 0 0 22px; }   /* as wide as the hero: no early line break (issue 118) */
 .ck-start { margin: 0; }
 .ck-form { display: flex; gap: 8px; max-width: 540px; padding: 6px; background: var(--rw-bg); border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r-lg); box-shadow: var(--rw-shadow-md); }
 [data-theme="dark"] .ck-form { background: var(--rw-bg-alt); } /* brand.css forces every dark-mode input to --rw-bg-alt with !important, so the box takes the same colour */
@@ -390,11 +390,75 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
   background: radial-gradient(800px 220px at 10% -20%, var(--rw-indigo-light), transparent 70%), radial-gradient(600px 200px at 100% 0%, var(--rw-orange-light), transparent 70%), var(--rw-card); }
 /* pages that fill in from a data file: reserve the space so the footer does not start on screen and jump down when the data arrives (layout shift) */
 .rw-hn-wrap--data { min-height: 100vh; }
+.rw-hn-wrap--wide { max-width: 1200px; }
+
+/* Jobs page layout (issue 118): a sticky sidebar of collapsible filter groups, the search, results header and chips in the main column.
+   Modelled on the structure of site/_private/reference/unslop.html with this site's tokens. */
+.rw-hn-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
+.rw-hn-layout[hidden] { display: none; }
+@media (max-width: 899px) { .rw-hn-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+.rw-hn-main { min-width: 0; }
+.rw-hn-side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--rw-card); border: 1px solid var(--rw-border); border-radius: var(--rw-r-lg); padding: 8px 16px; box-shadow: var(--rw-shadow-xs); }
+@media (max-width: 899px) { .rw-hn-side { position: static; max-height: none; padding: 0 16px; } }
+.rw-hn-filterbtn { display: none; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0; font: inherit; font-family: var(--rw-font-display); font-weight: 600; color: var(--rw-text); cursor: pointer; }
+.rw-hn-filterbtn .rw-hn-chev { transform: rotate(45deg); }
+.rw-hn-side.is-open .rw-hn-filterbtn .rw-hn-chev { transform: rotate(-135deg); }
+@media (max-width: 899px) { .rw-hn-filterbtn { display: flex; } .rw-hn-facets { display: none; padding-bottom: 8px; } .rw-hn-side.is-open .rw-hn-facets { display: block; } }
+.rw-hn-facet { border-top: 1px solid var(--rw-border); padding: 4px 0; }
+.rw-hn-facets > .rw-hn-facet:first-child { border-top: 0; }
+.rw-hn-facet[hidden] { display: none; }
+.rw-hn-facet summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-family: var(--rw-font-display); font-weight: 600; font-size: 0.9rem; color: var(--rw-text); }
+.rw-hn-facet summary::-webkit-details-marker { display: none; }
+.rw-hn-facet summary small { font-family: var(--rw-font-body); font-weight: 400; font-size: 0.75rem; }
+.rw-hn-chev { flex-shrink: 0; width: 8px; height: 8px; border-right: 2px solid var(--rw-text-muted); border-bottom: 2px solid var(--rw-text-muted); transform: rotate(-45deg); transition: transform 0.15s var(--rw-ease); }
+.rw-hn-facet[open] > summary .rw-hn-chev { transform: rotate(45deg); }
+.rw-hn-facet > select { width: 100%; margin: 2px 0 10px; padding: 9px 12px; min-height: 40px; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r); background: var(--rw-bg); color: var(--rw-text); font: inherit; font-size: 0.9rem; }
+.rw-hn-opts { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; }
+.rw-hn-opts label { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; font-size: 0.9rem; color: var(--rw-text); }
+.rw-hn-opts input { width: 16px; height: 16px; margin: 0; accent-color: var(--rw-indigo-hover); }
+.rw-hn-facet .rw-hn-check { padding-bottom: 8px; }
+.rw-hn-facet .rw-hn-linkbtn { margin-bottom: 8px; }
+.rw-hn-sort { display: flex; align-items: center; gap: 8px; }
+.rw-hn-sort label { font-size: 0.8rem; font-weight: 600; color: var(--rw-text-muted); }
+.rw-hn-sort select { padding: 8px 12px; min-height: 40px; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r); background: var(--rw-bg); color: var(--rw-text); font: inherit; font-size: 0.875rem; max-width: 100%; }
+.rw-hn-main .rw-hn-bar { margin-top: 16px; }
+.rw-hn-showing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.rw-hn-showing[hidden] { display: none; }
+.rw-hn-showing-label { font-size: 0.8rem; font-weight: 600; color: var(--rw-text-muted); }
+.rw-hn-showing-chips { display: contents; }
+.rw-hn-xchip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px 4px 12px; font: inherit; font-size: 0.8rem; font-weight: 500; color: var(--rw-text); background: var(--rw-orange-light); border: 1px solid var(--rw-orange-border); border-radius: var(--rw-r-full); cursor: pointer; }
+.rw-hn-xchip:hover { border-color: var(--rw-text-muted); }
+.rw-hn-xchip i { font-style: normal; font-size: 1.1rem; line-height: 1; color: var(--rw-text-muted); }
+
+/* The "data last updated" line: a small status pill in a slot that keeps its height, so nothing moves when it fills in. */
+.rw-hn-updated-slot { min-height: 32px; margin: -8px 0 20px; display: flex; align-items: center; }
+.rw-hn-updated { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 5px 14px 5px 12px; font-size: 0.8rem; line-height: 1.4; background: var(--rw-card); border: 1px solid var(--rw-border); border-radius: var(--rw-r-full); box-shadow: var(--rw-shadow-xs); }
+.rw-hn-updated[hidden] { display: none; }
+.rw-hn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rw-cyan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rw-cyan) 22%, transparent); }
+.rw-hn-updated-sep { color: var(--rw-text-subtle); }
+.rw-hn-updated-when { font-weight: 600; color: var(--rw-text); }
+
+/* Technologies: one line each, a checkbox, the name and a count; and the hint as an information icon. */
+.rw-hn-techlist { list-style: none; margin: 0; padding: 2px 2px 8px; display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
+.rw-hn-opt { display: flex; align-items: center; gap: 10px; min-height: 34px; cursor: pointer; font-size: 0.9rem; color: var(--rw-text); }
+.rw-hn-opt input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--rw-indigo-hover); cursor: pointer; }
+.rw-hn-opt-name { min-width: 0; overflow-wrap: anywhere; }
+.rw-hn-opt small { margin-left: auto; padding-left: 8px; font-size: 0.75rem; color: var(--rw-text-muted); font-variant-numeric: tabular-nums; }
+.rw-hn-facet summary { position: relative; }
+.rw-hn-info { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; border: 1px solid var(--rw-text-muted); border-radius: 50%; font-family: var(--rw-font-body); font-size: 0.7rem; font-weight: 700; font-style: italic; line-height: 1; color: var(--rw-text-muted); cursor: help; }
+.rw-hn-info:hover::after, .rw-hn-info:focus::after { content: attr(data-tip); position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 5; padding: 8px 12px; font-family: var(--rw-font-body); font-size: 0.78rem; font-weight: 500; font-style: normal; line-height: 1.4; color: var(--rw-bg); background: var(--rw-text); border-radius: var(--rw-r); box-shadow: var(--rw-shadow-sm); }
+
+/* The other pages use the width too (issue 118): insights as two columns, the company directory as a grid. */
+@media (min-width: 900px) {
+  .rw-hn-insgrid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .rw-hn-insgrid > :first-child { grid-row: span 2; }
+  .rw-hn-list--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .rw-hn-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 4px 10px; font-size: 0.8rem; font-weight: 600; border-radius: var(--rw-r-full); background: var(--rw-bg); border: 1px solid var(--rw-border-strong); color: var(--rw-text); }
 .rw-hn-hero h1 { font-size: clamp(1.8rem, 5.5vw, 2.5rem); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 10px; }
 .rw-hn-hero h1 em { font-style: normal; color: var(--rw-indigo-hover); }
 [data-theme="dark"] .rw-hn-hero h1 em { color: var(--rw-orange); }
-.rw-hn-hero .rw-hn-lead { margin: 0 0 8px; font-size: 1.02rem; }
+.rw-hn-hero .rw-hn-lead { margin: 0 0 8px; font-size: 1.02rem; max-width: none; }   /* the hero is as wide as the page: the text uses the width, no early line break */
 .rw-hn-state--soon { display: grid; justify-items: start; gap: 8px; padding: 24px; border-style: solid; border-radius: var(--rw-r-xl); background: var(--rw-card); box-shadow: var(--rw-shadow-xs); }
 .rw-hn-state--soon strong { margin: 0; font-size: 1.15rem; }
 .rw-hn-state--soon .rw-hn-btn { margin-top: 4px; }

@@ -104,3 +104,70 @@ test('the helpers are the only month names the page can draw, so markup in a mon
   assert.equal(H.monthOf({ month: hostile }), null);
   assert.deepEqual(plain(H.monthsIn([{ month: hostile }])), []);
 });
+
+// ---- the "Showing:" chips (issue 118) ----
+
+const all = { q: '', remote: 'all', month: 'all', link: false };
+const kinds = (chips) => chips.map((c) => c.kind);
+
+test('filterChips: no filter, no chip', () => {
+  assert.deepEqual(plain(H.filterChips(all, {})), []);
+  assert.deepEqual(plain(H.filterChips(null, null)), []);
+  assert.deepEqual(plain(H.filterChips(undefined, undefined)), []);
+  assert.deepEqual(plain(H.filterChips({}, {})), []);
+});
+
+test('filterChips: each filter alone gives one chip with its label and value', () => {
+  assert.deepEqual(plain(H.filterChips({ ...all, q: 'rust' }, {})), [{ kind: 'q', value: 'rust', label: 'Search: rust' }]);
+  assert.deepEqual(plain(H.filterChips({ ...all, remote: 'yes' }, {})), [{ kind: 'remote', value: 'yes', label: 'Remote' }]);
+  assert.deepEqual(plain(H.filterChips({ ...all, remote: 'hybrid' }, {})), [{ kind: 'remote', value: 'hybrid', label: 'Hybrid' }]);
+  assert.deepEqual(plain(H.filterChips({ ...all, remote: 'no' }, {})), [{ kind: 'remote', value: 'no', label: 'Not remote' }]);
+  assert.deepEqual(plain(H.filterChips({ ...all, remote: 'unknown' }, {})), [{ kind: 'remote', value: 'unknown', label: 'Not stated' }]);
+  assert.deepEqual(plain(H.filterChips({ ...all, month: '2026-12' }, {})), [{ kind: 'month', value: '2026-12', label: 'December 2026' }]);
+  assert.deepEqual(plain(H.filterChips({ ...all, link: true }, {})), [{ kind: 'link', value: '1', label: 'Has a job link' }]);
+  assert.deepEqual(plain(H.filterChips(all, { python: 'Python' })), [{ kind: 'stack', value: 'python', label: 'Python' }]);
+});
+
+test('filterChips: every kind at once, in a fixed order, technologies in the order they were picked', () => {
+  const chips = H.filterChips({ q: 'berlin', remote: 'yes', month: '2026-11', link: true }, { rust: 'Rust', python: 'Python', go: 'Go' });
+  assert.deepEqual(plain(kinds(chips)), ['q', 'remote', 'month', 'link', 'stack', 'stack', 'stack']);
+  assert.deepEqual(plain(chips.slice(4).map((c) => c.label)), ['Rust', 'Python', 'Go']);
+});
+
+test('filterChips: a value that is not a known filter value gives no chip', () => {
+  ['all', 'bogus', '', null, undefined, 7, '__proto__', 'toString', 'constructor', 'hasOwnProperty'].forEach((value) => {
+    assert.deepEqual(plain(H.filterChips({ ...all, remote: value }, {})), [], 'remote ' + String(value));
+  });
+  ['all', '2026-13', 'December', '', null, undefined, 202612, '<b>2026-12</b>'].forEach((value) => {
+    assert.deepEqual(plain(H.filterChips({ ...all, month: value }, {})), [], 'month ' + String(value));
+  });
+  ['1', 1, 'true', null, undefined, 0, false, {}].forEach((value) => {
+    assert.deepEqual(plain(H.filterChips({ ...all, link: value }, {})), [], 'link ' + String(value));
+  });
+});
+
+test('filterChips: the search text is cleaned, a blank search gives no chip, and a long one is cut in the label only', () => {
+  assert.deepEqual(plain(H.filterChips({ ...all, q: '   ' }, {})), []);
+  assert.deepEqual(plain(H.filterChips({ ...all, q: '  rust \n  go ' }, {})), [{ kind: 'q', value: 'rust go', label: 'Search: rust go' }]);
+  const forty = 'a'.repeat(40), forty1 = 'a'.repeat(41);
+  assert.equal(H.filterChips({ ...all, q: forty }, {})[0].label, 'Search: ' + forty);                      // exactly 40: whole
+  const cut = H.filterChips({ ...all, q: forty1 }, {})[0];
+  assert.equal(cut.label, 'Search: ' + 'a'.repeat(39) + '\u2026');                                          // 41: cut to 39 and an ellipsis
+  assert.equal(cut.value, forty1);                                                                          // the value is never cut
+  const emoji = '\u{1F600}'.repeat(41), cutEmoji = H.filterChips({ ...all, q: emoji }, {})[0];              // code points, not UTF-16 halves
+  assert.equal(cutEmoji.label, 'Search: ' + '\u{1F600}'.repeat(39) + '\u2026');
+});
+
+test('filterChips: technology names are cleaned, an empty name gives no chip, and a list is not a set of technologies', () => {
+  assert.deepEqual(plain(H.filterChips(all, { c: ' C++ ', empty: '', blank: '   ', nul: null })), [{ kind: 'stack', value: 'c', label: 'C++' }]);
+  assert.deepEqual(plain(H.filterChips(all, ['Python', 'Rust'])), []);
+  assert.deepEqual(plain(H.filterChips(all, 'Python')), []);
+  assert.deepEqual(plain(H.filterChips(all, 7)), []);
+});
+
+test('filterChips: markup in a label is only ever text for the page to draw with textContent', () => {
+  const hostile = '<img src=x onerror=alert(1)>';
+  const chips = H.filterChips({ ...all, q: hostile }, { x: hostile });
+  assert.equal(chips[0].label, 'Search: ' + hostile);   // the helper returns text; index.html draws it through el() as a text node
+  assert.equal(chips[1].label, hostile);
+});

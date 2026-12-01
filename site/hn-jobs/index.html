@@ -27,67 +27,80 @@
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
 
-<div id="content" class="rw-hn-wrap rw-hn-wrap--data">  <!-- a div, not <main>: the page owns this area; nav and footer are the site's -->
+<div id="content" class="rw-hn-wrap rw-hn-wrap--data rw-hn-wrap--wide">  <!-- a div, not <main>: the page owns this area; nav and footer are the site's -->
   <div id="hn-pages"></div>
   <header class="rw-hn-hero">
     <p class="rw-hn-eyebrow"><svg class="rw-hn-ico" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> Jobs from Hacker News</p>
     <h1>Who is hiring, <em>searchable</em></h1>
     <p class="rw-hn-lead">Posts from the Hacker News "Who is hiring?" thread, parsed into fields. Parsing is automatic and can be wrong, so every row links to the original comment.</p>
   </header>
-  <p class="rw-hn-small rw-hn-muted" id="hn-crawled" hidden></p>
-
-  <div class="rw-hn-panel" role="search" aria-label="Filter jobs">
-    <div class="rw-hn-field rw-hn-find">
-      <label for="hn-q">Search company, role, location, stack or the post text</label>
-      <input id="hn-q" data-clarity-mask="True" type="search" autocomplete="off" placeholder="for example: rust, climate, Berlin" aria-describedby="hn-search-note">
-      <p class="rw-hn-small rw-hn-muted" id="hn-search-note" role="status" hidden>Full-text search is not available right now, so only company, role, location and technologies are matched.</p>
-    </div>
-    <div class="rw-hn-filters">
-      <div class="rw-hn-field rw-hn-field--seg">
-        <span class="rw-hn-label" id="hn-remote-label">Remote</span>
-        <div class="rw-hn-seg" id="hn-remote" role="radiogroup" aria-labelledby="hn-remote-label">
-          <input type="radio" name="remote" id="r-all" value="all" checked><label for="r-all">Any</label>
-          <input type="radio" name="remote" id="r-yes" value="yes"><label for="r-yes">Remote</label>
-          <input type="radio" name="remote" id="r-hyb" value="hybrid"><label for="r-hyb">Hybrid</label>
-          <input type="radio" name="remote" id="r-no" value="no"><label for="r-no">Not remote</label>
-          <input type="radio" name="remote" id="r-unk" value="unknown"><label for="r-unk">Not stated</label>
-        </div>
-      </div>
-      <div class="rw-hn-field rw-hn-field--select" id="hn-month-field" hidden>
-        <label for="hn-month">Month</label>
-        <select id="hn-month"><option value="all">All months</option></select>
-      </div>
-      <div class="rw-hn-field rw-hn-field--select">
-        <label for="hn-sort">Sort</label>
-        <select id="hn-sort">
-          <option value="thread">Thread order (best match first when searching)</option>
-          <option value="company">Company A to Z</option>
-          <option value="stack">Most technologies listed</option>
-        </select>
-      </div>
-    </div>
-    <div class="rw-hn-techs">
-      <div class="rw-hn-techhead">
-        <div class="rw-hn-label" id="hn-stack-label">Technologies (pick several to require all of them)</div>
-        <label class="rw-hn-check"><input type="checkbox" id="hn-link"> Has a job link</label>
-      </div>
-      <ul class="rw-hn-chips" id="hn-stack" aria-labelledby="hn-stack-label" style="margin-top:6px"></ul>
-      <button type="button" class="rw-hn-linkbtn" id="hn-stack-more" hidden></button>
-    </div>
-  </div>
+  <div class="rw-hn-updated-slot"><p class="rw-hn-updated" id="hn-crawled" hidden></p></div>
 
   <div id="hn-state" class="rw-hn-state" role="status" hidden></div>
 
-  <div id="hn-results" hidden>
-    <div class="rw-hn-bar">
-      <p class="rw-hn-count" id="hn-count" role="status" aria-live="polite"></p>
-      <button type="button" class="rw-hn-btn" id="hn-clear" hidden>Clear filters</button>
+  <div id="hn-results" class="rw-hn-layout" hidden>
+    <aside class="rw-hn-side" id="hn-side" aria-label="Filter jobs">
+      <button type="button" class="rw-hn-filterbtn" id="hn-filterbtn" aria-expanded="false" aria-controls="hn-facets">
+        <span>Filters<span id="hn-filtercount"></span></span><i class="rw-hn-chev" aria-hidden="true"></i>
+      </button>
+      <div class="rw-hn-facets" id="hn-facets">
+        <details class="rw-hn-facet" open>
+          <summary><i class="rw-hn-chev" aria-hidden="true"></i>Remote</summary>
+          <div class="rw-hn-opts" id="hn-remote" role="radiogroup" aria-label="Remote">
+            <label><input type="radio" name="remote" id="r-all" value="all" checked> Any</label>
+            <label><input type="radio" name="remote" id="r-yes" value="yes"> Remote</label>
+            <label><input type="radio" name="remote" id="r-hyb" value="hybrid"> Hybrid</label>
+            <label><input type="radio" name="remote" id="r-no" value="no"> Not remote</label>
+            <label><input type="radio" name="remote" id="r-unk" value="unknown"> Not stated</label>
+          </div>
+        </details>
+        <details class="rw-hn-facet" id="hn-month-field" open hidden>
+          <summary><i class="rw-hn-chev" aria-hidden="true"></i>Month</summary>
+          <select id="hn-month" aria-label="Month"><option value="all">All months</option></select>
+        </details>
+        <details class="rw-hn-facet" open>
+          <summary><i class="rw-hn-chev" aria-hidden="true"></i>Technologies <span class="rw-hn-info" tabindex="0" role="img" aria-label="Pick several to require all of them" data-tip="Pick several to require all of them">i</span></summary>
+          <ul class="rw-hn-techlist" id="hn-stack" aria-label="Technologies"></ul>
+          <button type="button" class="rw-hn-linkbtn" id="hn-stack-more" hidden></button>
+        </details>
+        <details class="rw-hn-facet" open>
+          <summary><i class="rw-hn-chev" aria-hidden="true"></i>Job link</summary>
+          <label class="rw-hn-check"><input type="checkbox" id="hn-link"> Has a job link</label>
+        </details>
+      </div>
+    </aside>
+
+    <div class="rw-hn-main">
+      <div class="rw-hn-field rw-hn-find" role="search">
+        <label for="hn-q">Search company, role, location, stack or the post text</label>
+        <input id="hn-q" data-clarity-mask="True" type="search" autocomplete="off" placeholder="for example: rust, climate, Berlin" aria-describedby="hn-search-note">
+        <p class="rw-hn-small rw-hn-muted" id="hn-search-note" role="status" hidden>Full-text search is not available right now, so only company, role, location and technologies are matched.</p>
+      </div>
+
+      <div class="rw-hn-bar">
+        <p class="rw-hn-count" id="hn-count" role="status" aria-live="polite"></p>
+        <div class="rw-hn-sort">
+          <label for="hn-sort">Sort</label>
+          <select id="hn-sort">
+            <option value="thread">Thread order (best match first when searching)</option>
+            <option value="company">Company A to Z</option>
+            <option value="stack">Most technologies listed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rw-hn-showing" id="hn-showing" hidden>
+        <span class="rw-hn-showing-label">Showing:</span>
+        <span class="rw-hn-showing-chips" id="hn-chips"></span>
+        <button type="button" class="rw-hn-linkbtn" id="hn-clear">Clear all</button>
+      </div>
+
+      <div class="rw-hn-panel rw-hn-insight" id="hn-insight" aria-label="About these results"></div>
+
+      <div id="hn-empty" class="rw-hn-state" role="status" hidden></div>
+      <ul id="hn-list" class="rw-hn-list"></ul>
+      <p style="text-align:center;margin-top:16px"><button type="button" class="rw-hn-btn" id="hn-more" hidden></button></p>
     </div>
-
-    <div class="rw-hn-panel rw-hn-insight" id="hn-insight" aria-label="About these results"></div>
-
-    <ul id="hn-list" class="rw-hn-list"></ul>
-    <p style="text-align:center;margin-top:16px"><button type="button" class="rw-hn-btn" id="hn-more" hidden></button></p>
   </div>
 
   <dialog id="hn-dialog" class="rw-hn-dialog" aria-labelledby="hn-dlg-title">
@@ -237,8 +250,10 @@
     var shown = showAllStack ? ks : ks.slice(0, TOP_STACK);
     var ul = $('hn-stack'); ul.textContent = '';
     shown.forEach(function (k) {
-      var b = el('button', { type: 'button', className: 'rw-hn-chip', 'aria-pressed': sel[k] ? 'true' : 'false', 'data-k': k }, [names[k], el('small', {}, String(counts[k]))]);
-      ul.appendChild(el('li', {}, b));
+      // one line per technology: a checkbox, its name and how many posts have it (the name is a technology, so the box is masked like any field made by script)
+      var box = el('input', { type: 'checkbox', 'data-clarity-mask': 'True', 'data-k': k, 'data-name': names[k] });
+      box.checked = !!sel[k];
+      ul.appendChild(el('li', {}, el('label', { className: 'rw-hn-opt' }, [box, el('span', { className: 'rw-hn-opt-name' }, names[k]), el('small', {}, String(counts[k]))])));
     });
     var more = $('hn-stack-more');
     more.hidden = ks.length <= TOP_STACK;
@@ -258,15 +273,25 @@
       : list.length + (filtered ? ' of ' + jobs.length + ' posts match' : ' posts');
     var more = $('hn-more'); more.hidden = list.length <= limit;
     more.textContent = 'Show ' + Math.min(PAGE, list.length - limit) + ' more';
-    $('hn-clear').hidden = !active(f);
+    renderShowing(f);
     insights(list, jobs.length);
-    var st = $('hn-state');
+    var st = $('hn-empty');
     if (!list.length) {
       H.state(st, 'No posts match these filters', 'Try fewer technologies, or remove the search words. Posts that do not state remote are only found with "Not stated".', { label: 'Clear filters', run: clearAll });
       $('hn-insight').hidden = true; ul.hidden = true;
     } else { st.hidden = true; $('hn-insight').hidden = false; ul.hidden = false; }
   }
   function reset() { limit = PAGE; render(); }
+
+  // ---- "Showing:" chips: what is applied, each removable (issue 118; the chip list itself comes from HN.filterChips) ----
+  function renderShowing(f) {
+    var chips = H.filterChips(f, sel), box = $('hn-chips'); box.textContent = '';
+    chips.forEach(function (c) {
+      box.appendChild(el('button', { type: 'button', className: 'rw-hn-xchip', 'data-kind': c.kind, 'data-value': c.value, 'aria-label': 'Remove filter: ' + c.label }, [c.label, el('i', { 'aria-hidden': 'true' }, '\u00d7')]));
+    });
+    $('hn-showing').hidden = chips.length === 0;
+    $('hn-filtercount').textContent = chips.length ? ' (' + chips.length + ')' : '';
+  }
 
   // ---- full-text search: the page reads only comment ids from the index (HN.search in hn.js), never text ----
   function runSearch(q) {
@@ -333,14 +358,27 @@
   $('hn-sort').addEventListener('change', reset);
   $('hn-month').addEventListener('change', reset);
   $('hn-clear').addEventListener('click', clearAll);
+  $('hn-chips').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-kind]'); if (!b) return;
+    var kind = b.getAttribute('data-kind'), value = b.getAttribute('data-value');
+    if (kind === 'remote') $('r-all').checked = true;
+    else if (kind === 'month') $('hn-month').value = 'all';
+    else if (kind === 'link') $('hn-link').checked = false;
+    else if (kind === 'stack') delete sel[value];
+    if (kind === 'q') { $('hn-q').value = ''; runSearch('').then(reset); } else reset();
+    var next = $('hn-chips').querySelector('button'); (next || $('hn-q')).focus();   // the focus stays among the chips, or goes to the search box
+  });
+  $('hn-filterbtn').addEventListener('click', function () {   // under 900px the filters open and close from this button
+    var open = $('hn-side').classList.toggle('is-open'); this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
   $('hn-more').addEventListener('click', function () { limit += PAGE; render(); });
   $('hn-stack-more').addEventListener('click', function () { showAllStack = !showAllStack; render(); });
-  $('hn-stack').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-k]'); if (!b) return;
+  $('hn-stack').addEventListener('change', function (e) {
+    var b = e.target.closest('input[data-k]'); if (!b) return;
     var k = b.getAttribute('data-k');
-    if (sel[k]) delete sel[k]; else sel[k] = b.firstChild.textContent;
+    if (b.checked) sel[k] = b.getAttribute('data-name'); else delete sel[k];
     limit = PAGE; render();
-    var again = $('hn-stack').querySelector('button[data-k="' + k.replace(/["\\]/g, '\\$&') + '"]'); if (again) again.focus();
+    var again = $('hn-stack').querySelector('input[data-k="' + k.replace(/["\\]/g, '\\$&') + '"]'); if (again) again.focus();
   });
   $('hn-list').addEventListener('click', function (e) {
     var b = e.target.closest('a[data-id]'); if (b) { e.preventDefault(); open(parseInt(b.getAttribute('data-id'), 10), b); }
