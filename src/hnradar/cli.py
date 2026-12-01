@@ -13,7 +13,7 @@ from hnradar.closed import closing_reply_id, opens_with_closing_notice
 from hnradar.draft.write import write_draft
 from hnradar.match import TOP_MATCHES, top_matches
 from hnradar.models import Job, MatchResult, Profile
-from hnradar.parse import is_candidate_profile, parse_comment, thread_month
+from hnradar.parse import is_candidate_profile, parse_comment, previous_thread, thread_month
 from hnradar import radar as radar_mod
 from hnradar.pulse.cluster import MIN_COMMENTS, PulseError, cluster
 from hnradar.showhn import build_result, normalize_domain
@@ -31,38 +31,44 @@ def _root() -> None:
 
 @app.command("fetch-hiring")
 def fetch_hiring(
-    limit: Annotated[int | None, typer.Option(min=0, help="Max number of jobs to keep.")] = None,
+    limit: Annotated[int | None, typer.Option(min=0, help="Max number of jobs to keep (a quick test of the newest thread: the previous month is not added).")] = None,
     out: Annotated[
         Path | None,
         typer.Option(help="Output JSON file (default data/jobs.json; with --json only written if given)."),
     ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Print jobs as JSON to stdout instead of a table.")] = False,
+    keep_previous_below: Annotated[
+        int,
+        typer.Option(
+            "--keep-previous-below",
+            min=0,
+            help="Also keep the previous month's jobs while the newest thread has fewer than this many jobs (0 turns it off).",
+        ),
+    ] = 150,
 ) -> None:
     """Fetch the latest 'Ask HN: Who is hiring?' thread, write parsed jobs as JSON and print a table."""
+    previous_story = None
+    notes: list[str] = []
     try:
-        story = hn.find_latest_hiring_story()
+        stories = hn.find_hiring_stories()
+        story = stories[0]
         comments = hn.top_level_comments(hn.fetch_item(story["id"]))
-    except (hn.HNError, httpx.HTTPError) as exc:  # HNError covers non-JSON responses
+        if limit is not None:
+            comments = comments[:limit]
+        jobs, skipped = _jobs_from_thread(story, comments)
+        newest_count, previous_count = len(jobs), 0
+        if limit is None and 0 < keep_previous_below and newest_count < keep_previous_below:
+            previous_story, why = previous_thread(stories)
+            if previous_story is None:
+                notes.append(f"Wrote the newest thread only: {why}.")
+            else:
+                older, older_skipped = _jobs_from_thread(previous_story, hn.top_level_comments(hn.fetch_item(previous_story["id"])))
+                seen = {j.comment_id for j in jobs}
+                older = [j for j in older if j.comment_id not in seen]  # a post in both threads stays once, the newest thread's copy
+                jobs, skipped, previous_count = jobs + older, skipped + older_skipped, len(older)
+    except (hn.HNError, httpx.HTTPError) as exc:  # HNError covers non-JSON responses; any failure here, the previous thread included, writes no file
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc
-
-    if limit is not None:
-        comments = comments[:limit]
-    month = thread_month(story["title"])
-    jobs = []
-    skipped = 0
-    for c in comments:
-        job = parse_comment(int(c["id"]), c["text"])
-        if is_candidate_profile(job.raw_text):  # a person offering themselves, not a job
-            skipped += 1
-            continue
-        closed_id = closing_reply_id(c)
-        if closed_id is None and opens_with_closing_notice(job.raw_text):  # the poster put the notice on the post itself
-            closed_id = job.comment_id
-        if closed_id is not None:
-            job.closed, job.closed_comment_id = True, closed_id
-        job.month, job.thread_id = month, int(story["id"])
-        jobs.append(job)
 
     records = [j.model_dump() for j in jobs]
     target = out if out is not None else (None if json_output else Path("data/jobs.json"))
@@ -76,13 +82,43 @@ def fetch_hiring(
         typer.echo(json.dumps(records, indent=2, ensure_ascii=True))
         if skipped:
             typer.echo(skipped_note, err=True)  # stderr keeps stdout valid JSON
+        for note in notes:
+            typer.echo(note, err=True)
         return
 
-    typer.echo(f'Wrote {len(jobs)} jobs from "{_terminal_safe(story["title"])}" to {target}')
+    if previous_story is not None:
+        typer.echo(
+            f'Wrote {len(jobs)} jobs from "{_terminal_safe(story["title"])}" ({newest_count} jobs, fewer than {keep_previous_below}) '
+            f'and "{_terminal_safe(previous_story["title"])}" ({previous_count} jobs) to {target}'
+        )
+    else:
+        typer.echo(f'Wrote {len(jobs)} jobs from "{_terminal_safe(story["title"])}" to {target}')
+    for note in notes:
+        typer.echo(note, err=True)
     if skipped:
         typer.echo(skipped_note)
     for j in jobs:
         typer.echo(f"{_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote, j.work_mode)}")
+
+
+def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int]:
+    """The jobs of one thread, each stamped with that thread's month and story id, and how many candidate profiles were skipped."""
+    month = thread_month(story["title"])
+    jobs: list[Job] = []
+    skipped = 0
+    for c in comments:
+        job = parse_comment(int(c["id"]), c["text"])
+        if is_candidate_profile(job.raw_text):  # a person offering themselves, not a job
+            skipped += 1
+            continue
+        closed_id = closing_reply_id(c)
+        if closed_id is None and opens_with_closing_notice(job.raw_text):  # the poster put the notice on the post itself
+            closed_id = job.comment_id
+        if closed_id is not None:
+            job.closed, job.closed_comment_id = True, closed_id
+        job.month, job.thread_id = month, int(story["id"])
+        jobs.append(job)
+    return jobs, skipped
 
 
 def _terminal_safe(text: str | None) -> str:

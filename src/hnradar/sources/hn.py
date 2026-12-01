@@ -96,8 +96,8 @@ def _warn_cache_not_written(exc: OSError) -> None:
         pass
 
 
-def find_latest_hiring_story(*, cache_dir: Path | None = None, use_cache: bool = True) -> dict:
-    """Return {"id": int, "title": str} of the newest "Ask HN: Who is hiring?" story."""
+def find_hiring_stories(*, cache_dir: Path | None = None, use_cache: bool = True) -> list[dict]:
+    """Every "Ask HN: Who is hiring?" story the search returns, newest first, as {"id": int, "title": str} (issue 110)."""
     data = _get_json(
         "search_by_date",
         {"tags": "story,author_whoishiring", "query": "who is hiring"},
@@ -109,11 +109,18 @@ def find_latest_hiring_story(*, cache_dir: Path | None = None, use_cache: bool =
     hits = [h for h in data.get("hits", []) if (h.get("title") or "").lower().startswith(TITLE_PREFIX)]
     if not hits:
         raise HNError("No 'Ask HN: Who is hiring?' story found")
-    latest = max(hits, key=lambda h: h.get("created_at_i", 0))
-    story_id = str(latest.get("objectID", ""))
-    if not re.fullmatch(r"[1-9][0-9]*", story_id):  # a job is stamped with this id (issue 107), and a zero or text id would write a file the readers refuse
-        raise HNError(f"Unexpected search response: the newest thread has no positive numeric id: {story_id!r}")
-    return {"id": int(story_id), "title": latest["title"]}
+    stories = []
+    for hit in sorted(hits, key=lambda h: h.get("created_at_i", 0), reverse=True):  # a stable sort: of equal times the first listed stays first
+        story_id = str(hit.get("objectID", ""))
+        if not re.fullmatch(r"[1-9][0-9]*", story_id):  # a job is stamped with this id (issue 107), and a zero or text id would write a file the readers refuse
+            raise HNError(f"Unexpected search response: a hiring thread has no positive numeric id: {story_id!r}")
+        stories.append({"id": int(story_id), "title": hit["title"]})
+    return stories
+
+
+def find_latest_hiring_story(*, cache_dir: Path | None = None, use_cache: bool = True) -> dict:
+    """Return {"id": int, "title": str} of the newest "Ask HN: Who is hiring?" story."""
+    return find_hiring_stories(cache_dir=cache_dir, use_cache=use_cache)[0]
 
 
 def _check_search_shape(data) -> None:

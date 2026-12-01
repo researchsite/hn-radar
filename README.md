@@ -61,11 +61,14 @@ uv run hnradar fetch-hiring                 # whole thread, writes data/jobs.jso
 uv run hnradar fetch-hiring --limit 20 --out data/cache/quick.json   # first 20 posts only (quick test, kept out of git)
 uv run hnradar fetch-hiring --out other.json
 uv run hnradar fetch-hiring --json          # print JSON instead of a table (writes a file only with --out)
+uv run hnradar fetch-hiring --keep-previous-below 100   # keep last month's jobs until the newest thread has 100 jobs (default 150, 0 is off)
 ```
 
 Without `--out` the command writes `data/jobs.json`, which is committed (the careers site reads it), so a limited run would replace the full file: pass `--out` for every experiment, and undo a slip with `git checkout data/jobs.json`. In the table, `-` means the post names no role and `?` means it does not say whether the job is remote.
 
 Each job also records the thread it is under, which is not read from the post: `month` (such as `2026-12`) comes from the thread title, and `thread_id` is the Hacker News story id of that "Who is hiring?" thread. Both are empty in a file made before they existed, and `month` stays empty when the title names no English month (it is never guessed from a date).
+
+Early in a month the newest thread is thin (a thread had 43 comments on its first day against 376 for the month before). So `fetch-hiring` also keeps the previous month's jobs while the newest thread has fewer than 150 jobs: it fetches the thread of the calendar month before and writes both, newest month first, each job with its own `month` and `thread_id`. At 150 jobs or more it writes the newest month only. Change the number with `--keep-previous-below N`; 0 turns it off. `--limit` is a quick test of the newest thread and never adds the previous month. If the previous thread cannot be fetched the command stops with an error and writes no file. If there is no thread for the month before, it writes the newest thread alone and says why on stderr.
 
 Posts by people looking for work (not hiring) are skipped and counted (`Skipped N candidate profile(s)`), so `--limit 20` can give fewer than 20 jobs.
 

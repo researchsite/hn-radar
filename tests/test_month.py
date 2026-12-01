@@ -105,7 +105,7 @@ def test_the_two_fields_are_independent():
 def test_fetch_hiring_stamps_every_job_with_its_month_and_thread(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "jobs.json"
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
     assert result.exit_code == 0, result.output
     jobs = [Job.model_validate(j) for j in json.loads(out.read_text(encoding="utf-8"))]
     assert len(jobs) == 3
@@ -122,7 +122,7 @@ def test_fetch_hiring_limit_one_still_stamps_the_one_job(mock_hn, tmp_path, monk
 
 def test_fetch_hiring_json_output_carries_the_fields(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["fetch-hiring", "--json"])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--json"])
     assert result.exit_code == 0, result.output
     assert all(r["month"] == "2026-11" and r["thread_id"] == STORY_ID for r in json.loads(result.stdout))
 
@@ -133,7 +133,7 @@ def test_a_thread_title_without_a_month_leaves_month_none_and_still_succeeds(res
     respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=search))
     respx_mock.get(ITEM_URL).mock(return_value=httpx.Response(200, json=ITEM_RESPONSE))
     out = tmp_path / "jobs.json"
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
     assert result.exit_code == 0, result.output
     records = json.loads(out.read_text(encoding="utf-8"))
     assert records and all(r["month"] is None and r["thread_id"] == STORY_ID for r in records)
@@ -142,7 +142,7 @@ def test_a_thread_title_without_a_month_leaves_month_none_and_still_succeeds(res
 def test_the_search_still_skips_the_who_wants_to_be_hired_thread(mock_hn, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "jobs.json"
-    runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
     assert {r["thread_id"] for r in json.loads(out.read_text(encoding="utf-8"))} == {STORY_ID}  # 99, not the newer 100
 
 
@@ -152,7 +152,7 @@ def test_an_upstream_error_status_writes_no_file(respx_mock, tmp_path, monkeypat
     respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=SEARCH_RESPONSE))
     respx_mock.get(ITEM_URL).mock(return_value=httpx.Response(status))
     out = tmp_path / "jobs.json"
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
     assert result.exit_code == 1
     assert not out.exists()
 
@@ -195,7 +195,7 @@ def test_a_newest_thread_without_a_positive_numeric_id_is_an_error_and_writes_no
     search = {"hits": [{"objectID": story_id, "title": "Ask HN: Who is hiring? (November 2026)", "created_at_i": 1792900000}]}
     respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=search))
     out = tmp_path / "jobs.json"
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
     assert result.exit_code == 1
     assert "no positive numeric id" in result.output
     assert not out.exists()
@@ -206,7 +206,7 @@ def test_a_thread_response_that_is_not_json_is_an_error_and_writes_no_file(respx
     respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=SEARCH_RESPONSE))
     respx_mock.get(ITEM_URL).mock(return_value=httpx.Response(200, text="<html>not json</html>"))
     out = tmp_path / "jobs.json"
-    result = runner.invoke(app, ["fetch-hiring", "--out", str(out)])
+    result = runner.invoke(app, ["fetch-hiring", "--keep-previous-below", "0", "--out", str(out)])
     assert result.exit_code == 1
     assert not out.exists()
 
