@@ -9,8 +9,23 @@ You need:
 
 - Python 3.13+ and [uv](https://docs.astral.sh/uv/). `uv sync` creates `.venv` and installs the locked dependencies.
 - An internet connection: `fetch-hiring`, `showhn` and `fingerprint` read public Hacker News and GitHub data.
-- Optional: Node 20+, only for the site's JavaScript tests (`uv run pytest` skips them without Node).
-- Only for `pulse`, `draft` and `radar`: [Ollama](https://ollama.com/) running on your machine with the default model (`ollama pull qwen2.5:7b`). The other commands do not use a model.
+- Optional: [Node.js](https://nodejs.org/) 20+, only for the site's JavaScript tests (`uv run pytest` skips them without Node).
+- Only for `pulse`, `draft` and `radar`: [Ollama](https://ollama.com/) running on your machine (open the Ollama app, or run `ollama serve`) with the default model (`ollama pull qwen2.5:7b`). The other commands do not use a model.
+
+Install uv with its official installer (from the [uv installation page](https://docs.astral.sh/uv/getting-started/installation/), which also lists `pip install uv`, `winget install --id=astral-sh.uv -e` and other ways), then open a new terminal so `uv` is found:
+
+```
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# macOS and Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# if you do not have Python 3.13 yet (any system)
+uv python install 3.13
+```
+
+Then, from a clone of this repository:
 
 ```
 uv sync
@@ -107,6 +122,8 @@ link. Read them before you send anything: a small model can say more about the r
 states. Nothing is sent. A careers subdomain (`jobs.acme.com`) is searched as given and may find no story. A company's own page on a
 platform (`acme.github.io`) and a company that is itself a listed platform are skipped on purpose: the safe
 side, not a solved case. If the 10 best matches give no draft, it says lower-ranked matches were not checked.
+
+If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and nothing was written. That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`), or try another GitHub user. A draft is not guaranteed for every user.
 
 ### radar
 
