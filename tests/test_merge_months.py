@@ -44,7 +44,7 @@ def thread(story_id, title, comments):
 
 
 def mock_search(respx_mock, hits=SEARCH_HITS):
-    respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"hits": hits}))
+    return respx_mock.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"hits": hits}))
 
 
 def mock_thread(respx_mock, story_id, title, comments):
@@ -177,9 +177,14 @@ def test_the_previous_thread_is_the_one_of_the_calendar_month_before():
     assert parse.previous_thread(stories) == (stories[1], "")
 
 
-def test_of_two_threads_for_the_same_month_the_newest_is_used():
+def test_of_two_threads_for_the_same_month_the_newest_is_used_and_the_other_is_named():
     stories = [story(4, "Ask HN: Who is hiring? (December 2026)"), story(3, "Ask HN: Who is hiring? (November 2026)"), story(2, "Ask HN: Who is hiring? (November 2026)")]
-    assert parse.previous_thread(stories)[0] == stories[1]
+    assert parse.previous_thread(stories) == (stories[1], "2 threads are titled for 2026-11: used the newest (3) and ignored 2")
+
+
+def test_of_three_threads_for_one_month_every_ignored_one_is_named():
+    stories = [story(5, "Ask HN: Who is hiring? (December 2026)")] + [story(n, "Ask HN: Who is hiring? (November 2026)") for n in (4, 3, 2)]
+    assert parse.previous_thread(stories)[1] == "3 threads are titled for 2026-11: used the newest (4) and ignored 3, 2"
 
 
 def test_a_gap_is_not_bridged():
@@ -221,10 +226,54 @@ def test_the_search_lists_hiring_stories_newest_first_without_the_others(respx_m
     ]
 
 
-def test_an_older_hiring_story_with_a_bad_id_is_an_error_too(respx_mock, tmp_path):
+def test_the_search_asks_for_enough_hits_to_reach_back_more_than_a_year(respx_mock, tmp_path):
+    route = mock_search(respx_mock)
+    hn.find_hiring_stories(cache_dir=tmp_path)
+    assert route.calls.last.request.url.params["hitsPerPage"] == "50"
+
+
+def test_an_older_hiring_story_with_a_bad_id_is_listed_with_no_id(respx_mock, tmp_path):
     mock_search(respx_mock, [SEARCH_HITS[1], hit(0, "Ask HN: Who is hiring? (November 2026)", 1790000200)])
-    with pytest.raises(hn.HNError, match="no positive numeric id"):
+    assert hn.find_hiring_stories(cache_dir=tmp_path) == [
+        {"id": DEC, "title": "Ask HN: Who is hiring? (December 2026)"},
+        {"id": None, "title": "Ask HN: Who is hiring? (November 2026)"},
+    ]
+
+
+def test_a_newest_hiring_story_with_a_bad_id_is_still_an_error(respx_mock, tmp_path):
+    mock_search(respx_mock, [hit(0, "Ask HN: Who is hiring? (December 2026)", 1800000200), SEARCH_HITS[3]])
+    with pytest.raises(hn.HNError, match="newest hiring thread has no positive numeric id"):
         hn.find_hiring_stories(cache_dir=tmp_path)
+
+
+@pytest.mark.parametrize("args, merges", [(["--limit", "2"], False), (["--keep-previous-below", "0"], False), ([], True)])
+def test_an_unrelated_older_story_with_a_bad_id_does_not_stop_any_run(respx_mock, tmp_path, monkeypatch, args, merges):
+    hits = [SEARCH_HITS[1], SEARCH_HITS[3], hit(0, "Ask HN: Who is hiring? (October 2026)", 1780000200)]  # October is not the month before December
+    mock_search(respx_mock, hits)
+    mock_thread(respx_mock, DEC, "Ask HN: Who is hiring? (December 2026)", DEC_POSTS)
+    mock_thread(respx_mock, NOV, "Ask HN: Who is hiring? (November 2026)", NOV_POSTS)
+    result, records = fetch(tmp_path, monkeypatch, *args)
+    assert result.exit_code == 0, result.output
+    assert len(records) == (7 if merges else (2 if args == ["--limit", "2"] else 3))
+
+
+def test_a_previous_month_with_a_bad_id_is_an_error_and_writes_no_file(respx_mock, tmp_path, monkeypatch):
+    mock_search(respx_mock, [SEARCH_HITS[1], hit(0, "Ask HN: Who is hiring? (November 2026)", 1790000200)])
+    mock_thread(respx_mock, DEC, "Ask HN: Who is hiring? (December 2026)", DEC_POSTS)
+    result, records = fetch(tmp_path, monkeypatch)
+    assert result.exit_code == 1 and records is None
+    assert "has no positive numeric id" in result.stderr
+
+
+def test_two_threads_for_the_previous_month_use_the_newest_and_name_the_other(respx_mock, tmp_path, monkeypatch):
+    twin = hit(196, "Ask HN: Who is hiring? (November 2026)", 1789000200)  # an older thread with the same month; its item is not mocked
+    mock_search(respx_mock, [SEARCH_HITS[1], SEARCH_HITS[3], twin])
+    mock_thread(respx_mock, DEC, "Ask HN: Who is hiring? (December 2026)", DEC_POSTS)
+    mock_thread(respx_mock, NOV, "Ask HN: Who is hiring? (November 2026)", NOV_POSTS)
+    result, records = fetch(tmp_path, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert {r["thread_id"] for r in records} == {DEC, NOV}
+    assert "Note: 2 threads are titled for 2026-11: used the newest (199) and ignored 196." in result.stderr
 
 
 # ---- the previous thread cannot be read ----

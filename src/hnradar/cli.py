@@ -62,6 +62,10 @@ def fetch_hiring(
             if previous_story is None:
                 notes.append(f"Wrote the newest thread only: {why}.")
             else:
+                if previous_story["id"] is None:  # listed with a bad id: fine until it is the one to fetch
+                    raise hn.HNError(f"the previous thread ({_terminal_safe(previous_story['title'])}) has no positive numeric id")
+                if why:
+                    notes.append(f"Note: {why}.")
                 older, older_skipped = _jobs_from_thread(previous_story, hn.top_level_comments(hn.fetch_item(previous_story["id"])))
                 seen = {j.comment_id for j in jobs}
                 older = [j for j in older if j.comment_id not in seen]  # a post in both threads stays once, the newest thread's copy

@@ -15,6 +15,7 @@ import httpx
 API = "https://hn.algolia.com/api/v1"
 DEFAULT_CACHE_DIR = Path("data/cache")
 SEARCH_TTL = 60 * 60
+HIRING_SEARCH_HITS = 50
 ITEM_TTL = 6 * 60 * 60
 SHOW_HN_TTL = 60 * 60
 SHOW_HN_PAGE = 50  # hits requested per search; the caller reports when total_hits is larger
@@ -97,10 +98,12 @@ def _warn_cache_not_written(exc: OSError) -> None:
 
 
 def find_hiring_stories(*, cache_dir: Path | None = None, use_cache: bool = True) -> list[dict]:
-    """Every "Ask HN: Who is hiring?" story the search returns, newest first, as {"id": int, "title": str} (issue 110)."""
+    """Every "Ask HN: Who is hiring?" story in the newest HIRING_SEARCH_HITS hits, newest first, as {"id": int | None, "title": str} (issue 110).
+    The account posts three threads a month, so 50 hits reach back more than a year. The newest story must have a positive numeric id;
+    an older one with a bad id is listed with id None and is an error only if it is chosen as the previous month."""
     data = _get_json(
         "search_by_date",
-        {"tags": "story,author_whoishiring", "query": "who is hiring"},
+        {"tags": "story,author_whoishiring", "query": "who is hiring", "hitsPerPage": str(HIRING_SEARCH_HITS)},
         ttl=SEARCH_TTL,
         cache_dir=cache_dir,
         use_cache=use_cache,
@@ -112,9 +115,10 @@ def find_hiring_stories(*, cache_dir: Path | None = None, use_cache: bool = True
     stories = []
     for hit in sorted(hits, key=lambda h: h.get("created_at_i", 0), reverse=True):  # a stable sort: of equal times the first listed stays first
         story_id = str(hit.get("objectID", ""))
-        if not re.fullmatch(r"[1-9][0-9]*", story_id):  # a job is stamped with this id (issue 107), and a zero or text id would write a file the readers refuse
-            raise HNError(f"Unexpected search response: a hiring thread has no positive numeric id: {story_id!r}")
-        stories.append({"id": int(story_id), "title": hit["title"]})
+        usable = bool(re.fullmatch(r"[1-9][0-9]*", story_id))
+        if not usable and not stories:  # a job is stamped with the newest id (issue 107), and a zero or text id would write a file the readers refuse
+            raise HNError(f"Unexpected search response: the newest hiring thread has no positive numeric id: {story_id!r}")
+        stories.append({"id": int(story_id) if usable else None, "title": hit["title"]})
     return stories
 
 
