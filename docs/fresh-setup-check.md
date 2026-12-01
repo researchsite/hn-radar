@@ -40,7 +40,7 @@ Rules:
 Finish with one table: step | worked? (yes / no / needed a workaround) | what was missing or unclear. Then a list titled "Manual steps a person still has to do by hand".
 ```
 
-## What the four passes found (30 November to 1 December 2026)
+## What the passes found (30 November to 1 December 2026)
 
 | Pass | Run on | Found | Fixed in |
 |---|---|---|---|
@@ -48,12 +48,16 @@ Finish with one table: step | worked? (yes / no / needed a workaround) | what wa
 | 2 | after #95 | Still no uv install command (not noticed: the tools were already installed on that machine); `draft` and `radar` exit 1 with "model output was invalid after 2 attempts ... cites no comment" and the README did not explain it | [#97](https://github.com/researchsite/hn-radar/pull/97) |
 | 3 | after #97 | No estimate of how long `radar` takes (about 2.5 minutes with `qwen2.5:14b`); `match` works from the committed `data/jobs.json` but the README said to fetch first; the two Ollama errors were not described; the draft warning said only a small model overreaches | [#99](https://github.com/researchsite/hn-radar/pull/99) |
 | 4 | after #99 | No README problem. Everything ran, and the README's claims matched what the agent saw (2m10s against "about 2.5 minutes", the `partial` text, the overreach warning) | no change needed |
+| 5 | after #101 | Everything ran. Two README problems: the sentence "an `HTTP <status>` error usually means the model is not installed" was incomplete (the first `radar` run stopped with `HTTP 500 ... CUDA error: out of memory` for `qwen2.5:14b` and passed on an unchanged re-run); and skipped candidate profiles were not mentioned (`--limit 20` gave 19 jobs and `Skipped 1 candidate profile`). The by-hand steps were spread across four places | [#103](https://github.com/researchsite/hn-radar/pull/103) |
+| 6 | after #103 | No README problem. Everything ran; `radar` with `qwen2.5:14b` stopped once with the same out-of-memory error and passed on the re-run that the README tells the reader to do. The agent's remaining notes: Ollama and Node have a link and no install command, and no example username is given (the README says your own works) | no change needed |
 
-`uv run pytest` passed in every pass, with 1 skipped on Windows (1027, 1034, 1040 and 1040 tests, as the suite grew). Three tests keep the README in step with the code: the Commands table lists the same commands as `hnradar --help`, Setup names the code's default Ollama model, and every package in `uv.lock` has a licence row.
+`uv run pytest` passed in every pass, with 1 skipped on Windows (1027, 1034, 1040, 1040, 1049 and 1049 tests, as the suite grew). Four tests keep the README in step with the code: the Commands table lists the same commands as `hnradar --help`, Setup names the code's default Ollama model, every package in `uv.lock` has a licence row, and every relative link points to a file that exists.
+
+`radar` with `qwen2.5:14b` needed a second run in 2 of the 4 passes where it was used (passes 5 and 6): the first run stopped with an out-of-memory error from Ollama and the same command passed when run again. Passes 3 and 4 passed the first time. That is one machine, not a rate; the README tells the reader to run it again.
 
 ## What the check did not prove
 
-- **The install commands were never run on a bare machine.** On the test machine Python 3.13, uv, Node and Ollama (with `qwen2.5:7b` and `qwen2.5:14b`) were already installed, so the agent confirmed that the README gives a command or link for each, and ran none of them. The uv commands are copied from uv's own installation page.
+- **The install commands were never run on a bare machine.** On the test machine, in every pass, Python 3.13, uv, Node and Ollama (with `qwen2.5:7b` and `qwen2.5:14b`) were already installed, so the agent confirmed that the README gives a command or link for each, and ran none of them. The uv commands are copied from uv's own installation page.
 - **A draft can overreach, and this is not fixed.** In a real run, a 14b model opened a draft with a first name it could not know (only the username was known) and described a repository as a solution to a problem its evidence line, `no description`, did not support. The citation check guards the line that quotes users, not the other lines. The README says to read every draft and its evidence before sending, and that a bigger model does not prevent this.
 - **Seen but not explained:** one Show HN title printed with a replacement character when the output was redirected to a file on Windows. It is probably the console's encoding; it was not investigated.
-- The agent is a model. It can miss a gap, as the missing install command in pass 2 shows. Four clean-looking passes lower the risk; they do not remove it.
+- The agent is a model. It can miss a gap, as the missing install command in pass 2 shows. Clean-looking passes lower the risk; they do not remove it.
