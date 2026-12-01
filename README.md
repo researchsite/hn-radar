@@ -149,7 +149,7 @@ uv run pytest
 node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js     # the site's JavaScript (pytest also runs it when node is installed)
 ```
 
-Node 20+ is needed for the `node` line. On Windows `uv run pytest` reports 1 skipped test: a file-permission check that does not apply there.
+Node 20+ is needed for the `node` line. With Node installed, `uv run pytest` reports 1 skipped test on Windows: a file-permission check that does not apply there. Without Node, the JavaScript tests are skipped as well.
 
 GitHub Actions runs both on every pull request and on `main` (`.github/workflows/tests.yml`). A green run means those tests passed on a clean Linux machine; the review gate and the real-data run are separate.
 
@@ -185,11 +185,11 @@ HN Radar was built in public as a small "software factory", with AI doing most o
 
 - **Tickets first.** Every change starts as a GitHub issue with the result, acceptance criteria and edge cases written before any code.
 - **Claude Code wrote the code and tests**, working from the ticket and the rules in [AGENTS.md](AGENTS.md). One early change (PR #9) was written by a local agent run through `scripts/agent-poll.ps1`. The author ran every command, read the output, pushed and merged. No pull request was merged without that.
-- **Qodo reviews every pull request**, and a local `qodo review` runs before the push. A pull request into `main` is not merged while a High finding is open. A finding is fixed, or dismissed by the author with evidence (a few were dismissed as false positives, and the PR says why).
+- **Qodo reviews every pull request**, and a local `qodo review` runs before the push. A pull request into `main` is not merged while a valid High or Medium finding is open. A finding is fixed, or dismissed by the author with evidence (a few were dismissed as false positives, and the PR says why).
 - **Tests are the proof.** A change ships edge-case tests, and the pull request description shows a table of every input, limit and upstream call with the test that covers it, or `N/A` with a reason. GitHub Actions runs the test suite on a clean machine for every pull request.
 - **Real data, not only mocks.** The parser and the site were run against the live "Who is hiring?" thread and the output was read before merging.
 
-The daily notes, the Qodo findings and the decisions are in the hackathon replies linked from the project's submission.
+The decisions and the Qodo findings are in this repository's closed issues and pull requests; the day-by-day replies are in the [Qodo Hackathon 2026 discussions](https://github.com/orgs/qodo-hackathon/discussions).
 
 ## Contributing
 
