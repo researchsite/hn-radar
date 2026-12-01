@@ -123,7 +123,7 @@ states. Nothing is sent. A careers subdomain (`jobs.acme.com`) is searched as gi
 platform (`acme.github.io`) and a company that is itself a listed platform are skipped on purpose: the safe
 side, not a solved case. If the 10 best matches give no draft, it says lower-ranked matches were not checked.
 
-If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and nothing was written. That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`), or try another GitHub user. A draft is not guaranteed for every user.
+If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and no draft was written (`radar --out` still saves a file, with `status: failed` and the step). That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`), or try another GitHub user. A draft is not guaranteed for every user.
 
 ### radar
 
