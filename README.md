@@ -99,7 +99,7 @@ uv run hnradar match octocat --json
 uv run hnradar match octocat --jobs data/jobs.json --profiles-dir data/profiles
 ```
 
-Run `fetch-hiring` and `fingerprint` first. Scoring is deterministic: language matches 20 points each, topic
+Run `fingerprint` first. `match` reads the committed `data/jobs.json`, so it works on a fresh clone; `fetch-hiring` refreshes the jobs. Scoring is deterministic: language matches 20 points each, topic
 matches 10, a remote bonus of 5 only when something else matched, capped at 100. Ties go to the newer post.
 The command exits with an error if the profile is missing, malformed, belongs to another user, or if two
 profile files differ only by letter case.
@@ -118,12 +118,13 @@ host, a Show HN links to that domain, and the thread has a `pulse` "bug" whose c
 thread. If none qualifies it prints `No cited problem found` with the reason per company and writes no draft
 (exit 0). The note says "a Show HN that links to ..." because a link does not show the company posted it.
 Under the note it prints the repo description, each cited comment (cleaned, cut to 300 characters) and its HN
-link. Read them before you send anything: a small model can say more about the repo than its description
-states. Nothing is sent. A careers subdomain (`jobs.acme.com`) is searched as given and may find no story. A company's own page on a
+link. Read them before you send anything: any model, large or small, can say more than its evidence supports. In a real run a 14b model greeted the user by a first name it could not know (only the username was known) and described a repo as a solution to a problem its evidence line, `no description`, did not support. The citation check guards the line that quotes users, not the other lines, and a bigger model does not prevent this. Nothing is sent. A careers subdomain (`jobs.acme.com`) is searched as given and may find no story. A company's own page on a
 platform (`acme.github.io`) and a company that is itself a listed platform are skipped on purpose: the safe
 side, not a solved case. If the 10 best matches give no draft, it says lower-ranked matches were not checked.
 
-If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and no draft was written (`radar --out` still saves a file, with `status: failed` and the step). That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`), or try another GitHub user. A draft is not guaranteed for every user.
+If `draft` or `radar` stops with `Error: ... model output was invalid after 2 attempts: ...` (for example `line 2, which states what users reported, cites no comment`), the citation check rejected the model's text and no draft was written (`radar --out` still saves a file, with `status: failed` and the step). That is the check doing its job, not a broken install. A small model does not give the same answer every time, so run the command again, try a larger model (`ollama pull qwen2.5:14b`, then `--model qwen2.5:14b`; it may pass the check, but it does not stop a draft from claiming more than its evidence supports, see above), or try another GitHub user. A draft is not guaranteed for every user.
+
+Two other errors come from Ollama itself. `cannot reach Ollama at <url>; is it running?` means Ollama is not running: open the Ollama app or run `ollama serve`. `Ollama returned HTTP <status> for model <name>` usually means that model is not installed: run `ollama pull <name>` and try again.
 
 ### radar
 
@@ -135,7 +136,7 @@ uv run hnradar radar octo --limit 5 --depth 15     # look for 5 drafts, going do
 
 `radar.json` is in `.gitignore` so it is not committed by accident; if you pick another file name, keep it out of git yourself.
 
-The end-to-end run, using the same functions as the single commands. It prints one progress line per step on stderr, then the companies it looked at. It goes down the best matches, a few at a time, until it has `--limit` drafts (default 3) or has looked at `--depth` matches (default 10), so a company far down the list can still get a draft; a run that finds its drafts in the top matches looks no further. For each company: fit reasons, the Show HN story that links to the job link's domain, the problem users reported with its comment ids, and a 5-line draft with its evidence. A company with no such story, no cited problem or no matched repo is listed with the reason and gets no draft; the run is then `partial`, and when the depth ran out first it says that lower-ranked matches were not checked. A user with no public repos or no strong match gets a friendly message (exit 0). A step that fails (GitHub, HN, the model) or a jobs file that is missing or unreadable stops the run with `Error: radar stopped at step '<name>': ...` and exit 1; no companies are shown, and `--out` records `status: failed` with the step. A saved pulse (`data/pulse/<story_id>.json`) is used instead of asking the model. A real run is in [docs/radar-example.md](docs/radar-example.md). Nothing is sent.
+The end-to-end run, using the same functions as the single commands. It prints one progress line per step on stderr, then the companies it looked at. Expect a few minutes. This is one measurement on one machine, not a typical figure: a single run with `qwen2.5:14b` took about 2.5 minutes (the `pulse` step 93 s, `draft` 30 s), and yours will differ. A quiet terminal between progress lines is not a hang. It goes down the best matches, a few at a time, until it has `--limit` drafts (default 3) or has looked at `--depth` matches (default 10), so a company far down the list can still get a draft; a run that finds its drafts in the top matches looks no further. For each company: fit reasons, the Show HN story that links to the job link's domain, the problem users reported with its comment ids, and a 5-line draft with its evidence. A company with no such story, no cited problem or no matched repo is listed with the reason and gets no draft; the run is then `partial`, and when the depth ran out first it says that lower-ranked matches were not checked. A user with no public repos or no strong match gets a friendly message (exit 0). A step that fails (GitHub, HN, the model) or a jobs file that is missing or unreadable stops the run with `Error: radar stopped at step '<name>': ...` and exit 1; no companies are shown, and `--out` records `status: failed` with the step. A saved pulse (`data/pulse/<story_id>.json`) is used instead of asking the model. A real run is in [docs/radar-example.md](docs/radar-example.md). Nothing is sent.
 
 ## Careers site
 
