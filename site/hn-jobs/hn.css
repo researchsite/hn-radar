@@ -40,6 +40,20 @@ dialog.rw-hn-dialog :focus-visible { outline: 2px solid var(--hn-focus); outline
 .rw-hn-grow { flex: 1 1 260px; }
 .rw-hn-grow input { width: 100%; }
 
+/* Jobs page filter panel (issue 112): search on its own line, the narrowing controls in one even row, technologies below.
+   A field with the hidden attribute stays hidden: the display rule above would otherwise win over the browser's [hidden]. */
+.rw-hn-field[hidden] { display: none; }
+.rw-hn-find input { width: 100%; }
+.rw-hn-filters { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-end; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rw-border); }
+.rw-hn-field--seg { flex: 2 1 420px; }
+.rw-hn-field--select { flex: 1 1 200px; }
+.rw-hn-field--select select { width: 100%; }
+.rw-hn-filters .rw-hn-seg { display: flex; }
+.rw-hn-filters .rw-hn-seg label { flex: 1 1 auto; justify-content: center; }
+.rw-hn-techs { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rw-border); }
+.rw-hn-techhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.rw-hn-month { display: inline-block; margin-left: 10px; vertical-align: middle; font-family: var(--rw-font-body); font-size: 0.75rem; font-weight: 600; padding: 2px 10px; border-radius: var(--rw-r-full); background: var(--rw-bg-subtle); border: 1px solid var(--rw-border); color: var(--rw-text-muted); }
+
 /* Segmented radio group */
 @media (max-width: 480px) { .rw-hn-seg { display: flex; width: 100%; } .rw-hn-seg label { flex: 1 1 auto; justify-content: center; padding: 9px 8px; } }
 .rw-hn-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r); overflow: hidden; background: var(--rw-bg); }
