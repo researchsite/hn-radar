@@ -22,6 +22,16 @@ for (const c of golden.draft_cases) {
 }
 
 // ---- the facts a model is given: the same ones the Python code sends ----
+// The fixed lines 1, 3, 4 and 5 are the same text in the browser and in write.py (issue 114).
+for (const c of golden.template_cases) {
+  test('template lines: ' + c.name + ' are the lines write.py makes', () => {
+    const f = { username: c.username, company: c.company, domain: 'acme.com', story_id: 7, repo: c.repo, problem: 'It crashes on start',
+      comment_ids: [901], cited: [{ id: 901, text: 'It crashed for me' }] };
+    const t = D.templateDraft(f);
+    [0, 2, 3, 4].forEach((i) => assert.equal(t.lines[i].text, c.expected[String(i)], 'line ' + (i + 1)));
+  });
+}
+
 for (const c of golden.prompt.cases) {
   test('prompt facts: ' + c.name, () => {
     const mine = D.buildPrompt({ username: c.username, company: c.company, domain: c.domain, repo: c.repo, problem: c.problem, cited: c.cited });

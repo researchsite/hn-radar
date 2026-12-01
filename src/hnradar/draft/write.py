@@ -10,6 +10,7 @@ from hnradar.draft.schema import MAX_CLAIM_CHARS, MAX_LINE_CHARS, DraftLine, Dra
 from hnradar.pulse.cluster import ATTEMPTS, ModelClient, PulseError, validation_reason
 
 MAX_EVIDENCE_CHARS = 300
+MIN_SUMMARY_CHARS = 20  # line 2 needs at least this much room after the required opening, or the model is not asked
 CLAIM_LINE = 1  # index of the line that states what users reported (line 2)
 HN_ITEM_URL = "https://news.ycombinator.com/item?id="
 
@@ -124,6 +125,21 @@ def facts_prompt(username: str, company: str, domain: str, repo: dict, problem: 
     return "Facts:\n" + json.dumps(facts, ensure_ascii=False)
 
 
+def _result(draft: ModelDraft, username, company, domain, story_id, repo, cited, client) -> DraftResult:
+    return DraftResult(
+        username=username,
+        company=company,
+        domain=domain,
+        story_id=story_id,
+        repo=repo["name"],
+        repo_language=repo.get("language"),
+        repo_description=repo.get("description"),
+        model=client.name,
+        lines=draft.lines,
+        evidence=[Evidence(comment_id=c["id"], text=c["text"][:MAX_EVIDENCE_CHARS], url=f"{HN_ITEM_URL}{c['id']}") for c in cited],
+    )
+
+
 def write_draft(
     *,
     username: str,
@@ -144,6 +160,13 @@ def write_draft(
         _check(_assemble(fixed, f"A Show HN that links to {domain}", sorted(known)[:1]), known, repo["name"], domain)
     except ValueError as exc:
         raise PulseError(f"the fixed lines of the draft cannot pass the rules: {exc}") from exc
+    opening = f"A Show HN that links to {domain}"
+    if len(opening) + 1 + MIN_SUMMARY_CHARS > MAX_CLAIM_CHARS:
+        # A very long domain leaves no room for a summary within the sentence limit, so no reply could pass: line 2 is the required words alone
+        # and cites the comments (the browser does the same). The model is not asked.
+        draft = _assemble(fixed, f"{opening}.", sorted(known))
+        _check(draft, known, repo["name"], domain)
+        return _result(draft, username, company, domain, story_id, repo, cited, client)
     user = facts_prompt(username, company, domain, repo, problem, cited)
     schema = ModelClaim.model_json_schema()
     reason = ""
@@ -161,19 +184,5 @@ def write_draft(
         except ValueError as exc:
             reason = str(exc)
             continue
-        return DraftResult(
-            username=username,
-            company=company,
-            domain=domain,
-            story_id=story_id,
-            repo=repo["name"],
-            repo_language=repo.get("language"),
-            repo_description=repo.get("description"),
-            model=client.name,
-            lines=draft.lines,
-            evidence=[
-                Evidence(comment_id=c["id"], text=c["text"][:MAX_EVIDENCE_CHARS], url=f"{HN_ITEM_URL}{c['id']}")
-                for c in cited
-            ],
-        )
+        return _result(draft, username, company, domain, story_id, repo, cited, client)
     raise PulseError(f"model output was invalid after {ATTEMPTS} attempts: {reason}")

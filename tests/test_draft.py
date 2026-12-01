@@ -234,6 +234,46 @@ def test_a_sentence_cannot_smuggle_an_instruction_into_the_fixed_lines():
     assert result.lines[0].text == "Hello Acme, I am octo."  # the fixed lines do not depend on the reply
 
 
+# ---- a domain so long that no summary fits in the sentence ----
+
+def domain_of(length):
+    return "d" * (length - 4) + ".com"
+
+
+def draft_for(domain, *replies):
+    client = FakeClient(*replies)
+    result = write_draft(
+        username="octo", company="Acme", domain=domain, story_id=7, repo=REPO, problem=PROBLEM, cited=CITED, client=client,
+    )
+    return result, client
+
+
+def test_a_domain_that_still_leaves_room_for_a_summary_asks_the_model():
+    domain = domain_of(205)  # the required opening is 229 characters and 21 are left
+    result, client = draft_for(domain, claim(f"A Show HN that links to {domain} crashed.", [11]))
+    assert len(client.prompts) == 1
+    assert result.lines[1].text == f"A Show HN that links to {domain} crashed."
+
+
+@pytest.mark.parametrize("length", [206, 230, 253])  # one over the room for a summary, and the longest domain DNS allows
+def test_a_domain_too_long_for_a_summary_gives_the_required_words_alone_and_never_asks_the_model(length):
+    domain = domain_of(length)
+    result, client = draft_for(domain)  # no reply is queued: asking the model would fail the test
+    assert client.prompts == []
+    assert result.lines[1].text == f"A Show HN that links to {domain}."
+    assert result.lines[1].comment_ids == [11, 12]
+    assert [l.text for l in result.lines][0] == "Hello Acme, I am octo."
+    assert len(result.lines[1].text) <= MAX_LINE_CHARS
+    assert [e.comment_id for e in result.evidence] == [11, 12]
+
+
+def test_the_required_words_alone_still_need_a_cited_comment():
+    with pytest.raises(PulseError):
+        write_draft(
+            username="octo", company="Acme", domain=domain_of(253), story_id=7, repo=REPO, problem=PROBLEM, cited=[], client=FakeClient(),
+        )
+
+
 @pytest.mark.parametrize(
     "url, expected",
     [
