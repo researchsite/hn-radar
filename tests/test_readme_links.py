@@ -6,15 +6,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
+INLINE_LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^)]*[\"'])?\s*\)")  # [t](x), [t](<x>), [t](x "title")
+REFERENCE_LINK = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MULTILINE)  # [ref]: x
+
 
 def relative_links(text):
     """The file part of each markdown link that points into the repository (not `https://`, `mailto:` or `#anchor`)."""
-    targets = re.findall(r"\]\(([^)\s]+)\)", text)
+    targets = INLINE_LINK.findall(text) + REFERENCE_LINK.findall(text)
     return [t.split("#", 1)[0] for t in targets if not re.match(r"[a-z][a-z0-9+.-]*:", t, re.IGNORECASE) and not t.startswith("#")]
 
 
 def missing_links(text, root):
-    return [link for link in relative_links(text) if link and not (root / link).exists()]
+    """Links whose file is not in the repository. A root-relative link (`/docs/x.md`) is read from the repository root, as GitHub does."""
+    return [link for link in relative_links(text) if link and not (root / link.lstrip("/")).exists()]
 
 
 def test_every_relative_link_in_the_readme_points_to_an_existing_file():
@@ -45,3 +49,20 @@ def test_an_empty_text_or_one_without_links_finds_nothing(tmp_path):
 
 def test_the_new_check_page_is_linked_from_the_readme():
     assert "docs/fresh-setup-check.md" in relative_links(README)
+
+
+def test_titled_angle_bracket_and_reference_style_links_are_checked(tmp_path):
+    (tmp_path / "there.md").write_text("x", encoding="utf-8")
+    text = (
+        '[a](there.md "a title") [b](<there.md>) [c](gone1.md "t") [d](<gone2.md>) [e][ref] [f][other]\n\n'
+        "[ref]: there.md\n"
+        "[other]: gone3.md\n"
+        "[web]: https://example.com\n"
+    )
+    assert missing_links(text, tmp_path) == ["gone1.md", "gone2.md", "gone3.md"]
+
+
+def test_a_root_relative_link_is_read_from_the_repository_root(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "there.md").write_text("x", encoding="utf-8")
+    assert missing_links("[a](/docs/there.md) [b](/docs/gone.md)", tmp_path) == ["/docs/gone.md"]
