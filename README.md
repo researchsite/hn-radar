@@ -65,6 +65,8 @@ uv run hnradar fetch-hiring --json          # print JSON instead of a table (wri
 
 Without `--out` the command writes `data/jobs.json`, which is committed (the careers site reads it), so a limited run would replace the full file: pass `--out` for every experiment, and undo a slip with `git checkout data/jobs.json`. In the table, `-` means the post names no role and `?` means it does not say whether the job is remote.
 
+Each job also records the thread it is under, which is not read from the post: `month` (such as `2026-12`) comes from the thread title, and `thread_id` is the Hacker News story id of that "Who is hiring?" thread. Both are empty in a file made before they existed, and `month` stays empty when the title names no English month (it is never guessed from a date).
+
 Posts by people looking for work (not hiring) are skipped and counted (`Skipped N candidate profile(s)`), so `--limit 20` can give fewer than 20 jobs.
 
 Run it once a month, or after a parser change, to refresh `data/jobs.json`. HN responses are cached in

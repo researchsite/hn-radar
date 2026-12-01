@@ -110,7 +110,10 @@ def find_latest_hiring_story(*, cache_dir: Path | None = None, use_cache: bool =
     if not hits:
         raise HNError("No 'Ask HN: Who is hiring?' story found")
     latest = max(hits, key=lambda h: h.get("created_at_i", 0))
-    return {"id": int(latest["objectID"]), "title": latest["title"]}
+    story_id = str(latest.get("objectID", ""))
+    if not re.fullmatch(r"[1-9][0-9]*", story_id):  # a job is stamped with this id (issue 107), and a zero or text id would write a file the readers refuse
+        raise HNError(f"Unexpected search response: the newest thread has no positive numeric id: {story_id!r}")
+    return {"id": int(story_id), "title": latest["title"]}
 
 
 def _check_search_shape(data) -> None:
