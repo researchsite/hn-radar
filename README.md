@@ -5,7 +5,12 @@ GitHub user's public profile. It reads public data only and runs on your machine
 
 ## Setup
 
-Needs Python 3.13+ and [uv](https://docs.astral.sh/uv/).
+You need:
+
+- Python 3.13+ and [uv](https://docs.astral.sh/uv/). `uv sync` creates `.venv` and installs the locked dependencies.
+- An internet connection: `fetch-hiring`, `showhn` and `fingerprint` read public Hacker News and GitHub data.
+- Optional: Node 20+, only for the site's JavaScript tests (`uv run pytest` skips them without Node).
+- Only for `pulse`, `draft` and `radar`: [Ollama](https://ollama.com/) running on your machine with the default model (`ollama pull qwen2.5:7b`). The other commands do not use a model.
 
 ```
 uv sync
@@ -26,16 +31,20 @@ commit it.
 | `showhn <company>` | Finds up to 5 candidate Show HN stories for a company, domain matches first. | nothing |
 | `fingerprint <user>` | Summarises a public GitHub user's languages, topics and notable repos. | `data/profiles/<user>.json` |
 | `match <user>` | Scores the jobs against the user's profile and shows the top 3, each with reasons. | nothing |
-| `draft <user>` | Writes a 5-line outreach note to the best-matched company, citing one user-reported problem. | nothing |
+| `pulse <story_id>` | Groups a Show HN story's top-level comments into pros, bugs and asks; every item cites its comment ids. Needs Ollama. | `data/pulse/<story_id>.json` |
+| `draft <user>` | Writes a 5-line outreach note to the best-matched company, citing one user-reported problem. Needs Ollama. | nothing |
+| `radar <user>` | The whole path from a username: fingerprint, match, Show HN, pulse, draft. Needs Ollama. | nothing (a file only with `--out`) |
 
 ### fetch-hiring
 
 ```
 uv run hnradar fetch-hiring                 # whole thread, writes data/jobs.json, prints a table
-uv run hnradar fetch-hiring --limit 20      # first 20 posts only (quick test)
+uv run hnradar fetch-hiring --limit 20 --out data/cache/quick.json   # first 20 posts only (quick test, kept out of git)
 uv run hnradar fetch-hiring --out other.json
 uv run hnradar fetch-hiring --json          # print JSON instead of a table (writes a file only with --out)
 ```
+
+Without `--out` the command writes `data/jobs.json`, which is committed (the careers site reads it), so a limited run would replace the full file: pass `--out` for every experiment, and undo a slip with `git checkout data/jobs.json`. In the table, `-` means the post names no role and `?` means it does not say whether the job is remote.
 
 Run it once a month, or after a parser change, to refresh `data/jobs.json`. HN responses are cached in
 `data/cache/`. If the cache cannot be written, the command still finishes and prints one
@@ -79,6 +88,8 @@ Run `fetch-hiring` and `fingerprint` first. Scoring is deterministic: language m
 matches 10, a remote bonus of 5 only when something else matched, capped at 100. Ties go to the newer post.
 The command exits with an error if the profile is missing, malformed, belongs to another user, or if two
 profile files differ only by letter case.
+
+`No strong matches for <user> in N jobs.` is a result, not an error: no job matched strongly enough. It happens with a small jobs file (run the full `fetch-hiring` first, not a `--limit` run) or a user with few public repos. Try a GitHub username that has several repos in languages the jobs mention.
 
 ### draft
 
@@ -127,7 +138,7 @@ powershell -File site/_private/publish-to-site.ps1  # dry run; -Apply to copy
 
 ```
 uv run hnradar fetch-hiring
-uv run hnradar fingerprint octocat
+uv run hnradar fingerprint octocat     # use your own GitHub username
 uv run hnradar match octocat
 ```
 
@@ -137,6 +148,8 @@ uv run hnradar match octocat
 uv run pytest
 node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js     # the site's JavaScript (pytest also runs it when node is installed)
 ```
+
+Node 20+ is needed for the `node` line. On Windows `uv run pytest` reports 1 skipped test: a file-permission check that does not apply there.
 
 GitHub Actions runs both on every pull request and on `main` (`.github/workflows/tests.yml`). A green run means those tests passed on a clean Linux machine; the review gate and the real-data run are separate.
 
@@ -161,6 +174,22 @@ Every Python package in `uv.lock`, which is what `uv sync` installs (the test to
 | `certifi` | MPL-2.0 |
 
 `certifi` (installed by `httpx`) is the only package under the MPL-2.0, a file-level licence: it asks that changes to certifi's own files be shared. This project installs certifi as published, does not modify it and does not copy it into this repository. A repository scan listed it as a licence type to be aware of, not as a vulnerability.
+
+## Licence
+
+HN Radar is released under the [MIT licence](LICENSE).
+
+## How this was built
+
+HN Radar was built in public as a small "software factory", with AI doing most of the typing and a person deciding and checking:
+
+- **Tickets first.** Every change starts as a GitHub issue with the result, acceptance criteria and edge cases written before any code.
+- **Claude Code wrote the code and tests**, working from the ticket and the rules in [AGENTS.md](AGENTS.md). One early change (PR #9) was written by a local agent run through `scripts/agent-poll.ps1`. The author ran every command, read the output, pushed and merged. No pull request was merged without that.
+- **Qodo reviews every pull request**, and a local `qodo review` runs before the push. A pull request into `main` is not merged while a High finding is open. A finding is fixed, or dismissed by the author with evidence (a few were dismissed as false positives, and the PR says why).
+- **Tests are the proof.** A change ships edge-case tests, and the pull request description shows a table of every input, limit and upstream call with the test that covers it, or `N/A` with a reason. GitHub Actions runs the test suite on a clean machine for every pull request.
+- **Real data, not only mocks.** The parser and the site were run against the live "Who is hiring?" thread and the output was read before merging.
+
+The daily notes, the Qodo findings and the decisions are in the hackathon replies linked from the project's submission.
 
 ## Contributing
 
