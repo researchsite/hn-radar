@@ -3,6 +3,8 @@
 Turns the monthly Hacker News "Ask HN: Who is hiring?" thread into structured jobs, and matches them to a
 GitHub user's public profile. It reads public data only and runs on your machine.
 
+> **Qodo Hackathon 2026:** the submitted state is the tag [`hackathon-final`](https://github.com/researchsite/hn-radar/tree/hackathon-final). `main` continues after the 2 December 2026 deadline. To get the submitted state: `git clone --branch hackathon-final https://github.com/researchsite/hn-radar`
+
 ## Setup
 
 What you do by hand, once. Everything else in this README is a command.
