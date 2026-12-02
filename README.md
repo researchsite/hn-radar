@@ -87,7 +87,8 @@ uv run hnradar check-links --no-cache        # check every link again (results a
 ```
 
 This command is **opt-in** and sends data to a third party: every job link goes to [urlscan.io](https://urlscan.io/) as an `unlisted` scan, without its query string
-(except a job-id parameter such as `gh_jid`, which can be what picks the job; every other parameter is tracking, or can be a token, and is dropped),
+(except a job-id parameter such as `gh_jid`, which can be what picks the job, and only when its value looks like a job id: a number, a short code like `R-12345`, or a UUID;
+a token has none of those shapes, so it is never sent. Every other parameter is tracking, or can be a token, and is dropped),
 and urlscan's scanner visits the page. We never fetch a link from a post ourselves. Set `URLSCAN_API_KEY` first (a free key; the command never prints it, and without it
 nothing is checked, nothing is written and the exit code is 0). A scan takes 10 to 30 seconds, so a whole month of links takes a while; `--workers` (1 to 8, default 4)
 checks several at once.

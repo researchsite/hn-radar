@@ -108,15 +108,26 @@ def test_the_query_and_fragment_are_dropped_and_the_host_is_lowercased(link, sen
         ("https://acme.example/jobs?job_id=7&GH_JID=3", "https://acme.example/jobs?gh_jid=3&job_id=7"),
         ("https://acme.example/jobs?id=", "https://acme.example/jobs"),
         ("https://acme.example/jobs?id=1&id=2", "https://acme.example/jobs?id=1"),
-        ("https://acme.example/jobs?id=" + "a" * 64, "https://acme.example/jobs?id=" + "a" * 64),
-        ("https://acme.example/jobs?id=" + "a" * 65, "https://acme.example/jobs"),
+        ("https://acme.example/jobs?utm_id=12345&session=99&token=1234567&user=42&fbclid=8", "https://acme.example/jobs"),  # a number under another name is not a job id
+        ("https://acme.example/jobs?id=" + "1" * 12, "https://acme.example/jobs?id=" + "1" * 12),
+        ("https://acme.example/jobs?id=" + "1" * 13, "https://acme.example/jobs"),
+        ("https://acme.example/jobs?ashby_jid=3FA85F64-5717-4562-B3FC-2C963F66AFA6", "https://acme.example/jobs?ashby_jid=3FA85F64-5717-4562-B3FC-2C963F66AFA6"),
+        ("https://acme.example/jobs?req=R-12345", "https://acme.example/jobs?req=R-12345"),
+        ("https://acme.example/jobs?req=JR12345", "https://acme.example/jobs?req=JR12345"),
+        ("https://acme.example/jobs?req=REQ_123", "https://acme.example/jobs?req=REQ_123"),
+        ("https://acme.example/jobs?req=ABCDE-123", "https://acme.example/jobs"),
+        ("https://acme.example/jobs?id=abc", "https://acme.example/jobs"),
+        ("https://acme.example/jobs?id=SECRETSECRETSECRET1234", "https://acme.example/jobs"),
+        ("https://acme.example/jobs?job=eyJhbGciOiJIUzI1NiJ9", "https://acme.example/jobs"),
+        ("https://acme.example/jobs?id=3FA85F64-5717-4562-B3FC", "https://acme.example/jobs"),
         ("https://acme.example/jobs?id=a%20b", "https://acme.example/jobs"),
         ("https://acme.example/jobs?utm_source=hn&ref=x&fbclid=y&source=z", "https://acme.example/jobs"),
     ],
 )
 def test_only_a_query_parameter_that_names_the_job_is_kept(link, sent):
-    """The query of a career page can pick the job (?gh_jid=4001), so two jobs must not share one verdict; any other parameter is dropped:
-    it is tracking, or it can be a token that must not go to a third party."""
+    """The query of a career page can pick the job (?gh_jid=4001), so two jobs must not share one verdict. A parameter is kept only when its name is a
+    job-id name AND its value looks like a job id (a number, a short code like R-12345, a UUID): a token has none of those shapes. Anything else is
+    tracking, or can be a token that must not go to a third party."""
     assert urlscan.normalize_link(link) == sent
 
 

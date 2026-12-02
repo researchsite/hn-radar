@@ -31,10 +31,11 @@ SHORTENERS = frozenset({
     "bit.ly", "t.co", "tinyurl.com", "goo.gl", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc",
     "rebrand.ly", "youtu.be", "g.co", "amzn.to", "dtdg.co",
 })
-# The query of a career page can choose the job (?gh_jid=4001), so two jobs must not share one verdict. Only these parameters are kept, and only with a
-# short plain value; every other one is tracking, or can be a token that must not be sent to a third party.
+# The query of a career page can choose the job (?gh_jid=4001), so two jobs must not share one verdict. A parameter is kept only when its NAME is a job-id name
+# and its VALUE looks like a job id: a number of up to 12 digits, a short code (up to 4 letters then digits: R-12345, JR12345), or a UUID. An access token has none
+# of those shapes (it is long and mixed), so it is never sent even under a name like `id`. Every other parameter is tracking, or can be a token.
 _JOB_PARAMS = frozenset({"gh_jid", "ashby_jid", "jid", "job", "job_id", "jobid", "id", "posting", "posting_id", "req", "req_id", "reqid", "requisition"})
-_PLAIN_VALUE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+_JOB_ID_VALUE = re.compile(r"^(?:[0-9]{1,12}|[A-Za-z]{1,4}[-_]?[0-9]{1,12}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$", re.IGNORECASE)
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
@@ -65,7 +66,7 @@ def _job_query(query: str) -> str:
     except ValueError:
         return ""
     for name, value in pairs:
-        if name.lower() in _JOB_PARAMS and _PLAIN_VALUE.match(value):
+        if name.lower() in _JOB_PARAMS and _JOB_ID_VALUE.match(value):
             kept.setdefault(name.lower(), value)
     return urlencode(sorted(kept.items()))
 
