@@ -706,7 +706,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": null
   },
@@ -774,7 +775,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": null
   },
@@ -844,7 +846,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -914,7 +917,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1007,7 +1011,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1081,7 +1086,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1173,7 +1179,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1256,7 +1263,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1355,7 +1363,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1453,7 +1462,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1546,7 +1556,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1639,7 +1650,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1732,7 +1744,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1841,7 +1854,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -1956,7 +1970,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -2046,7 +2061,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -2140,7 +2156,8 @@
     "closed": false,
     "closed_comment_id": null,
     "month": null,
-    "thread_id": null
+    "thread_id": null,
+    "link_check": null
    },
    "expected": {
     "rank": 0,
@@ -2282,7 +2299,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 2,
@@ -2297,7 +2315,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 3,
@@ -2363,7 +2382,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 2,
@@ -2381,7 +2401,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 3,
@@ -2398,7 +2419,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 3,
@@ -2537,7 +2559,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 30,
@@ -2554,7 +2577,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 20,
@@ -2571,7 +2595,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 3,
@@ -2710,7 +2735,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 2,
@@ -2727,7 +2753,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 3,
@@ -2744,7 +2771,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 4,
@@ -2761,7 +2789,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 5,
@@ -2778,7 +2807,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 6,
@@ -2795,7 +2825,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 7,
@@ -2812,7 +2843,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 3,
@@ -2951,7 +2983,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 2,
@@ -2968,7 +3001,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 10,
@@ -3059,7 +3093,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 0,
@@ -3125,7 +3160,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     },
     {
      "comment_id": 4,
@@ -3142,7 +3178,8 @@
      "closed": false,
      "closed_comment_id": null,
      "month": null,
-     "thread_id": null
+     "thread_id": null,
+     "link_check": null
     }
    ],
    "limit": 3,

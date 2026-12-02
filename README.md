@@ -18,6 +18,7 @@ What you do by hand, once. Everything else in this README is a command.
 | Choose a GitHub username with several public repos | your own works | `fingerprint`, `match`, `draft`, `radar` |
 | Optional: install [Node.js](https://nodejs.org/) 20+ | | the site's JavaScript tests (`uv run pytest` skips them without Node) |
 | Optional: set `GITHUB_TOKEN` (a token with no scopes; never commit it) | | a higher GitHub rate limit for `fingerprint` |
+| Optional: set `URLSCAN_API_KEY` (a free key from [urlscan.io](https://urlscan.io/); never commit it) | | `check-links` only; without it nothing is checked |
 
 Install uv with its official installer (from the [uv installation page](https://docs.astral.sh/uv/getting-started/installation/), which also lists `pip install uv`, `winget install --id=astral-sh.uv -e` and other ways), then open a new terminal so `uv` is found:
 
@@ -47,6 +48,7 @@ All commands below are run as `uv run hnradar <command>` from the repository roo
 | Command | What it does | Writes |
 |---|---|---|
 | `fetch-hiring` | Fetches the latest "Who is hiring?" thread and parses each top-level post into a job (company, role, location, remote, work mode, stack, link). | `data/jobs.json` |
+| `check-links` | Opt-in: sends each job's link to urlscan.io as an unlisted scan and stores what it found in `link_check` (needs `URLSCAN_API_KEY`). | `data/jobs.json` |
 | `showhn <company>` | Finds up to 5 candidate Show HN stories for a company, domain matches first. | nothing |
 | `fingerprint <user>` | Summarises a public GitHub user's languages, topics and notable repos. | `data/profiles/<user>.json` |
 | `match <user>` | Scores the jobs against the user's profile and shows the top 3, each with reasons. | nothing |
@@ -75,6 +77,33 @@ Posts by people looking for work (not hiring) are skipped and counted (`Skipped 
 Run it once a month, or after a parser change, to refresh `data/jobs.json`. HN responses are cached in
 `data/cache/`. If the cache cannot be written, the command still finishes and prints one
 warning on stderr; a failed HN request is still an error.
+
+### check-links
+
+```
+uv run hnradar check-links                   # checks the link of every job in data/jobs.json and writes link_check into it
+uv run hnradar check-links --out checked.json --workers 2
+uv run hnradar check-links --no-cache        # check every link again (results are kept for 14 days)
+```
+
+This command is **opt-in** and sends data to a third party: every job link goes to [urlscan.io](https://urlscan.io/) as an `unlisted` scan, without its query string
+(except a job-id parameter such as `gh_jid`, which can be what picks the job, and only when its value looks like a job id: a number, a short code like `R-12345`, or a UUID;
+a token has none of those shapes, so it is never sent. Every other parameter is tracking, or can be a token, and is dropped),
+and urlscan's scanner visits the page. We never fetch a link from a post ourselves. Set `URLSCAN_API_KEY` first (a free key; the command never prints it, and without it
+nothing is checked, nothing is written and the exit code is 0). A scan takes 10 to 30 seconds, so a whole month of links takes a while; `--workers` (1 to 8, default 4)
+checks several at once.
+
+Each job gets `link_check`: `status` is `clean`, `suspicious`, `malicious` or `unknown`, `link` is the link that was checked, and the urlscan report page is `report_url`. A check is about
+the link it names: if a job's link has changed (or it has none), its saved check is dropped, even when the new check fails. **`clean` means "no known reports"
+on the day of the check, not that a page is safe**: a page can turn bad later, so a result is reused for only 14 days. The status is read from urlscan's overall verdict;
+its machine-learning-only flag is not a finding. `unknown` is a normal answer and carries a reason: a link shortener (`bit.ly`, `youtu.be`) is not sent, because its
+destination is hidden behind a redirect that we never follow, and urlscan has no verdict for some pages. A rate limit or a rejected key stops the run (the links already
+checked are kept and cached); a link that fails is named and the others go on; neither is ever recorded as `clean`. Exit code 1 when any link failed or the run stopped.
+**Ctrl-C** is safe: the links not started are cancelled and never sent, the checks already running (at most `--workers`) finish, what was checked is saved, and the exit code is 130.
+Run the command again to go on, because the links already checked come from the cache.
+
+Run `check-links` **after** `fetch-hiring`: a refresh writes the jobs file without `link_check`, and the command puts it back. Results from the last 14 days come from the cache
+(`data/cache/`), so the second run only scans links that are new or older than that.
 
 ### showhn
 

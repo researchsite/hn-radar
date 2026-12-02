@@ -11,14 +11,15 @@ import typer
 
 from hnradar.closed import closing_reply_id, opens_with_closing_notice
 from hnradar.draft.write import write_draft
+from hnradar.links import check_jobs
 from hnradar.match import TOP_MATCHES, top_matches
-from hnradar.models import Job, MatchResult, Profile
+from hnradar.models import Job, LinkCheck, MatchResult, Profile
 from hnradar.parse import is_candidate_profile, is_empty_post, parse_comment, previous_thread, thread_month
 from hnradar import radar as radar_mod
 from hnradar.pulse.cluster import MIN_COMMENTS, PulseError, cluster
 from hnradar.showhn import build_result, normalize_domain
 from hnradar.steps import save_profile, cited_bug, find_story, repo_for_match, story_children
-from hnradar.sources import github, hn, ollama
+from hnradar.sources import github, hn, ollama, urlscan
 
 DRAFT_MATCHES = 10  # best matches tried, in order, until one has a Show HN with a cited bug
 app = typer.Typer(help="HN Radar", no_args_is_help=True)
@@ -318,6 +319,102 @@ def match(
             typer.echo(f"   - {_terminal_safe(reason.text)}")
         if j.url:
             typer.echo(f"   {_terminal_safe(j.url)}")
+
+
+def _is_checked_link(job: Job) -> bool:
+    """True when the job's saved link check is about the link the job has now."""
+    try:
+        return bool(job.url) and job.link_check.link == urlscan.normalize_link(job.url)
+    except urlscan.UrlscanError:
+        return False
+
+
+@app.command("check-links")
+def check_links(
+    jobs_file: Annotated[Path, typer.Option("--jobs", help="Jobs file from `hnradar fetch-hiring`.")] = Path("data/jobs.json"),
+    out: Annotated[Path | None, typer.Option(help="Where to write the jobs with their link check (default: the jobs file itself).")] = None,
+    no_cache: Annotated[bool, typer.Option("--no-cache", help="Check every link again instead of using a result from the last 14 days.")] = False,
+    workers: Annotated[int, typer.Option("--workers", min=1, max=8, help="Links checked at the same time.")] = 4,
+) -> None:
+    """Check each job's link with urlscan.io and store what it found in `link_check` (opt-in).
+
+    Every link is sent to urlscan.io as an unlisted scan (without its query string) and urlscan's scanner visits the page; we never fetch a link
+    ourselves. This sends links from posts to a third party, so it runs only when you ask. `clean` means "no known reports" on the day of the
+    check, not that a page is safe. Needs URLSCAN_API_KEY in the environment; without it nothing is checked and nothing is written.
+    """
+    try:
+        jobs = _load_jobs(jobs_file)
+    except ValueError as exc:
+        typer.echo(f"Error: {jobs_file} {exc}", err=True)
+        raise typer.Exit(1) from exc
+    with_link = [j for j in jobs if j.url]
+    if with_link:
+        try:
+            urlscan.require_key()
+        except urlscan.MissingKeyError as exc:
+            typer.echo(f"{exc}\nNo link was checked.", err=True)
+            return
+        typer.echo(
+            f"Checking {len(with_link)} {'link' if len(with_link) == 1 else 'links'} with urlscan.io: each is sent as an unlisted scan and urlscan visits the page "
+            f"(10 to 30 seconds a link, {workers} at a time). A link shortener is not sent."
+        )
+
+    # A saved verdict is about the link it names. When the job has another link now (or none), the verdict is dropped, even if the new check then fails:
+    # a verdict must never stay on a link it was not made for.
+    stale = 0
+    for j in jobs:
+        if j.link_check is not None and not _is_checked_link(j):
+            j.link_check = None
+            stale += 1
+    if stale:
+        typer.echo(f"Dropped {stale} saved {'check' if stale == 1 else 'checks'} that belonged to another link than the job's own.", err=True)
+
+    done = 0
+
+    def progress(job: Job, outcome: "LinkCheck | urlscan.UrlscanError") -> None:
+        nonlocal done
+        done += 1
+        said = outcome.status if isinstance(outcome, LinkCheck) else "FAILED"
+        typer.echo(f"{done}/{len(with_link)} {job.comment_id} {said}")
+
+    def say_interrupted() -> None:
+        typer.echo(f"Interrupted: the links not started are cancelled; finishing the {workers} or fewer checks already running, then saving.", err=True)
+
+    report = check_jobs(
+        jobs,
+        lambda url: urlscan.check_link(url, use_cache=not no_cache),
+        workers=workers,
+        on_done=progress,
+        on_interrupt=say_interrupted,
+    )
+
+    for job in jobs:
+        if job.comment_id in report.checked:
+            job.link_check = report.checked[job.comment_id]
+    if report.checked or stale:
+        _write_text_atomic(out if out is not None else jobs_file, json.dumps([j.model_dump() for j in jobs], indent=2, ensure_ascii=False) + "\n")
+
+    counts = {s: sum(1 for c in report.checked.values() if c.status == s) for s in ("clean", "suspicious", "malicious", "unknown")}
+    n = len(report.checked)
+    typer.echo(
+        f"Checked {n} {'link' if n == 1 else 'links'}: clean {counts['clean']}, suspicious {counts['suspicious']}, "
+        f"malicious {counts['malicious']}, unknown {counts['unknown']}; failed {len(report.failed)}."
+    )
+    if n:
+        typer.echo('"clean" means no known reports on the day of the check; it does not mean a page is safe.')
+    by_id = {j.comment_id: j for j in jobs}
+    for comment_id, check in report.checked.items():
+        if check.status in ("suspicious", "malicious"):
+            typer.echo(f"{check.status.upper()}: {comment_id} {_terminal_safe(by_id[comment_id].company)} {check.report_url or '-'}")
+    for comment_id, why in report.failed.items():
+        typer.echo(f"Failed: {comment_id} {_terminal_safe(by_id[comment_id].company)}: {_terminal_safe(why)}", err=True)
+    if report.stopped:
+        typer.echo(f"Stopped: {_terminal_safe(report.stopped)}. {report.not_run} not checked; run again later (the links already checked are cached).", err=True)
+    if report.interrupted:
+        typer.echo(f"Interrupted: {n} checked and saved, {report.not_run} not checked. Run the command again to go on: the links already checked are cached.", err=True)
+        raise typer.Exit(130)
+    if report.stopped or report.failed:
+        raise typer.Exit(1)
 
 
 def _write_text_atomic(path: Path, text: str) -> None:
