@@ -86,12 +86,11 @@ class QuotaGate:
         if self._announce:
             self._announce(text)
 
-    def nap(self, seconds: float) -> None:
-        """A sleep that a Ctrl-C cuts short (raises Cancelled). The check of a link uses it for its own waits too (the first wait, the polls)."""
+    def _nap(self, seconds: float) -> None:
+        """The gate's own waits (for the quota, for a pause): a Ctrl-C cuts them short. A check keeps its own plain sleeps, so a scan that was accepted
+        finishes and is saved."""
         if self._sleep(seconds) or self._cancel.is_set():
             raise Cancelled("cancelled")
-
-    _nap = nap
 
     def _pause(self) -> None:
         """Sleep until the pause is over. The end is looked at again after every sleep: a worker that is mid-scan can get a 429 meanwhile and push the end
@@ -141,7 +140,7 @@ class QuotaGate:
         """The slowest window that has the reserve or less left, if any. Integer arithmetic, so exactly 10% counts as low."""
         for name in _ORDER:
             pair = (self._windows or {}).get(name)
-            if pair and pair[0] > 0 and pair[1] * 100 <= pair[0] * RESERVE_PERCENT:
+            if pair and pair[1] * 100 <= pair[0] * RESERVE_PERCENT:  # a window that allows nothing (limit 0) counts as low: 0 <= 0
                 return name
         return None
 
@@ -192,7 +191,7 @@ def with_quota(check: Callable[..., object], gate: QuotaGate, *, retries: int | 
         resume = None
         for attempt in range(retries + 1):
             try:
-                return check(url, before_submit=gate.wait_turn, sleep=gate.nap, resume=resume)
+                return check(url, before_submit=gate.wait_turn, resume=resume)
             except QuotaWaitError:
                 raise
             except RateLimitError as exc:

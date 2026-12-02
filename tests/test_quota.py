@@ -77,10 +77,19 @@ def test_the_slowest_low_window_decides_how_often_it_looks_again():
     assert fake.sleeps == [60.0]
 
 
-def test_a_window_with_a_limit_of_zero_is_ignored():
+def test_a_window_with_a_limit_of_zero_allows_nothing_so_it_waits_and_then_stops():
+    """fetch_quota accepts (0, 0) as a valid reading; a window that allows no scans must block, not be skipped."""
     fake = Fake([{"minute": (0, 0), "hour": (100, 100)}])
+    with pytest.raises(quota.QuotaWaitError, match="per-minute"):
+        fake.gate(max_wait=60.0).wait_turn()
+    assert sum(fake.sleeps) == 60.0
+    assert "0 of 0" in fake.messages[0]
+
+
+def test_a_window_with_a_limit_of_zero_that_comes_back_lets_the_call_through():
+    fake = Fake([{"minute": (0, 0), "hour": (100, 100)}, OK])
     fake.gate().wait_turn()
-    assert fake.sleeps == []
+    assert fake.sleeps == [5.0]  # the minute window, looked at again after its poll
 
 
 def test_it_goes_on_when_the_quota_is_back_above_the_reserve():
@@ -280,16 +289,6 @@ def test_a_cancel_is_seen_even_when_the_sleep_does_not_say_so():
         gate.wait_turn()
 
 
-def test_the_nap_a_check_uses_raises_cancelled_once_the_gate_is_cancelled():
-    fake = Fake()
-    gate = fake.gate()
-    gate.nap(5.0)  # not cancelled: it just sleeps
-    assert fake.sleeps == [5.0]
-    gate.cancel()
-    with pytest.raises(urlscan.Cancelled):
-        gate.nap(5.0)
-
-
 def test_a_cancel_that_comes_while_the_quota_is_being_read_stops_the_call():
     """A call that was already inside the gate must not come out with permission to scan after Ctrl-C."""
     holder = []
@@ -462,9 +461,6 @@ class FakeGate:
     def wait_turn(self):
         self.turns += 1
 
-    def nap(self, seconds):
-        pass
-
     def rest(self, seconds):
         self.rests.append(seconds)
 
@@ -473,7 +469,8 @@ def checker(*outcomes):
     queue = list(outcomes)
 
     def check(url, **kwargs):
-        assert kwargs["before_submit"] and kwargs["sleep"]  # the gate is called before every real submission, and every wait inside a check can be cancelled
+        assert kwargs["before_submit"]  # the gate is called before every real submission
+        assert "sleep" not in kwargs  # a check keeps its own waits: a scan that was accepted finishes and is saved when Ctrl-C comes (only the gate's waits are cut short)
         outcome = queue.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
