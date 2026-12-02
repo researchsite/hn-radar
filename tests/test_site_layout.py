@@ -84,8 +84,11 @@ def test_a_chip_is_a_button_named_remove_and_removing_it_keeps_the_focus_in_the_
     assert "(next || $('hn-q')).focus();" in INDEX
     # the focus moves after the row is rebuilt: for the search chip that is after the search was cleared and the page redrawn
     assert "runSearch('').then(function () { reset(); settle(); })" in INDEX and "else { reset(); settle(); }" in INDEX
-    for kind in ("remote", "month", "link", "stack", "q"):
-        assert f"kind === '{kind}'" in INDEX, f"no way to remove a {kind} chip"
+    # which filter a chip removes is decided by the tested helper, not by branches in the page
+    assert "H.withoutFilter(filters(), sel, { kind: kind, value: value })" in INDEX
+    assert "sel = next.stacks;" in INDEX and "$('hn-link').checked = next.f.link;" in INDEX and "$('hn-month').value = next.f.month;" in INDEX
+    assert "if (kind === 'q') { $('hn-q').value = ''; runSearch('')" in INDEX  # the typed text is cleared only by its own chip
+    assert "withoutFilter: withoutFilter" in HN
 
 
 def test_the_chips_come_from_the_tested_helper_and_are_drawn_on_every_render():
@@ -175,9 +178,11 @@ def test_the_company_directory_is_a_two_column_grid_on_a_wide_screen():
 
 # ---- from the review of the layout: the search chip is masked, a long chip wraps, the whole text is the accessible name ----
 
-def test_the_search_chip_repeats_what_was_typed_so_it_is_masked_like_the_search_box():
-    assert "if (c.kind === 'q') attrs['data-clarity-mask'] = 'True';" in INDEX
+def test_every_chip_repeats_a_choice_so_every_chip_is_masked_like_the_control_it_comes_from():
+    assert "className: 'rw-hn-xchip', 'data-clarity-mask': 'True', 'data-kind': c.kind" in INDEX
+    assert "if (c.kind === 'q') attrs" not in INDEX  # not only the search chip
     assert 'id="hn-q" data-clarity-mask="True"' in INDEX
+    assert "'data-clarity-mask': 'True', 'data-k': k" in INDEX  # the technology checkbox, as before
 
 
 def test_a_long_chip_wraps_inside_the_page():

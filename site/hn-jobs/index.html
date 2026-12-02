@@ -287,8 +287,8 @@
   function renderShowing(f) {
     var chips = H.filterChips(f, sel), box = $('hn-chips'); box.textContent = '';
     chips.forEach(function (c) {
-      var attrs = { type: 'button', className: 'rw-hn-xchip', 'data-kind': c.kind, 'data-value': c.value, 'aria-label': 'Remove filter: ' + c.full, title: c.full };
-      if (c.kind === 'q') attrs['data-clarity-mask'] = 'True';   // the search chip repeats what the person typed: masked like the search box
+      // every chip repeats a choice the person made (typed text or a pick), so every chip is masked like the control it comes from
+      var attrs = { type: 'button', className: 'rw-hn-xchip', 'data-clarity-mask': 'True', 'data-kind': c.kind, 'data-value': c.value, 'aria-label': 'Remove filter: ' + c.full, title: c.full };
       box.appendChild(el('button', attrs, [el('span', { className: 'rw-hn-xchip-text' }, c.label), el('i', { 'aria-hidden': 'true' }, '\u00d7')]));
     });
     $('hn-showing').hidden = chips.length === 0;
@@ -363,10 +363,9 @@
   $('hn-chips').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-kind]'); if (!b) return;
     var kind = b.getAttribute('data-kind'), value = b.getAttribute('data-value');
-    if (kind === 'remote') $('r-all').checked = true;
-    else if (kind === 'month') $('hn-month').value = 'all';
-    else if (kind === 'link') $('hn-link').checked = false;
-    else if (kind === 'stack') delete sel[value];
+    var next = H.withoutFilter(filters(), sel, { kind: kind, value: value });   // the same filters minus this one (tested in hn.test.js)
+    $('r-' + { all: 'all', yes: 'yes', hybrid: 'hyb', no: 'no', unknown: 'unk' }[next.f.remote]).checked = true;
+    $('hn-month').value = next.f.month; $('hn-link').checked = next.f.link; sel = next.stacks;   // the typed text is cleared below, and only by its own chip
     function settle() { var next = $('hn-chips').querySelector('button'); (next || $('hn-q')).focus(); }   // after the row is rebuilt: the focus stays among the chips, or goes to the search box
     if (kind === 'q') { $('hn-q').value = ''; runSearch('').then(function () { reset(); settle(); }); } else { reset(); settle(); }
   });

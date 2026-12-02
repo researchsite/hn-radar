@@ -193,6 +193,21 @@
     return out;
   }
 
+  // The filters without one chip's filter (issue 118): the same state, nothing else touched. `chip` is {kind, value} as filterChips makes it; a chip of an
+  // unknown kind, or a technology that is not picked, removes nothing. The arguments are not changed. Returns {f: {q, remote, month, link}, stacks}.
+  function withoutFilter(f, stacks, chip) {
+    var next = { q: f && typeof f.q === 'string' ? f.q : '', remote: f && f.remote ? f.remote : 'all', month: f && f.month ? f.month : 'all', link: !!(f && f.link === true) };
+    var kept = {}, picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
+    Object.keys(picked).forEach(function (k) { kept[k] = picked[k]; });
+    var kind = chip && chip.kind;
+    if (kind === 'q') next.q = '';
+    else if (kind === 'remote') next.remote = 'all';
+    else if (kind === 'month') next.month = 'all';
+    else if (kind === 'link') next.link = false;
+    else if (kind === 'stack' && Object.prototype.hasOwnProperty.call(kept, chip.value)) delete kept[chip.value];
+    return { f: next, stacks: kept };
+  }
+
   // The page switcher shown on every page. current = file name of this page.
   function pages(current) {
     var items = [['index.html', 'Jobs'], ['insights.html', 'Insights'], ['company.html', 'Companies'], ['journey.html', 'How this was built'], ['check.html', 'Check yours']];
@@ -207,5 +222,5 @@
 
   window.HN = { paths: PATHS, search: search, clean: clean, cleanBlock: cleanBlock, hnItemUrl: hnItemUrl, safeUrl: safeUrl, el: el, extLink: extLink,
     citations: citations, state: state, loadJSON: loadJSON, jobsList: jobsList, remoteKey: remoteKey, remoteLabel: remoteLabel, pages: pages,
-    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips };
+    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips, withoutFilter: withoutFilter };
 })();
