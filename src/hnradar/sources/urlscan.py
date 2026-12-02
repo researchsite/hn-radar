@@ -48,7 +48,13 @@ class MissingKeyError(UrlscanError):
 
 
 class RateLimitError(UrlscanError):
-    pass
+    def __init__(self, message: str, wait: int | None = None):
+        super().__init__(message)
+        self.wait = wait  # the seconds urlscan asked us to wait (x-rate-limit-reset-after), if it said
+
+
+class Cancelled(UrlscanError):
+    """The run was interrupted while a check was waiting: not a failure of the link, and not a limit."""
 
 
 class KeyRejectedError(UrlscanError):
@@ -133,7 +139,10 @@ def _fail_on(response: httpx.Response) -> None:
     status = response.status_code
     if status == 429:
         wait = response.headers.get("x-rate-limit-reset-after", "")
-        raise RateLimitError(f"urlscan.io rate limit reached; try again in {wait} seconds" if wait.isdigit() else "urlscan.io rate limit reached; try again later")
+        raise RateLimitError(
+            f"urlscan.io rate limit reached; try again in {wait} seconds" if wait.isdigit() else "urlscan.io rate limit reached; try again later",
+            wait=int(wait) if wait.isdigit() else None,
+        )
     if status in (401, 403):
         raise KeyRejectedError(f"urlscan.io rejected the API key (HTTP {status})")
     if status >= 400:
@@ -154,6 +163,34 @@ def _message(response: httpx.Response) -> str:
     except ValueError:
         text = ""
     return "".join(ch for ch in " ".join(text.split()) if ch.isprintable())[:200] or f"HTTP {response.status_code}"
+
+
+def fetch_quota() -> dict[str, tuple[int, int]]:
+    """What is left of the key's `unlisted` scan quota, per window: {"minute": (limit, remaining), "hour": ..., "day": ...}. A window the answer
+    does not have is left out; a window of any other shape makes the whole answer an error, because a wrong number here would make the run wait too
+    little or too long."""
+    key = require_key()
+    with httpx.Client(timeout=TIMEOUT, headers={"api-key": key}) as client:
+        response = _request(client, "GET", "/api/v1/quotas")
+    _fail_on(response)
+    body = _json(response)
+    error = UrlscanError("The urlscan quota answer has no usable limits for unlisted scans")
+    try:
+        unlisted = body["limits"]["unlisted"]
+        windows = {}
+        for name in ("minute", "hour", "day"):
+            if name not in unlisted:
+                continue
+            limit, remaining = unlisted[name]["limit"], unlisted[name]["remaining"]
+            whole = all(isinstance(n, int) and not isinstance(n, bool) for n in (limit, remaining))
+            if not whole or not 0 <= remaining <= limit:  # a negative limit fails this too
+                raise error
+            windows[name] = (limit, remaining)
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise error from exc
+    if not windows:
+        raise error
+    return windows
 
 
 def _cache_file(cache_dir: Path, link: str) -> Path:
@@ -194,6 +231,7 @@ def check_link(
     poll_interval: float | None = None,
     max_polls: int | None = None,
     sleep=time.sleep,
+    before_submit=None,
 ) -> LinkCheck:
     """Check one link: one `unlisted` urlscan scan, read back when ready. Raises UrlscanError (MissingKeyError, RateLimitError) when the check could
     not be made: such a failure is never cached and never becomes `clean`."""
@@ -211,8 +249,10 @@ def check_link(
             return cached
 
     key = require_key()
+    if before_submit is not None:
+        before_submit()  # the quota gate: called only when a scan is really about to be sent (never for a cache hit or a shortener)
     with httpx.Client(timeout=TIMEOUT, headers={"api-key": key}) as client:
-        submitted = _request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
+        submitted =_request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
         if submitted.status_code == 400:  # urlscan will not scan this link (unresolvable host, blocked): a plain answer, not a failure
             return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"urlscan would not scan this link: {_message(submitted)}")
         _fail_on(submitted)

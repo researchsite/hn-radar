@@ -17,6 +17,7 @@ from hnradar.models import Job, LinkCheck, MatchResult, Profile
 from hnradar.parse import is_candidate_profile, is_empty_post, parse_comment, previous_thread, thread_month
 from hnradar import radar as radar_mod
 from hnradar.pulse.cluster import MIN_COMMENTS, PulseError, cluster
+from hnradar.quota import QuotaGate, with_quota
 from hnradar.showhn import build_result, normalize_domain
 from hnradar.steps import save_profile, cited_bug, find_story, repo_for_match, story_children
 from hnradar.sources import github, hn, ollama, urlscan
@@ -335,12 +336,16 @@ def check_links(
     out: Annotated[Path | None, typer.Option(help="Where to write the jobs with their link check (default: the jobs file itself).")] = None,
     no_cache: Annotated[bool, typer.Option("--no-cache", help="Check every link again instead of using a result from the last 14 days.")] = False,
     workers: Annotated[int, typer.Option("--workers", min=1, max=8, help="Links checked at the same time.")] = 4,
+    max_wait: Annotated[int, typer.Option("--max-wait", min=0, max=1440, help="Longest wait, in minutes, for urlscan's quota to come back (0: never wait, stop at the reserve).")] = 180,
 ) -> None:
     """Check each job's link with urlscan.io and store what it found in `link_check` (opt-in).
 
     Every link is sent to urlscan.io as an unlisted scan (without its query string) and urlscan's scanner visits the page; we never fetch a link
     ourselves. This sends links from posts to a third party, so it runs only when you ask. `clean` means "no known reports" on the day of the
     check, not that a page is safe. Needs URLSCAN_API_KEY in the environment; without it nothing is checked and nothing is written.
+
+    The key's quota is limited (100 unlisted scans an hour on a free key, so a first run on a month of links takes about three hours). The command
+    reads the quota and waits while 10% or less of any window is left, then goes on by itself; Ctrl-C saves what is done.
     """
     try:
         jobs = _load_jobs(jobs_file)
@@ -377,12 +382,15 @@ def check_links(
         said = outcome.status if isinstance(outcome, LinkCheck) else "FAILED"
         typer.echo(f"{done}/{len(with_link)} {job.comment_id} {said}")
 
+    gate = QuotaGate(urlscan.fetch_quota, max_wait=max_wait * 60.0, announce=lambda text: typer.echo(text, err=True))
+
     def say_interrupted() -> None:
         typer.echo(f"Interrupted: the links not started are cancelled; finishing the {workers} or fewer checks already running, then saving.", err=True)
+        gate.cancel()  # a check that is waiting for the quota stops waiting at once
 
     report = check_jobs(
         jobs,
-        lambda url: urlscan.check_link(url, use_cache=not no_cache),
+        with_quota(lambda url, **kwargs: urlscan.check_link(url, use_cache=not no_cache, **kwargs), gate),
         workers=workers,
         on_done=progress,
         on_interrupt=say_interrupted,
