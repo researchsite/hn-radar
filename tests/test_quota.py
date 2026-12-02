@@ -501,6 +501,64 @@ def test_a_429_that_asks_for_zero_seconds_rests_only_the_margin_not_the_default(
     assert gate.rests == [0 + quota.REST_MARGIN]
 
 
+SCAN = "01a235e3-2bf9-76ae-a954-322d52a91771"
+
+
+def recording_checker(*outcomes):
+    """Like `checker`, and it remembers the `resume` that each call was given."""
+    queue, seen = list(outcomes), []
+
+    def check(url, **kwargs):
+        seen.append(kwargs.get("resume"))
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    return check, seen
+
+
+def test_a_429_on_a_result_rests_the_whole_wait_and_asks_for_the_same_scan_again():
+    gate = FakeGate()
+    check, seen = recording_checker(urlscan.ResultRateLimitError("limit", wait=2400, uuid=SCAN), "clean")
+    assert quota.with_quota(check, gate)("https://a.example/") == "clean"
+    assert seen == [None, SCAN]  # the second call resumes the scan, it does not submit the link again
+    assert gate.rests == [2400 + quota.REST_MARGIN]  # the whole advertised wait, not a capped one
+
+
+def test_a_429_on_a_result_without_a_wait_rests_the_default_time():
+    gate = FakeGate()
+    check, _ = recording_checker(urlscan.ResultRateLimitError("limit", uuid=SCAN), "clean")
+    quota.with_quota(check, gate)("https://a.example/")
+    assert gate.rests == [quota.DEFAULT_REST + quota.REST_MARGIN]
+
+
+def test_a_429_on_a_result_that_keeps_coming_stops_after_two_retries_and_always_asks_for_the_same_scan():
+    gate = FakeGate()
+    check, seen = recording_checker(*[urlscan.ResultRateLimitError("limit", wait=1, uuid=SCAN)] * 3)
+    with pytest.raises(urlscan.ResultRateLimitError):  # a RateLimitError: the run stops like for any rate limit
+        quota.with_quota(check, gate)("https://a.example/")
+    assert seen == [None, SCAN, SCAN] and len(gate.rests) == 2
+
+
+def test_a_429_on_a_scan_and_then_one_on_its_result_share_the_two_retries():
+    gate = FakeGate()
+    check, seen = recording_checker(urlscan.RateLimitError("limit", wait=1), urlscan.ResultRateLimitError("limit", wait=1, uuid=SCAN), "clean")
+    assert quota.with_quota(check, gate)("https://a.example/") == "clean"
+    assert seen == [None, None, SCAN]
+
+
+def test_a_wait_after_a_result_429_that_is_longer_than_the_run_may_wait_stops_the_run():
+    class LimitedGate(FakeGate):
+        def rest(self, seconds):
+            raise quota.QuotaWaitError("longer than --max-wait")
+
+    check, seen = recording_checker(urlscan.ResultRateLimitError("limit", wait=9999, uuid=SCAN), "clean")
+    with pytest.raises(quota.QuotaWaitError):
+        quota.with_quota(check, LimitedGate())("https://a.example/")
+    assert seen == [None]  # stopped: the link is not tried again
+
+
 def test_a_429_without_a_wait_rests_the_default_time():
     gate = FakeGate()
     quota.with_quota(checker(urlscan.RateLimitError("limit"), "clean"), gate)("https://a.example/")

@@ -5,7 +5,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from hnradar.sources.urlscan import Cancelled, RateLimitError, UrlscanError
+from hnradar.sources.urlscan import Cancelled, RateLimitError, ResultRateLimitError, UrlscanError
 
 RESERVE_PERCENT = 10  # wait while this much of a window, or less, is left
 REFRESH_EVERY = 10  # read the quota again after this many submissions (the key can be used elsewhere too)
@@ -183,19 +183,23 @@ class QuotaGate:
 
 
 def with_quota(check: Callable[..., object], gate: QuotaGate, *, retries: int | None = None) -> Callable[[str], object]:
-    """The check of one link, behind the gate. A 429 that still comes is waited out (the seconds urlscan gave, or a minute) and that link is tried
-    again, at most `retries` times; every other error, and the gate's own stop, goes straight through."""
+    """The check of one link, behind the gate. A 429 that still comes is waited out (the whole wait urlscan gave, or a minute, for every worker: the gate
+    pauses) and that link is tried again, at most `retries` times. A 429 on the *result* of a scan that was already accepted carries the scan id, and the
+    next try asks for that same scan (`resume`) instead of sending the link again. Every other error, and the gate's own stop, goes straight through."""
     retries = MAX_RETRIES if retries is None else retries
 
     def run(url: str):
+        resume = None
         for attempt in range(retries + 1):
             try:
-                return check(url, before_submit=gate.wait_turn, sleep=gate.nap)
+                return check(url, before_submit=gate.wait_turn, sleep=gate.nap, resume=resume)
             except QuotaWaitError:
                 raise
             except RateLimitError as exc:
                 if attempt == retries:
                     raise
+                if isinstance(exc, ResultRateLimitError):
+                    resume = exc.uuid
                 gate.rest((exc.wait if exc.wait is not None else DEFAULT_REST) + REST_MARGIN)
 
     return run

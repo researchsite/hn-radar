@@ -556,6 +556,43 @@ def test_a_429_that_keeps_coming_stops_after_two_retries_and_keeps_what_was_chec
     assert submit.call_count == 3  # the first try and two retries, then it stops: the second link is never tried
 
 
+def test_a_429_on_a_result_waits_and_asks_for_the_same_scan_never_submitting_it_again(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(side_effect=[httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}), httpx.Response(200, json=verdicts())])
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 0, result.output
+    assert submit.call_count == 1 and poll.call_count == 2  # one scan, asked for twice
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"]["status"] == "clean"
+
+
+def test_a_result_429_that_keeps_coming_stops_the_run_and_the_next_link_is_not_sent(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1, "https://a.example/"), job(2, "https://b.example/")])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 1
+    assert "rate limit" in result.output and "not checked" in result.output
+    assert submit.call_count == 1  # the first link was sent once, the second never
+    assert poll.call_count == 3  # asked for, and twice more after a wait
+
+
+def test_a_result_429_with_a_wait_longer_than_max_wait_stops_at_once(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "2400"}, json={}))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    result = run("--jobs", str(jobs_file), "--max-wait", "10")
+    assert result.exit_code == 1
+    assert "--max-wait" in result.output and "2400" in result.output
+    assert submit.call_count == 1 and poll.call_count == 1
+
+
 def test_a_quota_that_cannot_be_read_does_not_stop_the_run(respx_mock, tmp_path, monkeypatch, quota_route):
     monkeypatch.chdir(tmp_path)
     submit, _ = scan_ok(respx_mock)

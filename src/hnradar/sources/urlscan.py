@@ -26,7 +26,6 @@ TIMEOUT = 30
 FIRST_WAIT = 10.0  # urlscan asks for at least 10 seconds before the first poll; a scan took 12 to 17 seconds
 POLL_INTERVAL = 3.0
 MAX_POLLS = 30
-MAX_POLL_REST = 60  # the longest wait after a 429 on the result request: the same scan is asked for again, it is never submitted again
 # The destination of these is hidden behind a redirect that we never follow, and urlscan would follow it: not sent, `unknown` with a reason.
 SHORTENERS = frozenset({
     "bit.ly", "t.co", "tinyurl.com", "goo.gl", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc",
@@ -52,6 +51,15 @@ class RateLimitError(UrlscanError):
     def __init__(self, message: str, wait: int | None = None):
         super().__init__(message)
         self.wait = wait  # the seconds urlscan asked us to wait (x-rate-limit-reset-after), if it said
+
+
+class ResultRateLimitError(RateLimitError):
+    """A 429 on the request for a scan's result, after the scan was accepted. It carries the scan id: the caller waits for the limit (the whole wait urlscan gave)
+    and asks for the SAME scan again with `check_link(..., resume=uuid)`; sending the link again would use another unit of quota."""
+
+    def __init__(self, message: str, wait: int | None = None, uuid: str | None = None):
+        super().__init__(message, wait=wait)
+        self.uuid = uuid
 
 
 class Cancelled(UrlscanError):
@@ -233,9 +241,11 @@ def check_link(
     max_polls: int | None = None,
     sleep=time.sleep,
     before_submit=None,
+    resume: str | None = None,
 ) -> LinkCheck:
     """Check one link: one `unlisted` urlscan scan, read back when ready. Raises UrlscanError (MissingKeyError, RateLimitError) when the check could
-    not be made: such a failure is never cached and never becomes `clean`."""
+    not be made: such a failure is never cached and never becomes `clean`. With `resume` (the scan id of a ResultRateLimitError) nothing is submitted:
+    the result of that scan is asked for again."""
     first_wait = FIRST_WAIT if first_wait is None else first_wait  # read at call time so a test can shorten them
     poll_interval = POLL_INTERVAL if poll_interval is None else poll_interval
     max_polls = MAX_POLLS if max_polls is None else max_polls
@@ -250,29 +260,36 @@ def check_link(
             return cached
 
     key = require_key()
-    if before_submit is not None:
-        before_submit()  # the quota gate: called only when a scan is really about to be sent (never for a cache hit or a shortener)
+    if resume is not None and not (isinstance(resume, str) and _UUID.match(resume)):
+        raise UrlscanError("Not a scan id that can be resumed")
+    if resume is None and before_submit is not None:
+        before_submit()  # the quota gate: called only when a scan is really about to be sent (never for a cache hit, a shortener or a resumed scan)
     with httpx.Client(timeout=TIMEOUT, headers={"api-key": key}) as client:
-        submitted =_request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
-        if submitted.status_code == 400:  # urlscan will not scan this link (unresolvable host, blocked): a plain answer, not a failure
-            return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"urlscan would not scan this link: {_message(submitted)}")
-        _fail_on(submitted)
-        body = _json(submitted)
-        uuid = body.get("uuid") if isinstance(body, dict) else None
-        if not isinstance(uuid, str) or not _UUID.match(uuid):
-            raise UrlscanError("urlscan.io answered the submission without a scan id")
-
-        sleep(first_wait)
+        if resume is None:
+            submitted = _request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
+            if submitted.status_code == 400:  # urlscan will not scan this link (unresolvable host, blocked): a plain answer, not a failure
+                return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"urlscan would not scan this link: {_message(submitted)}")
+            _fail_on(submitted)
+            body = _json(submitted)
+            uuid = body.get("uuid") if isinstance(body, dict) else None
+            if not isinstance(uuid, str) or not _UUID.match(uuid):
+                raise UrlscanError("urlscan.io answered the submission without a scan id")
+            sleep(first_wait)
+        else:
+            uuid = resume  # the scan was accepted before: ask for its result again, never submit the link again
         result = None
         for _ in range(max_polls):
             polled = _request(client, "GET", f"/api/v1/result/{uuid}/")
             if polled.status_code == 404:  # not ready yet
                 sleep(poll_interval)
                 continue
-            if polled.status_code == 429:  # the result request is limited too: wait, then ask for the SAME scan again (a retry of the whole check would submit it again)
+            if polled.status_code == 429:  # the result request is limited too. No waiting and no cap here: the caller gets the scan id and the whole wait
                 wait = polled.headers.get("x-rate-limit-reset-after", "")
-                sleep(min(int(wait), MAX_POLL_REST) if wait.isdigit() else poll_interval)
-                continue
+                raise ResultRateLimitError(
+                    f"urlscan.io rate limit reached on a result request; try again in {wait} seconds" if wait.isdigit() else "urlscan.io rate limit reached on a result request; try again later",
+                    wait=int(wait) if wait.isdigit() else None,
+                    uuid=uuid,
+                )
             _fail_on(polled)
             result = _json(polled)
             break

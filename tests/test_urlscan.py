@@ -531,7 +531,7 @@ def test_a_429_carries_the_seconds_urlscan_asked_for(respx_mock, tmp_path, heade
     assert caught.value.wait == wait
 
 
-# ---- a 429 on the result request waits and asks again for the same scan (issue 131 review) ----
+# ---- a 429 on the result request: the scan is kept and can be asked for again (issue 131 review) ----
 
 
 def poll_429(respx_mock, answers):
@@ -540,31 +540,47 @@ def poll_429(respx_mock, answers):
     return submit, poll
 
 
-def test_a_429_while_polling_resumes_the_same_scan_and_never_submits_it_again(respx_mock, tmp_path):
-    submit, poll = poll_429(respx_mock, [httpx.Response(429, headers={"x-rate-limit-reset-after": "7"}, json={}), httpx.Response(200, json=verdicts())])
+@pytest.mark.parametrize(
+    "header, wait",
+    [({"x-rate-limit-reset-after": "7"}, 7), ({"x-rate-limit-reset-after": "0"}, 0), ({"x-rate-limit-reset-after": "2400"}, 2400), ({}, None), ({"x-rate-limit-reset-after": "soon"}, None)],
+)
+def test_a_429_on_a_result_raises_with_the_scan_id_and_the_whole_wait_urlscan_gave(respx_mock, tmp_path, header, wait):
+    """No sleeping and no cap inside the check: a wait of 40 minutes is a wait of 40 minutes, and the caller (the quota gate) decides what to do with it."""
+    submit, _ = poll_429(respx_mock, [httpx.Response(429, headers=header, json={})])
     naps = []
-    check = urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **{**NO_WAIT, "sleep": naps.append})
-    assert check.status == "clean"
-    assert submit.call_count == 1 and poll.call_count == 2  # one scan, asked for twice
-    assert 7 in naps
-
-
-@pytest.mark.parametrize("header, nap", [({"x-rate-limit-reset-after": "60"}, 60), ({"x-rate-limit-reset-after": "61"}, urlscan.MAX_POLL_REST), ({"x-rate-limit-reset-after": "900"}, urlscan.MAX_POLL_REST), ({}, 3), ({"x-rate-limit-reset-after": "soon"}, 3)])
-def test_the_wait_after_a_429_on_a_result_is_what_urlscan_said_but_never_more_than_a_minute(respx_mock, tmp_path, header, nap):
-    """Without a usable number the wait is the normal poll interval (3 here); a long one is cut."""
-    poll_429(respx_mock, [httpx.Response(429, headers=header, json={}), httpx.Response(200, json=verdicts())])
-    naps = []
-    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **{**NO_WAIT, "poll_interval": 3, "sleep": naps.append})
-    assert naps[-1] == nap
-
-
-def test_the_longest_wait_after_a_429_on_a_result_is_a_minute():
-    assert urlscan.MAX_POLL_REST == 60
-
-
-def test_a_result_that_keeps_answering_429_ends_as_no_result_not_as_a_rate_limit_so_it_is_not_submitted_again(respx_mock, tmp_path):
-    submit, _ = poll_429(respx_mock, [httpx.Response(429, json={})] * 3)
-    with pytest.raises(urlscan.UrlscanError, match="no result") as caught:
-        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
-    assert not isinstance(caught.value, urlscan.RateLimitError)  # a RateLimitError would make with_quota send the link again
+    with pytest.raises(urlscan.ResultRateLimitError) as caught:
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **{**NO_WAIT, "sleep": naps.append})
+    assert isinstance(caught.value, urlscan.RateLimitError)  # so a run that keeps getting it stops like for any rate limit
+    assert (caught.value.uuid, caught.value.wait) == (UUID, wait)
     assert submit.call_count == 1 and list(tmp_path.iterdir()) == []
+    assert naps == [0]  # only the first wait
+
+
+def test_a_scan_can_be_resumed_by_its_id_without_being_submitted_again(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    gate_calls = []
+    check = urlscan.check_link("https://acme.example/jobs/1?utm_source=hn", cache_dir=tmp_path, resume=UUID, before_submit=lambda: gate_calls.append(1), **NO_WAIT)
+    assert (check.status, check.report_url, check.link) == ("clean", REPORT, "https://acme.example/jobs/1")
+    assert submit.call_count == 0 and gate_calls == []  # nothing is sent, so the quota gate is not asked either
+
+
+def test_a_resumed_check_is_cached_like_any_other(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=UUID, **NO_WAIT)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 0 and len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.mark.parametrize("bad", ["", "../../x", "not-a-scan-id", 5, "01A235E3-2BF9-76AE-A954-322D52A91771"])
+def test_a_scan_id_that_is_not_one_is_refused_before_anything_is_sent(respx_mock, tmp_path, bad):
+    with pytest.raises(urlscan.UrlscanError, match="scan id"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=bad, **NO_WAIT)
+    assert not respx_mock.calls
+
+
+def test_a_resumed_scan_that_is_still_not_ready_is_polled_and_one_that_never_is_no_result(respx_mock, tmp_path):
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(404, json={}))
+    with pytest.raises(urlscan.UrlscanError, match="no result"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=UUID, **NO_WAIT)

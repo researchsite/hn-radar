@@ -97,7 +97,7 @@ nothing is checked, nothing is written and the exit code is 0). A scan takes 10 
 whatever `--workers` is, and a month later is much less because of the 14-day cache. You do not have to watch it or run it again: the command reads your quota
 (`GET /api/v1/quotas`) before it sends a scan, **waits while 10% or less of any window is left**, looks again (every 5 seconds for the minute, 60 for the hour, 300 for the day),
 and goes on by itself when the quota is back. It says what it is waiting for, and again every five minutes. A 429 that still comes (the key is used elsewhere too) is waited out for
-the seconds urlscan gives and that link is tried again, twice; a 429 on the *result* of a scan that was already sent waits and asks for that same scan again, it never sends the link a second time.
+the seconds urlscan gives and that link is tried again, twice; a 429 on the *result* of a scan that was already sent pauses every worker for the whole time urlscan gives (within `--max-wait`) and then asks for that same scan again, it never sends the link a second time, and if it keeps coming the run stops like for any rate limit.
 `--max-wait MINUTES` (default 180; 0 means never wait and stop at the reserve) is the longest it waits for one window: the last wait is cut to the time that is left, so it never goes past the limit,
 and past it the run stops as for any limit, saves what it has, and says when to run it again. If the quota cannot be read, the run says so once, goes on without a count (a 429 is still waited out),
 and tries to read it again a minute later. A link answered from the cache costs no quota. One thing the gate cannot do: a scan that was allowed a moment before another worker got a 429 is still sent
