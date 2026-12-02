@@ -179,17 +179,17 @@
 
   // The "Showing:" chips (issue 118): one per active filter, in a fixed order (search, remote, month, job link, then each technology in the
   // order it was picked). `f` is {q, remote, month, link}; `stacks` maps a lower-case key to the name shown. A value that is not a known filter
-  // value gives no chip. The search text is cut to 40 characters in the label only.
+  // value gives no chip. The search text is cut to 40 characters in the label only; `full` is the whole text, for the accessible name and the tooltip.
   var REMOTE_LABELS = { yes: 'Remote', hybrid: 'Hybrid', no: 'Not remote', unknown: 'Not stated' };
   function filterChips(f, stacks) {
     var out = [], q = clean(f && f.q);
-    if (q) out.push({ kind: 'q', value: q, label: 'Search: ' + (Array.from(q).length > 40 ? Array.from(q).slice(0, 39).join('') + '\u2026' : q) });
-    if (f && Object.prototype.hasOwnProperty.call(REMOTE_LABELS, f.remote)) out.push({ kind: 'remote', value: f.remote, label: REMOTE_LABELS[f.remote] });
+    if (q) out.push({ kind: 'q', value: q, label: 'Search: ' + (Array.from(q).length > 40 ? Array.from(q).slice(0, 39).join('') + '\u2026' : q), full: 'Search: ' + q });
+    if (f && Object.prototype.hasOwnProperty.call(REMOTE_LABELS, f.remote)) out.push({ kind: 'remote', value: f.remote, label: REMOTE_LABELS[f.remote], full: REMOTE_LABELS[f.remote] });
     var m = validMonth(f && f.month);
-    if (m) out.push({ kind: 'month', value: m, label: monthLabel(m) });
-    if (f && f.link === true) out.push({ kind: 'link', value: '1', label: 'Has a job link' });
+    if (m) out.push({ kind: 'month', value: m, label: monthLabel(m), full: monthLabel(m) });
+    if (f && f.link === true) out.push({ kind: 'link', value: '1', label: 'Has a job link', full: 'Has a job link' });
     var picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
-    Object.keys(picked).forEach(function (k) { var name = clean(picked[k]); if (name) out.push({ kind: 'stack', value: k, label: name }); });
+    Object.keys(picked).forEach(function (k) { var name = clean(picked[k]); if (name) out.push({ kind: 'stack', value: k, label: name, full: name }); });
     return out;
   }
 

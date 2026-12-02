@@ -287,7 +287,9 @@
   function renderShowing(f) {
     var chips = H.filterChips(f, sel), box = $('hn-chips'); box.textContent = '';
     chips.forEach(function (c) {
-      box.appendChild(el('button', { type: 'button', className: 'rw-hn-xchip', 'data-kind': c.kind, 'data-value': c.value, 'aria-label': 'Remove filter: ' + c.label }, [c.label, el('i', { 'aria-hidden': 'true' }, '\u00d7')]));
+      var attrs = { type: 'button', className: 'rw-hn-xchip', 'data-kind': c.kind, 'data-value': c.value, 'aria-label': 'Remove filter: ' + c.full, title: c.full };
+      if (c.kind === 'q') attrs['data-clarity-mask'] = 'True';   // the search chip repeats what the person typed: masked like the search box
+      box.appendChild(el('button', attrs, [el('span', { className: 'rw-hn-xchip-text' }, c.label), el('i', { 'aria-hidden': 'true' }, '\u00d7')]));
     });
     $('hn-showing').hidden = chips.length === 0;
     $('hn-filtercount').textContent = chips.length ? ' (' + chips.length + ')' : '';
@@ -365,8 +367,8 @@
     else if (kind === 'month') $('hn-month').value = 'all';
     else if (kind === 'link') $('hn-link').checked = false;
     else if (kind === 'stack') delete sel[value];
-    if (kind === 'q') { $('hn-q').value = ''; runSearch('').then(reset); } else reset();
-    var next = $('hn-chips').querySelector('button'); (next || $('hn-q')).focus();   // the focus stays among the chips, or goes to the search box
+    function settle() { var next = $('hn-chips').querySelector('button'); (next || $('hn-q')).focus(); }   // after the row is rebuilt: the focus stays among the chips, or goes to the search box
+    if (kind === 'q') { $('hn-q').value = ''; runSearch('').then(function () { reset(); settle(); }); } else { reset(); settle(); }
   });
   $('hn-filterbtn').addEventListener('click', function () {   // under 900px the filters open and close from this button
     var open = $('hn-side').classList.toggle('is-open'); this.setAttribute('aria-expanded', open ? 'true' : 'false');

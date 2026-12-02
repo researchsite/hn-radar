@@ -79,9 +79,11 @@ def test_the_empty_state_has_its_own_place_in_the_main_column_and_the_loading_st
 
 
 def test_a_chip_is_a_button_named_remove_and_removing_it_keeps_the_focus_in_the_row():
-    assert "'aria-label': 'Remove filter: ' + c.label" in INDEX
+    assert "'aria-label': 'Remove filter: ' + c.full, title: c.full" in INDEX  # the whole text, not the cut label
     assert "e.target.closest('button[data-kind]')" in INDEX
     assert "(next || $('hn-q')).focus();" in INDEX
+    # the focus moves after the row is rebuilt: for the search chip that is after the search was cleared and the page redrawn
+    assert "runSearch('').then(function () { reset(); settle(); })" in INDEX and "else { reset(); settle(); }" in INDEX
     for kind in ("remote", "month", "link", "stack", "q"):
         assert f"kind === '{kind}'" in INDEX, f"no way to remove a {kind} chip"
 
@@ -169,3 +171,22 @@ def test_the_company_directory_is_a_two_column_grid_on_a_wide_screen():
     company = (CAREERS / "company.html").read_text(encoding="utf-8")
     assert "className: 'rw-hn-list rw-hn-list--grid'" in company
     assert ".rw-hn-list--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }" in CSS
+
+
+# ---- from the review of the layout: the search chip is masked, a long chip wraps, the whole text is the accessible name ----
+
+def test_the_search_chip_repeats_what_was_typed_so_it_is_masked_like_the_search_box():
+    assert "if (c.kind === 'q') attrs['data-clarity-mask'] = 'True';" in INDEX
+    assert 'id="hn-q" data-clarity-mask="True"' in INDEX
+
+
+def test_a_long_chip_wraps_inside_the_page():
+    rule = re.search(r"\.rw-hn-xchip \{([^}]*)\}", CSS).group(1)
+    assert "max-width: 100%" in rule
+    assert re.search(r"\.rw-hn-xchip-text \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;", CSS)
+    assert "el('span', { className: 'rw-hn-xchip-text' }, c.label)" in INDEX
+
+
+def test_the_chip_text_is_a_text_node_and_the_full_text_is_the_tooltip():
+    assert "title: c.full" in INDEX
+    assert "innerHTML" not in INDEX[INDEX.index("function renderShowing"):INDEX.index("function clearAll")]

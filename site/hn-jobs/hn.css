@@ -426,7 +426,8 @@ dialog.rw-hn-dialog::backdrop { background: rgba(8, 12, 24, 0.6); }
 .rw-hn-showing[hidden] { display: none; }
 .rw-hn-showing-label { font-size: 0.8rem; font-weight: 600; color: var(--rw-text-muted); }
 .rw-hn-showing-chips { display: contents; }
-.rw-hn-xchip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px 4px 12px; font: inherit; font-size: 0.8rem; font-weight: 500; color: var(--rw-text); background: var(--rw-orange-light); border: 1px solid var(--rw-orange-border); border-radius: var(--rw-r-full); cursor: pointer; }
+.rw-hn-xchip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px 4px 12px; font: inherit; font-size: 0.8rem; font-weight: 500; color: var(--rw-text); background: var(--rw-orange-light); border: 1px solid var(--rw-orange-border); border-radius: var(--rw-r-full); cursor: pointer; max-width: 100%; text-align: left; }
+.rw-hn-xchip-text { min-width: 0; overflow-wrap: anywhere; }
 .rw-hn-xchip:hover { border-color: var(--rw-text-muted); }
 .rw-hn-xchip i { font-style: normal; font-size: 1.1rem; line-height: 1; color: var(--rw-text-muted); }
 
