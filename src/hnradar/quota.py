@@ -14,6 +14,7 @@ ANNOUNCE_EVERY = 300.0  # a long wait says so again every five minutes
 REST_MARGIN = 2.0  # added to the seconds urlscan asks for after a 429
 DEFAULT_REST = 60.0  # the pause after a 429 that gives no seconds
 MAX_RETRIES = 2  # a link that is answered with a 429 is tried again this many times
+READ_BACKOFF = 60.0  # after a quota read that failed, do not ask again for this long (asking on every call, under the shared lock, would make the run go one link per timeout)
 _NAMES = {"minute": "per-minute", "hour": "hourly", "day": "daily"}
 _ORDER = ("day", "hour", "minute")  # the slowest window first: it decides how long there is to wait
 
@@ -42,7 +43,10 @@ class QuotaGate:
         self._pause_lock = threading.Lock()
         self._windows: dict[str, tuple[int, int]] | None = None  # our own count, from the last read; None when there is none to trust
         self._since_refresh = 0
-        self._stale = False
+        self._stale = False  # a 429 came after the last read began: read again before the next scan
+        self._generation = 0  # counts the 429s (rests); a read that was running when one came must not clear the mark above
+        self._next_read_at = 0.0  # not before this time after a failed read
+        self._read_failing = False
         self._pause_until = 0.0
         self._failed: QuotaWaitError | None = None
 
@@ -54,9 +58,10 @@ class QuotaGate:
         with self._lock:
             self._check_open()
             self._pause()
-            if self._windows is None or self._stale or self._since_refresh >= REFRESH_EVERY or self._low():
+            if self._read_due():
                 self._refresh()
             self._wait_while_low()
+            self._check_open()  # a Ctrl-C or a stop that came while this call was reading or waiting: no permission to scan
             self._use()
 
     def rest(self, seconds: float) -> None:
@@ -68,7 +73,8 @@ class QuotaGate:
             raise self._failed
         with self._pause_lock:
             self._pause_until = max(self._pause_until, self._clock() + seconds)
-        self._stale = True
+            self._generation += 1
+            self._stale = True  # a read that is running right now recomputes this from the generation when it ends, so it cannot lose the mark
 
     def _check_open(self) -> None:
         if self._cancel.is_set():
@@ -80,23 +86,50 @@ class QuotaGate:
         if self._announce:
             self._announce(text)
 
-    def _nap(self, seconds: float) -> None:
+    def nap(self, seconds: float) -> None:
+        """A sleep that a Ctrl-C cuts short (raises Cancelled). The check of a link uses it for its own waits too (the first wait, the polls)."""
         if self._sleep(seconds) or self._cancel.is_set():
             raise Cancelled("cancelled")
 
+    _nap = nap
+
     def _pause(self) -> None:
-        remaining = self._pause_until - self._clock()
-        if remaining > 0:
-            self._say(f"urlscan.io asked for a pause: waiting {remaining:.0f} seconds. Ctrl-C saves what is done.")
+        """Sleep until the pause is over. The end is looked at again after every sleep: a worker that is mid-scan can get a 429 meanwhile and push the end
+        further, or the gate can fail; either way this call must not go on to a scan."""
+        announced = False
+        while True:
+            self._check_open()
+            remaining = self._pause_until - self._clock()
+            if remaining <= 0:
+                return
+            if not announced:
+                self._say(f"urlscan.io asked for a pause: waiting {remaining:.0f} seconds. Ctrl-C saves what is done.")
+                announced = True
             self._nap(remaining)
 
+    def _read_due(self) -> bool:
+        """Is it time to read the quota? When there is no count, a mark from a 429, ten submissions since the last read, or a low count; and never
+        sooner than the backoff after a read that failed."""
+        wanted = self._windows is None or self._stale or self._since_refresh >= REFRESH_EVERY or self._low() is not None
+        return wanted and self._clock() >= self._next_read_at
+
     def _refresh(self) -> None:
+        generation = self._generation
         try:
             self._windows = self._read()
-        except UrlscanError:  # a quota that cannot be read never stops the run: no count to trust, and a 429 on a scan is still waited out
+        except UrlscanError as exc:  # a quota that cannot be read never stops the run: no count to trust, and a 429 on a scan is still waited out
             self._windows = None
+            self._next_read_at = self._clock() + READ_BACKOFF
+            if not self._read_failing:  # a fallback is told, once
+                self._read_failing = True
+                self._say(f"Could not read the urlscan quota ({exc}); going on without a count and waiting out any 429. Trying again in {READ_BACKOFF:g} s.")
+        else:
+            self._next_read_at = 0.0
+            if self._read_failing:
+                self._read_failing = False
+                self._say("The urlscan quota can be read again.")
         self._since_refresh = 0
-        self._stale = False
+        self._stale = self._generation != generation  # a 429 that came while this read ran: it is older than the 429, so read again
 
     def _use(self) -> None:
         """One submission is about to be sent: count it in every window, so the next call knows without asking."""
@@ -125,7 +158,7 @@ class QuotaGate:
             waited = self._clock() - started
             if waited >= self._max_wait:
                 self._stop(window, waited)
-            self._nap(POLL[window])
+            self._nap(min(POLL[window], self._max_wait - waited))  # the last nap is cut to the time that is left: the wait never goes past the limit
             self._refresh()
             window = self._low()
             waited = self._clock() - started
@@ -157,7 +190,7 @@ def with_quota(check: Callable[..., object], gate: QuotaGate, *, retries: int | 
     def run(url: str):
         for attempt in range(retries + 1):
             try:
-                return check(url, before_submit=gate.wait_turn)
+                return check(url, before_submit=gate.wait_turn, sleep=gate.nap)
             except QuotaWaitError:
                 raise
             except RateLimitError as exc:

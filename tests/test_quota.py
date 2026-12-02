@@ -122,6 +122,19 @@ def test_the_wait_ends_at_the_longest_wait(max_wait, sleeps):
     with pytest.raises(quota.QuotaWaitError, match="hour"):
         fake.gate(max_wait).wait_turn()
     assert len(fake.sleeps) == sleeps
+    assert sum(fake.sleeps) == max_wait  # the last nap is cut to the time that is left: the wait never goes past the limit
+
+
+def test_a_nap_that_would_cross_the_longest_wait_is_cut_and_a_quota_back_by_then_lets_the_call_through():
+    holder = []
+
+    def read():
+        return low("day", 50) if holder[0].t < 100 else OK  # back after 100 s, while a day nap would last 300 s
+
+    fake = Fake(read_fn=read)
+    holder.append(fake)
+    fake.gate(max_wait=100.0).wait_turn()
+    assert fake.sleeps == [100.0]
 
 
 def test_with_waiting_switched_off_nothing_is_announced_and_nothing_is_slept():
@@ -187,6 +200,48 @@ def test_a_quota_that_cannot_be_read_never_stops_the_run():
     assert fake.sleeps == []
 
 
+def test_a_quota_that_cannot_be_read_is_said_once_and_says_what_it_means():
+    """A fallback must be told in the output (the repo rule): once, with the reason, not on every call."""
+    fake = Fake([urlscan.UrlscanError("urlscan.io answered HTTP 503")])
+    gate = fake.gate()
+    for _ in range(4):
+        gate.wait_turn()
+    assert len(fake.messages) == 1
+    assert "503" in fake.messages[0] and "429" in fake.messages[0] and "without a count" in fake.messages[0]
+    for _ in range(3):  # and a second and a third failure, each after the backoff, are not told again
+        fake.t += quota.READ_BACKOFF + 1
+        gate.wait_turn()
+    assert fake.read_count == 4 and len(fake.messages) == 1
+
+
+def test_after_a_failed_read_the_quota_is_not_asked_again_before_the_backoff_is_over():
+    """Every call used to ask again, under the shared lock: with a quota endpoint that times out, every scan waited for the timeout."""
+    fake = Fake([urlscan.UrlscanError("timed out")])
+    gate = fake.gate()
+    for _ in range(5):
+        gate.wait_turn()
+    assert fake.read_count == 1
+    fake.t += quota.READ_BACKOFF - 1
+    gate.wait_turn()
+    assert fake.read_count == 1  # one second short of the backoff
+    fake.t += 1  # exactly at the end of the backoff
+    gate.wait_turn()
+    assert fake.read_count == 2
+
+
+def test_a_quota_that_can_be_read_again_is_said_too():
+    fake = Fake([urlscan.UrlscanError("timed out"), OK])
+    gate = fake.gate()
+    gate.wait_turn()
+    fake.t += quota.READ_BACKOFF + 1
+    gate.wait_turn()
+    assert len(fake.messages) == 2 and "again" in fake.messages[1]
+    fake.t += quota.READ_BACKOFF + 1
+    for _ in range(3):
+        gate.wait_turn()
+    assert len(fake.messages) == 2  # said once, not on every good read
+
+
 def test_a_read_that_fails_while_waiting_lets_it_go_on():
     fake = Fake([low("hour", 5), urlscan.UrlscanError("timed out")])
     fake.gate().wait_turn()
@@ -225,6 +280,31 @@ def test_a_cancel_is_seen_even_when_the_sleep_does_not_say_so():
         gate.wait_turn()
 
 
+def test_the_nap_a_check_uses_raises_cancelled_once_the_gate_is_cancelled():
+    fake = Fake()
+    gate = fake.gate()
+    gate.nap(5.0)  # not cancelled: it just sleeps
+    assert fake.sleeps == [5.0]
+    gate.cancel()
+    with pytest.raises(urlscan.Cancelled):
+        gate.nap(5.0)
+
+
+def test_a_cancel_that_comes_while_the_quota_is_being_read_stops_the_call():
+    """A call that was already inside the gate must not come out with permission to scan after Ctrl-C."""
+    holder = []
+
+    def read():
+        holder[0].cancel()
+        return OK
+
+    fake = Fake(read_fn=read)
+    gate = fake.gate()
+    holder.append(gate)
+    with pytest.raises(urlscan.Cancelled):
+        gate.wait_turn()
+
+
 def test_a_cancelled_gate_refuses_new_calls():
     fake = Fake()
     gate = fake.gate()
@@ -255,6 +335,26 @@ def test_a_cancel_wakes_a_real_waiting_thread():
 # ---- a pause after a 429 ----
 
 
+def test_a_429_that_comes_while_the_quota_is_being_read_still_makes_the_next_call_read_again():
+    """The read that was running when the 429 came is older than the 429: it must not clear the "read again" mark."""
+    holder = []
+    state = {"first": True}
+
+    def read():
+        if state["first"]:
+            state["first"] = False
+            holder[0].rest(5.0)  # another worker gets a 429 while this read is in flight
+        return OK
+
+    fake = Fake(read_fn=read)
+    gate = fake.gate()
+    holder.append(gate)
+    gate.wait_turn()
+    gate.wait_turn()
+    assert fake.read_count == 2
+    assert fake.sleeps == [5.0]  # and the pause was slept before that second read
+
+
 def test_a_rest_pauses_the_next_call_for_that_long_and_looks_at_the_quota_again():
     fake = Fake()
     gate = fake.gate()
@@ -263,6 +363,47 @@ def test_a_rest_pauses_the_next_call_for_that_long_and_looks_at_the_quota_again(
     gate.wait_turn()
     assert sum(fake.sleeps) == pytest.approx(30.0)
     assert fake.read_count == 2
+
+
+def test_a_pause_that_another_worker_extends_while_it_sleeps_is_slept_to_its_new_end():
+    fake = Fake()
+    holder = []
+    extended = []
+
+    def sleep(seconds):
+        fake.sleeps.append(seconds)
+        fake.t += seconds
+        if not extended:  # a worker that is mid-scan gets a 429 and asks for a longer pause
+            extended.append(True)
+            holder[0].rest(20.0)
+        return False
+
+    gate = quota.QuotaGate(fake.read, max_wait=3600.0, clock=fake.clock, sleep=sleep)
+    holder.append(gate)
+    gate.rest(30.0)
+    gate.wait_turn()
+    assert fake.sleeps == [30.0, 20.0]
+
+
+def test_a_gate_that_fails_while_a_call_sleeps_in_a_pause_does_not_let_that_call_through():
+    fake = Fake()
+    holder = []
+
+    def sleep(seconds):
+        fake.sleeps.append(seconds)
+        fake.t += seconds
+        try:
+            holder[0].rest(10_000.0)  # another worker's 429 asks for more than the run may wait: the gate fails
+        except quota.QuotaWaitError:
+            pass
+        return False
+
+    gate = quota.QuotaGate(fake.read, max_wait=60.0, clock=fake.clock, sleep=sleep)
+    holder.append(gate)
+    gate.rest(30.0)
+    with pytest.raises(quota.QuotaWaitError):
+        gate.wait_turn()
+    assert fake.read_count == 0  # it stopped in the pause: no quota was read on the way to a scan that must not happen
 
 
 def test_a_rest_longer_than_the_longest_wait_stops_the_run():
@@ -321,6 +462,9 @@ class FakeGate:
     def wait_turn(self):
         self.turns += 1
 
+    def nap(self, seconds):
+        pass
+
     def rest(self, seconds):
         self.rests.append(seconds)
 
@@ -329,7 +473,7 @@ def checker(*outcomes):
     queue = list(outcomes)
 
     def check(url, **kwargs):
-        assert kwargs["before_submit"]  # the gate is called before every real submission
+        assert kwargs["before_submit"] and kwargs["sleep"]  # the gate is called before every real submission, and every wait inside a check can be cancelled
         outcome = queue.pop(0)
         if isinstance(outcome, Exception):
             raise outcome

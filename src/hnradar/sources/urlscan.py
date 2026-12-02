@@ -26,6 +26,7 @@ TIMEOUT = 30
 FIRST_WAIT = 10.0  # urlscan asks for at least 10 seconds before the first poll; a scan took 12 to 17 seconds
 POLL_INTERVAL = 3.0
 MAX_POLLS = 30
+MAX_POLL_REST = 60  # the longest wait after a 429 on the result request: the same scan is asked for again, it is never submitted again
 # The destination of these is hidden behind a redirect that we never follow, and urlscan would follow it: not sent, `unknown` with a reason.
 SHORTENERS = frozenset({
     "bit.ly", "t.co", "tinyurl.com", "goo.gl", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc",
@@ -267,6 +268,10 @@ def check_link(
             polled = _request(client, "GET", f"/api/v1/result/{uuid}/")
             if polled.status_code == 404:  # not ready yet
                 sleep(poll_interval)
+                continue
+            if polled.status_code == 429:  # the result request is limited too: wait, then ask for the SAME scan again (a retry of the whole check would submit it again)
+                wait = polled.headers.get("x-rate-limit-reset-after", "")
+                sleep(min(int(wait), MAX_POLL_REST) if wait.isdigit() else poll_interval)
                 continue
             _fail_on(polled)
             result = _json(polled)
