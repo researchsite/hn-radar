@@ -70,7 +70,7 @@ The CSS and JS are loaded by plain `<link>` and `<script>` tags, which cannot re
 | `showhn/<comment_id>.json` | Show HN candidates for that job (`hnradar showhn --json` shape, `built/showhn_result.schema.json`) | not saved anywhere yet (gap 3 in issue 32) | missing: the page shows "not produced yet" |
 | `pulse/<story_id>.json` | pros, bugs and asks for one Show HN thread (`planned/pulse.schema.json`) | `hnradar pulse` (issue 13, not built) | missing: the page shows "not produced yet" |
 
-Jobs, Insights and Companies show "Job posts from Hacker News, data last updated: <date>", taken from the `Last-Modified` header of `jobs.json` (the day the file was copied after a crawl); with no header the note is hidden.
+Jobs, Insights and Companies show a small status pill, "Job posts from Hacker News · Data last updated <date>", taken from the `Last-Modified` header of `jobs.json` (the day the file was copied after a crawl). The pill sits in a slot that already holds its height, so nothing moves when it appears; with no header it stays hidden. Every page uses the same wide wrapper (`rw-hn-wrap--wide`), so switching tabs does not change the width of the content.
 
 Every state is designed: missing file ("not produced yet"), invalid file, no Show HN post (`no_show_hn`), low confidence, "5 of 813" when truncated, `not_enough_signal`. A pulse point without a valid HN comment id is never shown, and the page says how many were hidden (AGENTS.md rule 1).
 

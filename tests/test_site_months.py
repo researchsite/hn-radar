@@ -23,9 +23,9 @@ def test_hn_js_exports_every_month_helper():
         assert f"function {name}(" in HN
 
 
-def test_the_month_filter_starts_hidden_and_only_has_all_months():
-    assert '<div class="rw-hn-field rw-hn-field--select" id="hn-month-field" hidden>' in INDEX
-    assert '<select id="hn-month"><option value="all">All months</option></select>' in INDEX
+def test_the_month_facet_starts_hidden_and_only_has_all_months():
+    assert '<details class="rw-hn-facet" id="hn-month-field" open hidden>' in INDEX
+    assert '<select id="hn-month" aria-label="Month"><option value="all">All months</option></select>' in INDEX
 
 
 def test_the_filter_is_built_only_for_two_or_more_months_and_before_a_link_is_read():
@@ -93,8 +93,10 @@ def hidden_without_override(page_html, css):
     problems = []
     for tag, classes, element_id in parser.found:
         for name in classes:
-            declares = re.search(r"\.%s\s*\{[^}]*display\s*:" % re.escape(name), css)
-            overridden = re.search(r"\.%s\[hidden\]|(?<![\w.-])\[hidden\]" % re.escape(name), css)
+            # only a display that shows the element can beat [hidden]: `display: none` cannot
+            declares = re.search(r"\.%s\s*\{[^}]*display\s*:\s*+(?!none\b)" % re.escape(name), css)  # `\s*+` is possessive: it must not backtrack to see "none" after a space
+            # an override is `.name[hidden]` or a rule whose whole selector is `[hidden]`; a scoped one (`.rw-ck [hidden]`) covers only its scope
+            overridden = re.search(r"\.%s\[hidden\]" % re.escape(name), css) or re.search(r"(?:^|[}\n,])\s*\[hidden\]\s*[{,]", css)
             if declares and not overridden:
                 problems.append(f"<{tag} id={element_id!r} class={name!r}>")
     return problems
@@ -111,20 +113,16 @@ def test_the_checker_finds_a_hidden_element_whose_class_declares_a_display():
     assert hidden_without_override(page, ".box { display: flex; }\n.box[hidden] { display: none; }") == []
     assert hidden_without_override(page, ".box { display: flex; }\n[hidden] { display: none !important; }") == []
     assert hidden_without_override("<div></div>", ".box { display: flex; }") == []
+    assert hidden_without_override(page, ".rw.has-result .box { display: none; }") == []  # display: none cannot keep a hidden element visible
+    scoped = ".box { display: flex; }\n.scope [hidden] { display: none !important; }"  # a rule for one container is not a rule for the page
+    assert hidden_without_override(page, scoped) == ["<div id='x' class='box'>"]
+    assert hidden_without_override(page, ".a { color: red; }\n[hidden] { display: none; }\n.box { display: flex; }") == []
 
 
-def test_the_month_field_has_its_own_hidden_rule():
-    assert ".rw-hn-field[hidden] { display: none; }" in CSS
-
-
-def test_the_filter_panel_has_search_then_the_narrowing_controls_then_the_technologies():
-    order = [INDEX.index(marker) for marker in ('class="rw-hn-field rw-hn-find"', 'class="rw-hn-filters"', 'class="rw-hn-techs"')]
-    assert order == sorted(order)
-    filters = INDEX[INDEX.index('class="rw-hn-filters"'):INDEX.index('class="rw-hn-techs"')]
-    for control in ('id="hn-remote"', 'id="hn-month"', 'id="hn-sort"'):
-        assert control in filters, f"{control} is not in the narrowing row"
-    techs = INDEX[INDEX.index('class="rw-hn-techs"'):INDEX.index('<div id="hn-state"')]
-    assert 'id="hn-link"' in techs and 'id="hn-stack"' in techs
+def test_the_month_facet_and_the_field_class_keep_their_own_hidden_rule():
+    """Defensive: a <details> has no display rule of its own and .rw-hn-field no longer carries a hidden element, so neither rule is needed today;
+    both stay so a later display rule on either class cannot show a hidden one."""
+    assert ".rw-hn-facet[hidden] { display: none; }" in CSS and ".rw-hn-field[hidden] { display: none; }" in CSS
 
 
 def test_the_month_tag_sits_in_the_title_line_and_is_styled():

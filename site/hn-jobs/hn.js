@@ -81,11 +81,15 @@
 
   // When the jobs file was last updated on the server (its Last-Modified header). That is the day the file was deployed,
   // which equals the crawl day only if it is deployed the same day, so the note says "updated", not "crawled".
-  // Pages that have <p id="hn-crawled" hidden> get it filled; no header, no note.
+  // Pages that have <p id="hn-crawled" hidden> (in a slot that already holds its height, so nothing moves when it appears) get it filled; no header, no note.
   function showCrawled(r) {
     var node = document.getElementById('hn-crawled'), when = new Date(r.headers.get('Last-Modified') || '');
     if (!node || isNaN(when.getTime())) return;
-    node.textContent = 'Job posts from Hacker News, data last updated: ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + '.';
+    node.textContent = '';
+    node.appendChild(el('span', { className: 'rw-hn-dot', 'aria-hidden': 'true' }));
+    node.appendChild(el('span', { className: 'rw-hn-muted' }, 'Job posts from Hacker News'));
+    node.appendChild(el('span', { className: 'rw-hn-updated-sep', 'aria-hidden': 'true' }, '\u00b7'));
+    node.appendChild(el('span', { className: 'rw-hn-updated-when' }, 'Data last updated ' + when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })));
     node.hidden = false;
   }
 
@@ -173,6 +177,37 @@
     return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null;
   }
 
+  // The "Showing:" chips (issue 118): one per active filter, in a fixed order (search, remote, month, job link, then each technology in the
+  // order it was picked). `f` is {q, remote, month, link}; `stacks` maps a lower-case key to the name shown. A value that is not a known filter
+  // value gives no chip. The search text is cut to 40 characters in the label only; `full` is the whole text, for the accessible name and the tooltip.
+  var REMOTE_LABELS = { yes: 'Remote', hybrid: 'Hybrid', no: 'Not remote', unknown: 'Not stated' };
+  function filterChips(f, stacks) {
+    var out = [], q = clean(f && f.q);
+    if (q) out.push({ kind: 'q', value: q, label: 'Search: ' + (Array.from(q).length > 40 ? Array.from(q).slice(0, 39).join('') + '\u2026' : q), full: 'Search: ' + q });
+    if (f && Object.prototype.hasOwnProperty.call(REMOTE_LABELS, f.remote)) out.push({ kind: 'remote', value: f.remote, label: REMOTE_LABELS[f.remote], full: REMOTE_LABELS[f.remote] });
+    var m = validMonth(f && f.month);
+    if (m) out.push({ kind: 'month', value: m, label: monthLabel(m), full: monthLabel(m) });
+    if (f && f.link === true) out.push({ kind: 'link', value: '1', label: 'Has a job link', full: 'Has a job link' });
+    var picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
+    Object.keys(picked).forEach(function (k) { var name = clean(picked[k]); if (name) out.push({ kind: 'stack', value: k, label: name, full: name }); });
+    return out;
+  }
+
+  // The filters without one chip's filter (issue 118): the same state, nothing else touched. `chip` is {kind, value} as filterChips makes it; a chip of an
+  // unknown kind, or a technology that is not picked, removes nothing. The arguments are not changed. Returns {f: {q, remote, month, link}, stacks}.
+  function withoutFilter(f, stacks, chip) {
+    var next = { q: f && typeof f.q === 'string' ? f.q : '', remote: f && f.remote ? f.remote : 'all', month: f && f.month ? f.month : 'all', link: !!(f && f.link === true) };
+    var kept = {}, picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
+    Object.keys(picked).forEach(function (k) { kept[k] = picked[k]; });
+    var kind = chip && chip.kind;
+    if (kind === 'q') next.q = '';
+    else if (kind === 'remote') next.remote = 'all';
+    else if (kind === 'month') next.month = 'all';
+    else if (kind === 'link') next.link = false;
+    else if (kind === 'stack' && Object.prototype.hasOwnProperty.call(kept, chip.value)) delete kept[chip.value];
+    return { f: next, stacks: kept };
+  }
+
   // The page switcher shown on every page. current = file name of this page.
   function pages(current) {
     var items = [['index.html', 'Jobs'], ['insights.html', 'Insights'], ['company.html', 'Companies'], ['journey.html', 'How this was built'], ['check.html', 'Check yours']];
@@ -187,5 +222,5 @@
 
   window.HN = { paths: PATHS, search: search, clean: clean, cleanBlock: cleanBlock, hnItemUrl: hnItemUrl, safeUrl: safeUrl, el: el, extLink: extLink,
     citations: citations, state: state, loadJSON: loadJSON, jobsList: jobsList, remoteKey: remoteKey, remoteLabel: remoteLabel, pages: pages,
-    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf };
+    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips, withoutFilter: withoutFilter };
 })();

@@ -21,7 +21,7 @@
 <div id="rw-nav"></div>
 <script src="../includes/rw-nav.js?v=20261106"></script>
 
-<div id="content" class="rw-hn-wrap rw-hn-wrap--data">
+<div id="content" class="rw-hn-wrap rw-hn-wrap--data rw-hn-wrap--wide">
   <div id="hn-pages"></div>
   <p class="rw-hn-small" id="co-back" hidden><a class="rw-hn-link" href="./company.html">&larr; All companies</a></p>
   <header class="rw-hn-hero">
@@ -29,7 +29,7 @@
     <h1 id="co-title">Companies hiring</h1>
     <p class="rw-hn-lead" id="co-lead">Pick a company to see its hiring post, its Show HN posts and what their users said. Every point links to the Hacker News comment it came from.</p>
   </header>
-  <p class="rw-hn-small rw-hn-muted" id="hn-crawled" hidden></p>
+  <div class="rw-hn-updated-slot"><p class="rw-hn-updated" id="hn-crawled" hidden></p></div>
 
   <div id="co-state" class="rw-hn-state" role="status" hidden></div>
   <div id="co-out" hidden></div>
@@ -286,7 +286,7 @@
         el('div', { className: 'rw-hn-field' }, [el('label', { 'for': 'co-sort' }, 'Order'), sortSel])])));
     var count = el('p', { className: 'rw-hn-count', role: 'status', 'aria-live': 'polite' });
     var none = el('div', { className: 'rw-hn-state', role: 'status' });
-    var list = el('ul', { className: 'rw-hn-list' });
+    var list = el('ul', { className: 'rw-hn-list rw-hn-list--grid' });
     var more = el('button', { type: 'button', className: 'rw-hn-btn', id: 'co-more' });
     out.appendChild(count); out.appendChild(none); out.appendChild(list);
     out.appendChild(el('p', { style: 'text-align:center;margin-top:16px' }, more));
