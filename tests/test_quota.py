@@ -456,13 +456,17 @@ def test_several_workers_at_a_low_gate_go_on_together_and_only_one_reads_at_a_ti
 
 class FakeGate:
     def __init__(self):
-        self.turns, self.rests = 0, []
+        self.turns, self.rests, self.events = 0, [], []
 
     def wait_turn(self):
         self.turns += 1
 
+    def wait_pause(self):
+        self.events.append("wait_pause")
+
     def rest(self, seconds):
         self.rests.append(seconds)
+        self.events.append(f"rest:{seconds:g}")
 
 
 def checker(*outcomes):
@@ -582,3 +586,95 @@ def test_only_a_429_is_retried(error):
     with pytest.raises(type(error)):
         quota.with_quota(checker(error, "clean"), gate)("https://a.example/")
     assert gate.rests == []
+
+
+# ---- a scan that is asked for again sits out the pause first (issue 131 review) ----
+
+
+def test_a_scan_that_is_asked_for_again_sits_out_the_pause_before_it_is_asked_for():
+    """The resumed call skips the gate's turn (nothing is sent), so the retry itself has to wait at the gate."""
+    gate = FakeGate()
+    queue = [urlscan.ResultRateLimitError("limit", wait=30, uuid=SCAN), "clean"]
+
+    def check(url, **kwargs):
+        gate.events.append("check:resume" if kwargs.get("resume") else "check")
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    assert quota.with_quota(check, gate)("https://a.example/") == "clean"
+    assert gate.events == ["check", f"rest:{30 + quota.REST_MARGIN:g}", "wait_pause", "check:resume"]
+
+
+def test_a_scan_that_was_sent_again_after_a_429_on_a_scan_does_not_use_wait_pause_because_the_gates_turn_does_the_waiting():
+    gate = FakeGate()
+    check, seen = recording_checker(urlscan.RateLimitError("limit", wait=1), "clean")
+    quota.with_quota(check, gate)("https://a.example/")
+    assert "wait_pause" not in gate.events and seen == [None, None]
+
+
+def test_with_a_real_gate_the_second_request_for_a_result_comes_after_the_whole_pause():
+    """The case the retry tests missed: a wait of 30 seconds, not 0."""
+    fake = Fake()
+    gate = fake.gate()
+    times = []
+    queue = [urlscan.ResultRateLimitError("limit", wait=30, uuid=SCAN), "clean"]
+
+    def check(url, **kwargs):
+        times.append(fake.t)
+        if not kwargs.get("resume"):
+            kwargs["before_submit"]()  # a real check asks the gate once before it sends a scan
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    assert quota.with_quota(check, gate)("https://a.example/") == "clean"
+    assert len(times) == 2 and times[1] - times[0] >= 30 + quota.REST_MARGIN
+
+
+def test_wait_pause_sleeps_out_the_pause_and_asks_nothing_of_the_quota():
+    fake = Fake()
+    gate = fake.gate()
+    gate.rest(30.0)
+    gate.wait_pause()
+    assert fake.sleeps == [30.0] and fake.read_count == 0
+
+
+def test_wait_pause_with_no_pause_does_not_sleep():
+    fake = Fake()
+    fake.gate().wait_pause()
+    assert fake.sleeps == [] and fake.read_count == 0
+
+
+def test_wait_pause_refuses_a_cancelled_gate_and_a_failed_one():
+    cancelled = Fake().gate()
+    cancelled.cancel()
+    with pytest.raises(urlscan.Cancelled):
+        cancelled.wait_pause()
+    fake = Fake()
+    failed = fake.gate(max_wait=60.0)
+    with pytest.raises(quota.QuotaWaitError):
+        failed.rest(61.0)
+    with pytest.raises(quota.QuotaWaitError):
+        failed.wait_pause()
+
+
+def test_a_pause_that_another_worker_extends_while_wait_pause_sleeps_is_slept_to_its_new_end():
+    fake = Fake()
+    holder, extended = [], []
+
+    def sleep(seconds):
+        fake.sleeps.append(seconds)
+        fake.t += seconds
+        if not extended:
+            extended.append(True)
+            holder[0].rest(20.0)
+        return False
+
+    gate = quota.QuotaGate(fake.read, max_wait=3600.0, clock=fake.clock, sleep=sleep)
+    holder.append(gate)
+    gate.rest(30.0)
+    gate.wait_pause()
+    assert fake.sleeps == [30.0, 20.0]

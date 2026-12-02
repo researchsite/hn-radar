@@ -64,6 +64,14 @@ class QuotaGate:
             self._check_open()  # a Ctrl-C or a stop that came while this call was reading or waiting: no permission to scan
             self._use()
 
+    def wait_pause(self) -> None:
+        """Sit out a pause that a 429 asked for, without asking for permission to scan and without touching the quota count. For a scan that was
+        already accepted and only needs its result: it skips the gate's turn (nothing is sent), but it must still wait for the pause that its own 429
+        asked for, or it would ask again at once and use up its retries before the wait is over. (`_pause` looks at the gate, for a cancel or a stop, at the
+        top of every loop and so just before it returns.)"""
+        with self._lock:
+            self._pause()
+
     def rest(self, seconds: float) -> None:
         """A 429 came although the quota looked fine: pause every caller for `seconds` and look at the quota again afterwards."""
         if seconds > self._max_wait:
@@ -191,6 +199,8 @@ def with_quota(check: Callable[..., object], gate: QuotaGate, *, retries: int | 
         resume = None
         for attempt in range(retries + 1):
             try:
+                if resume is not None:
+                    gate.wait_pause()  # a resumed scan skips the gate's turn, so the pause that its own 429 asked for is sat out here
                 return check(url, before_submit=gate.wait_turn, resume=resume)
             except QuotaWaitError:
                 raise

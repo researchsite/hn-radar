@@ -568,6 +568,26 @@ def test_a_429_on_a_result_waits_and_asks_for_the_same_scan_never_submitting_it_
     assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"]["status"] == "clean"
 
 
+def test_a_429_on_a_result_is_sat_out_at_the_gate_before_the_scan_is_asked_for_again(respx_mock, tmp_path, monkeypatch):
+    import hnradar.cli as cli
+
+    monkeypatch.chdir(tmp_path)
+    paused = []
+
+    class SpyGate(cli.QuotaGate):
+        def wait_pause(self):
+            paused.append(True)
+            super().wait_pause()
+
+    monkeypatch.setattr(cli, "QuotaGate", SpyGate)
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(side_effect=[httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}), httpx.Response(200, json=verdicts())])
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    assert run("--jobs", str(jobs_file)).exit_code == 0
+    assert paused == [True]  # once: before the one resumed request
+
+
 def test_a_result_429_that_keeps_coming_stops_the_run_and_the_next_link_is_not_sent(respx_mock, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
