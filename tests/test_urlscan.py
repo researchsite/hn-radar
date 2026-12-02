@@ -1,0 +1,344 @@
+"""The urlscan.io link check (issue 27). No network: respx answers every request, and any request to another host would fail the test."""
+
+import json
+import os
+import time
+
+import httpx
+import pytest
+
+from hnradar.models import Job, LinkCheck
+from hnradar.sources import urlscan
+
+SUBMIT = "https://urlscan.io/api/v1/scan/"
+UUID = "01a235e3-2bf9-76ae-a954-322d52a91771"
+RESULT = f"https://urlscan.io/api/v1/result/{UUID}/"
+REPORT = f"https://urlscan.io/result/{UUID}/"
+KEY = "test-key-123-never-printed"
+NO_WAIT = {"first_wait": 0, "poll_interval": 0, "max_polls": 3, "sleep": lambda seconds: None}
+
+
+@pytest.fixture(autouse=True)
+def key(monkeypatch):
+    monkeypatch.setenv("URLSCAN_API_KEY", KEY)
+
+
+def verdicts(*, malicious=False, score=0, categories=(), has=True, engines_malicious=False, engines_total=0, engines_bad=0):
+    """The shape of a real result (the scan of an ordinary startup homepage, 2026-12-02)."""
+    return {
+        "verdicts": {
+            "overall": {"score": score, "categories": list(categories), "brands": [], "tags": [], "malicious": malicious, "hasVerdicts": has},
+            "urlscan": {"score": 0, "categories": [], "malicious": False, "hasVerdicts": False},
+            "engines": {"score": 83 if engines_malicious else 0, "malicious": engines_malicious, "enginesTotal": engines_total, "maliciousTotal": engines_bad,
+                        "benignTotal": 0, "maliciousVerdicts": [], "benignVerdicts": [], "hasVerdicts": True, "tags": ["urlscan-ml"]},
+            "community": {"score": 0, "malicious": False, "votesTotal": 0, "hasVerdicts": False},
+        },
+        "page": {"url": "https://acme.example/", "domain": "acme.example"},
+        "task": {"reportURL": REPORT},
+    }
+
+
+def scan_ok(respx_mock, result=None, *, pending=0):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"message": "Submission successful", "uuid": UUID, "visibility": "unlisted"}))
+    polls = {"seen": 0}
+
+    def answer(request):  # "not ready" the first `pending` times, the result every time after
+        polls["seen"] += 1
+        return httpx.Response(404, json={"message": "not ready"}) if polls["seen"] <= pending else httpx.Response(200, json=result or verdicts())
+
+    poll = respx_mock.get(RESULT).mock(side_effect=answer)
+    return submit, poll
+
+
+# ---- the status comes from verdicts.overall ----
+
+
+@pytest.mark.parametrize(
+    "result, status",
+    [
+        (verdicts(malicious=True, score=100, categories=["phishing"]), "malicious"),
+        (verdicts(score=40), "suspicious"),
+        (verdicts(categories=["phishing"]), "suspicious"),
+        (verdicts(engines_total=5, engines_bad=2), "suspicious"),
+        (verdicts(), "clean"),
+        (verdicts(score=-10), "clean"),
+    ],
+)
+def test_the_status_is_read_from_the_overall_verdict(result, status):
+    assert urlscan.verdict_status(result)[0] == status
+
+
+def test_a_machine_learning_only_flag_is_not_a_finding():
+    """A real ordinary homepage came back with engines.malicious true (score 83) from one urlscan-ml tag, no engine behind it, and overall clean."""
+    assert urlscan.verdict_status(verdicts(engines_malicious=True, engines_total=0, engines_bad=0)) == ("clean", None)
+
+
+def test_no_verdict_is_unknown_with_a_reason():
+    status, reason = urlscan.verdict_status(verdicts(has=False))
+    assert status == "unknown"
+    assert "no verdict" in reason
+
+
+@pytest.mark.parametrize("body", [{}, {"verdicts": None}, {"verdicts": {}}, {"verdicts": {"overall": "x"}}, {"verdicts": {"overall": {"malicious": "yes", "score": 1, "hasVerdicts": True}}}, []])
+def test_a_result_of_the_wrong_shape_fails_loudly(body):
+    with pytest.raises(urlscan.UrlscanError, match="verdict"):
+        urlscan.verdict_status(body)
+
+
+# ---- the link that is sent ----
+
+
+@pytest.mark.parametrize(
+    "link, sent",
+    [
+        ("https://Acme.Example/jobs/1?utm_source=hn&ref=x#apply", "https://acme.example/jobs/1"),
+        ("http://acme.example", "http://acme.example/"),
+        ("https://acme.example/a%20b/", "https://acme.example/a%20b/"),
+    ],
+)
+def test_the_query_and_fragment_are_dropped_and_the_host_is_lowercased(link, sent):
+    assert urlscan.normalize_link(link) == sent
+
+
+@pytest.mark.parametrize("link", ["", "ftp://acme.example/x", "javascript:alert(1)", "https://", "https://user:pw@acme.example/", "not a url", "mailto:a@b.example"])
+def test_a_link_that_cannot_be_sent_is_refused(link):
+    with pytest.raises(urlscan.UrlscanError, match="link"):
+        urlscan.normalize_link(link)
+
+
+# ---- one check ----
+
+
+def test_a_clean_page_is_checked_and_reported(respx_mock, tmp_path):
+    submit, poll = scan_ok(respx_mock)
+    check = urlscan.check_link("https://acme.example/jobs/1?utm_source=hn", cache_dir=tmp_path, **NO_WAIT)
+    assert check.status == "clean"
+    assert check.source == "urlscan"
+    assert check.report_url == REPORT
+    assert check.reason is None
+    assert check.checked_at.endswith("+00:00") or check.checked_at.endswith("Z")
+    body = json.loads(submit.calls.last.request.content)
+    assert body == {"url": "https://acme.example/jobs/1", "visibility": "unlisted"}  # the query is not sent; the scan is unlisted
+    assert submit.calls.last.request.headers["api-key"] == KEY
+
+
+def test_a_malicious_verdict_gets_the_report_link(respx_mock, tmp_path):
+    scan_ok(respx_mock, verdicts(malicious=True, score=100, categories=["phishing"]))
+    check = urlscan.check_link("https://bad.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert (check.status, check.report_url) == ("malicious", REPORT)
+
+
+def test_a_result_that_is_not_ready_is_polled_until_it_is(respx_mock, tmp_path):
+    _, poll = scan_ok(respx_mock, pending=2)
+    assert urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT).status == "clean"
+    assert poll.call_count == 3
+
+
+def test_a_result_that_never_comes_fails_loudly(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(404, json={}))
+    with pytest.raises(urlscan.UrlscanError, match="no result"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_only_the_api_host_is_requested(respx_mock, tmp_path):
+    """Rule 4: no link from a post is fetched by our code; the scanner (urlscan) visits it."""
+    scan_ok(respx_mock, pending=1)
+    urlscan.check_link("https://acme.example/jobs/1", cache_dir=tmp_path, **NO_WAIT)
+    assert {call.request.url.host for call in respx_mock.calls} == {"urlscan.io"}
+
+
+@pytest.mark.parametrize("host", ["bit.ly", "t.co", "lnkd.in", "tinyurl.com", "youtu.be", "goo.gl"])
+def test_a_shortener_is_unknown_and_nothing_is_sent(respx_mock, tmp_path, host):
+    check = urlscan.check_link(f"https://{host}/abc", cache_dir=tmp_path, **NO_WAIT)
+    assert check.status == "unknown"
+    assert "shortener" in check.reason
+    assert check.report_url is None
+    assert not respx_mock.calls
+
+
+def test_a_missing_key_says_so_and_sends_nothing(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.delenv("URLSCAN_API_KEY")
+    with pytest.raises(urlscan.MissingKeyError, match="URLSCAN_API_KEY"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert not respx_mock.calls
+
+
+def test_an_empty_key_counts_as_missing(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.setenv("URLSCAN_API_KEY", "   ")
+    with pytest.raises(urlscan.MissingKeyError):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+
+
+# ---- failures are loud and never cached as clean ----
+
+
+def test_the_rate_limit_fails_loudly_with_the_wait(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "37"}, json={"message": "rate limit"}))
+    with pytest.raises(urlscan.RateLimitError, match="37"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_rate_limit_without_a_wait_header_still_fails_loudly(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(429, json={}))
+    with pytest.raises(urlscan.RateLimitError, match="rate limit"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_rejected_key_fails_loudly_and_never_shows_the_key(respx_mock, tmp_path, status):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(status, json={"message": "bad key"}))
+    with pytest.raises(urlscan.UrlscanError, match="rejected") as caught:
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert KEY not in str(caught.value)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_timeout_fails_loudly(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(urlscan.UrlscanError, match="timed out"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_timeout_while_polling_fails_loudly(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(urlscan.UrlscanError, match="timed out"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+
+
+@pytest.mark.parametrize("content", [b"not json", b"[]", b'{"nothing": 1}', b'{"uuid": 5}', b'{"uuid": "../../x"}'])
+def test_a_submission_answer_of_the_wrong_shape_fails_loudly(respx_mock, tmp_path, content):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, content=content))
+    with pytest.raises(urlscan.UrlscanError):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_result_that_is_not_json_fails_loudly(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, content=b"<html>"))
+    with pytest.raises(urlscan.UrlscanError, match="JSON"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_server_error_fails_loudly(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(503, text="down"))
+    with pytest.raises(urlscan.UrlscanError, match="503"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+
+
+def test_a_link_that_urlscan_refuses_is_unknown_with_its_reason_and_not_cached(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(400, json={"message": "DNS Error - Could not resolve domain", "status": 400}))
+    check = urlscan.check_link("https://gone.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert check.status == "unknown"
+    assert "DNS Error" in check.reason
+    assert list(tmp_path.iterdir()) == []
+
+
+# ---- the cache: per link, with a time limit ----
+
+
+def test_the_second_check_of_a_link_makes_no_request(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    first = urlscan.check_link("https://acme.example/jobs/1", cache_dir=tmp_path, **NO_WAIT)
+    second = urlscan.check_link("https://acme.example/jobs/1", cache_dir=tmp_path, **NO_WAIT)
+    assert second == first
+    assert submit.call_count == 1
+
+
+def test_two_links_that_differ_only_by_their_query_share_one_entry(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/jobs/1?utm_source=hn", cache_dir=tmp_path, **NO_WAIT)
+    urlscan.check_link("https://acme.example/jobs/1?ref=other#x", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 1
+
+
+def test_a_different_path_is_a_different_entry(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/jobs/1", cache_dir=tmp_path, **NO_WAIT)
+    urlscan.check_link("https://acme.example/jobs/2", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 2
+
+
+def test_an_entry_older_than_the_limit_is_checked_again(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    (entry,) = list(tmp_path.iterdir())
+    old = time.time() - urlscan.LINK_TTL - 60
+    os.utime(entry, (old, old))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 2
+
+
+def test_an_entry_just_inside_the_limit_is_kept(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    (entry,) = list(tmp_path.iterdir())
+    recent = time.time() - urlscan.LINK_TTL + 3600
+    os.utime(entry, (recent, recent))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 1
+
+
+def test_no_cache_checks_again_and_refreshes_the_entry(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, use_cache=False, **NO_WAIT)
+    assert submit.call_count == 2
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 2
+
+
+@pytest.mark.parametrize("junk", ["not json", "[]", '{"status": "clean"}', '{"status": "fine", "source": "urlscan", "checked_at": "x"}'])
+def test_a_cache_entry_of_the_wrong_shape_is_a_miss_not_a_crash(respx_mock, tmp_path, junk):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    (entry,) = list(tmp_path.iterdir())
+    entry.write_text(junk, encoding="utf-8")
+    assert urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT).status == "clean"
+    assert submit.call_count == 2
+
+
+def test_a_failure_is_not_remembered_as_clean(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(side_effect=[httpx.Response(429, json={}), httpx.Response(200, json={"uuid": UUID})])
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts(malicious=True, score=90)))
+    with pytest.raises(urlscan.RateLimitError):
+        urlscan.check_link("https://bad.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert urlscan.check_link("https://bad.example/", cache_dir=tmp_path, **NO_WAIT).status == "malicious"
+
+
+def test_the_key_is_never_written_to_the_cache(respx_mock, tmp_path):
+    scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    for entry in tmp_path.iterdir():
+        assert KEY not in entry.read_text(encoding="utf-8")
+
+
+# ---- the model ----
+
+
+def test_a_job_without_a_link_check_still_loads_and_dumps_none():
+    job = Job.model_validate({"comment_id": 1, "company": "Acme", "raw_text": "Acme"})
+    assert job.link_check is None
+
+
+def test_a_link_check_round_trips_through_a_job():
+    check = LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", report_url=REPORT)
+    job = Job.model_validate(Job(comment_id=1, company="Acme", raw_text="Acme", link_check=check).model_dump())
+    assert job.link_check == check
+
+
+@pytest.mark.parametrize("status", ["safe", "ok", "", "CLEAN"])
+def test_a_status_other_than_the_four_is_refused(status):
+    with pytest.raises(ValueError):
+        LinkCheck(status=status, source="urlscan", checked_at="2026-12-02T08:00:00+00:00")
+
+
+def test_a_report_link_must_be_a_urlscan_result_page():
+    with pytest.raises(ValueError):
+        LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", report_url="https://evil.example/result/1/")

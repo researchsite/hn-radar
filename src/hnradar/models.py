@@ -3,6 +3,18 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class LinkCheck(BaseModel):
+    """What a link-reputation lookup said about a job link (issue 27). `clean` means "no known reports" on `checked_at`, never "safe": a page can
+    turn bad later, and a service that has seen nothing says nothing. `unknown` is a normal answer and carries its reason."""
+
+    status: Literal["clean", "suspicious", "malicious", "unknown"]
+    source: Literal["urlscan"]
+    checked_at: str = Field(min_length=10)  # ISO 8601, UTC
+    # The page a reader can open to see the evidence: only a urlscan.io result page is accepted, whatever the file says.
+    report_url: str | None = Field(default=None, pattern=r"^https://urlscan\.io/result/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/$")
+    reason: str | None = None
+
+
 class Job(BaseModel):
     comment_id: int
     company: str
@@ -21,6 +33,8 @@ class Job(BaseModel):
     # Both are optional so a file made before them still loads; the month is None, never guessed, when the title names none.
     month: str | None = Field(default=None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
     thread_id: int | None = Field(default=None, gt=0)
+    # Written only by `hnradar check-links`; None means the link was not checked (no key, not asked, or the check failed), not that it is fine.
+    link_check: LinkCheck | None = None
 
 
 class ShowHNCandidate(BaseModel):

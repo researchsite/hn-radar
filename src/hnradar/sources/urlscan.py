@@ -1,0 +1,223 @@
+"""All urlscan.io network access (link reputation, issue 27) with a per-link on-disk cache.
+
+A link from a post is never fetched by our code (AGENTS.md rule 4): we submit it to urlscan.io, whose scanner visits it, and read the result.
+Only the API host is requested. Each link goes as an `unlisted` scan, without its query string or fragment. The key is read from
+URLSCAN_API_KEY and is never printed, cached or put in an error message.
+"""
+
+import hashlib
+import os
+import re
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
+import httpx
+from pydantic import ValidationError
+
+from hnradar.models import LinkCheck
+
+API = "https://urlscan.io"
+DEFAULT_CACHE_DIR = Path("data/cache")
+LINK_TTL = 14 * 24 * 60 * 60  # a verdict can change, so an entry is kept two weeks
+TIMEOUT = 30
+FIRST_WAIT = 10.0  # urlscan asks for at least 10 seconds before the first poll; a scan took 12 to 17 seconds
+POLL_INTERVAL = 3.0
+MAX_POLLS = 30
+# The destination of these is hidden behind a redirect that we never follow, and urlscan would follow it: not sent, `unknown` with a reason.
+SHORTENERS = frozenset({
+    "bit.ly", "t.co", "tinyurl.com", "goo.gl", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc",
+    "rebrand.ly", "youtu.be", "g.co", "amzn.to", "dtdg.co",
+})
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+class UrlscanError(RuntimeError):
+    pass
+
+
+class MissingKeyError(UrlscanError):
+    pass
+
+
+class RateLimitError(UrlscanError):
+    pass
+
+
+class KeyRejectedError(UrlscanError):
+    pass
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def normalize_link(url: str) -> str:
+    """The link as it is sent and cached: scheme, lowercase host, port and path; no query, no fragment (tracking parameters say nothing about the
+    page). A link that is not http(s), has no host or carries credentials is refused."""
+    refused = UrlscanError(f"Not a link that can be checked: {str(url)[:80]!r}")
+    try:
+        parts = urlsplit((url or "").strip())
+        port = parts.port
+    except ValueError as exc:
+        raise refused from exc
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        raise refused
+    host = parts.hostname  # urlsplit already lowercases it
+    netloc = (f"[{host}]" if ":" in host else host) + (f":{port}" if port else "")
+    return urlunsplit((parts.scheme, netloc, parts.path or "/", "", ""))
+
+
+def verdict_status(result: object) -> tuple[str, str | None]:
+    """The status of a urlscan result, read from `verdicts.overall`. The `engines` verdict is not used on its own: a single urlscan machine-learning
+    tag can flag an ordinary page as malicious there while `overall` is clean (seen on a real startup homepage). Real engine verdicts
+    (`maliciousTotal` above zero), a positive score or a category make it suspicious."""
+    try:
+        verdicts = result["verdicts"]  # type: ignore[index]
+        overall = verdicts["overall"]
+        malicious, score, has = overall["malicious"], overall["score"], overall["hasVerdicts"]
+        categories = overall.get("categories") or []
+        engines = verdicts.get("engines") or {}
+        engines_bad = engines.get("maliciousTotal") or 0
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise UrlscanError("The urlscan result has no usable verdict") from exc
+    numbers = isinstance(score, (int, float)) and not isinstance(score, bool) and isinstance(engines_bad, int) and not isinstance(engines_bad, bool)
+    if not isinstance(malicious, bool) or not isinstance(has, bool) or not numbers or not isinstance(categories, list):
+        raise UrlscanError("The urlscan result has no usable verdict")
+    if malicious:
+        return "malicious", None
+    if score > 0 or categories or engines_bad > 0:
+        return "suspicious", None
+    if not has:
+        return "unknown", "urlscan has no verdict for this page"
+    return "clean", None
+
+
+def require_key() -> str:
+    """The API key from the environment, or MissingKeyError. Callers must never print the value."""
+    key = (os.environ.get("URLSCAN_API_KEY") or "").strip()
+    if not key:
+        raise MissingKeyError("URLSCAN_API_KEY is not set. Create a free key at urlscan.io and set it in your environment; links are left unchecked without it.")
+    return key
+
+
+def _request(client: httpx.Client, method: str, path: str, **kwargs) -> httpx.Response:
+    try:
+        return client.request(method, API + path, **kwargs)
+    except httpx.TimeoutException as exc:
+        raise UrlscanError("urlscan.io timed out") from exc
+    except httpx.HTTPError as exc:
+        raise UrlscanError(f"urlscan.io could not be reached ({type(exc).__name__})") from exc
+
+
+def _fail_on(response: httpx.Response) -> None:
+    status = response.status_code
+    if status == 429:
+        wait = response.headers.get("x-rate-limit-reset-after", "")
+        raise RateLimitError(f"urlscan.io rate limit reached; try again in {wait} seconds" if wait.isdigit() else "urlscan.io rate limit reached; try again later")
+    if status in (401, 403):
+        raise KeyRejectedError(f"urlscan.io rejected the API key (HTTP {status})")
+    if status >= 400:
+        raise UrlscanError(f"urlscan.io answered HTTP {status}")
+
+
+def _json(response: httpx.Response):
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise UrlscanError("urlscan.io sent invalid JSON") from exc
+
+
+def _message(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+        text = str(body.get("message") or body.get("description") or "") if isinstance(body, dict) else ""
+    except ValueError:
+        text = ""
+    return "".join(ch for ch in " ".join(text.split()) if ch.isprintable())[:200] or f"HTTP {response.status_code}"
+
+
+def _cache_file(cache_dir: Path, link: str) -> Path:
+    return cache_dir / f"urlscan_{hashlib.sha256(link.encode()).hexdigest()[:16]}.json"
+
+
+def _read_cache(file: Path, ttl: int) -> LinkCheck | None:
+    try:
+        if not file.exists() or time.time() - file.stat().st_mtime >= ttl:
+            return None
+        return LinkCheck.model_validate_json(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError, ValidationError):
+        return None  # unreadable, truncated or of the wrong shape: a miss, and the link is checked again
+
+
+def _write_cache(file: Path, check: LinkCheck) -> None:
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=file.parent, prefix=file.stem, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
+                tmp_file.write(check.model_dump_json())
+            os.replace(tmp_name, file)
+        except BaseException:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
+    except OSError:
+        pass  # the cache only saves a request; failing to write it is not a failed check
+
+
+def check_link(
+    url: str,
+    *,
+    cache_dir: Path | None = None,
+    use_cache: bool = True,
+    ttl: int = LINK_TTL,
+    first_wait: float | None = None,
+    poll_interval: float | None = None,
+    max_polls: int | None = None,
+    sleep=time.sleep,
+) -> LinkCheck:
+    """Check one link: one `unlisted` urlscan scan, read back when ready. Raises UrlscanError (MissingKeyError, RateLimitError) when the check could
+    not be made: such a failure is never cached and never becomes `clean`."""
+    first_wait = FIRST_WAIT if first_wait is None else first_wait  # read at call time so a test can shorten them
+    poll_interval = POLL_INTERVAL if poll_interval is None else poll_interval
+    max_polls = MAX_POLLS if max_polls is None else max_polls
+    link = normalize_link(url)
+    host = urlsplit(link).hostname
+    if host in SHORTENERS:
+        return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), reason=f"{host} is a link shortener: its destination is not checked")
+    cache_file = _cache_file(cache_dir or DEFAULT_CACHE_DIR, link)
+    if use_cache:
+        cached = _read_cache(cache_file, ttl)
+        if cached is not None:
+            return cached
+
+    key = require_key()
+    with httpx.Client(timeout=TIMEOUT, headers={"api-key": key}) as client:
+        submitted = _request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
+        if submitted.status_code == 400:  # urlscan will not scan this link (unresolvable host, blocked): a plain answer, not a failure
+            return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), reason=f"urlscan would not scan this link: {_message(submitted)}")
+        _fail_on(submitted)
+        body = _json(submitted)
+        uuid = body.get("uuid") if isinstance(body, dict) else None
+        if not isinstance(uuid, str) or not _UUID.match(uuid):
+            raise UrlscanError("urlscan.io answered the submission without a scan id")
+
+        sleep(first_wait)
+        result = None
+        for _ in range(max_polls):
+            polled = _request(client, "GET", f"/api/v1/result/{uuid}/")
+            if polled.status_code == 404:  # not ready yet
+                sleep(poll_interval)
+                continue
+            _fail_on(polled)
+            result = _json(polled)
+            break
+        if result is None:
+            raise UrlscanError(f"urlscan.io had no result after {max_polls} polls")
+
+    status, reason = verdict_status(result)
+    check = LinkCheck(status=status, source="urlscan", checked_at=_now(), report_url=f"https://urlscan.io/result/{uuid}/", reason=reason)
+    _write_cache(cache_file, check)
+    return check
