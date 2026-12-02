@@ -127,23 +127,42 @@ def extract_stack(text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+# A link that looks like an application or careers page: a known job-board host, a host that starts with jobs/careers/hiring/apply, or an
+# /apply, /careers, /jobs or /join(us) path (the word alone between slashes: "/blog/careers-in-ai" is not one). Issue 124: the first link of a post is
+# often the company homepage or an article, and the pages call the stored link "Job link".
+_APPLY_HOST = re.compile(
+    r"(?:^|\.)(?:greenhouse\.io|grnh\.se|lever\.co|ashbyhq\.com|workable\.com|myworkdayjobs\.com|comeet\.com|comeet\.co|"
+    r"smartrecruiters\.com|recruitee\.com|bamboohr\.com|breezy\.hr|teamtailor\.com)$|^(?:jobs|careers|hiring|apply)\.",
+    re.I,
+)
+_APPLY_PATH = re.compile(r"/(?:apply|careers?|jobs?|join(?:-?us)?|work-with-us)(?:[/?#]|$)", re.I)
+
+
+def _is_application_link(href: str) -> bool:
+    parsed = urlparse(href)
+    return bool(_APPLY_HOST.search(parsed.hostname or "") or _APPLY_PATH.search(parsed.path))
+
+
 def extract_url(html: str) -> str | None:
+    """The first link of the post that looks like an application page; with none, the first link."""
+    links = []
     for href in _HREF.findall(html):
         href = unescape(href)
         parsed = urlparse(href)
         if parsed.scheme in ("http", "https") and parsed.hostname != "news.ycombinator.com":
-            return href
-    return None
+            links.append(href)
+    return next((link for link in links if _is_application_link(link)), links[0] if links else None)
 
 
 def _extract_remote(text: str, first_line: str) -> bool | None:
     if _NOT_REMOTE.search(text):
         return False
-    if re.search(r"\bremote(?:ly)?\b", text, re.I):
-        return True
-    # Headers like "Acme | ONSITE | Berlin" say it outright; hybrid stays unknown.
-    if _ONSITE.search(first_line) and not _HYBRID.search(first_line):
+    # Headers like "Acme | ONSITE | Berlin" say it outright, and they beat a "remote" further down ("remote updates", "remote hands"). A header
+    # that also says remote or hybrid ("ONSITE or REMOTE", "ONSITE (hybrid: remote most of the week)") offers remote: it falls through (issue 124).
+    if _ONSITE.search(first_line) and not _HYBRID.search(first_line) and not _REMOTE_WORD.search(first_line):
         return False
+    if _REMOTE_WORD.search(text):
+        return True
     return None
 
 
@@ -159,10 +178,17 @@ def _extract_work_mode(first_line: str, remote: bool | None) -> str | None:
     return "remote" if remote is True else "onsite" if remote is False else None
 
 
+# "Contract, hourly, 10-20 h/week" has the shape of "City, Region" but is a contract term; "Los Angeles Only" is a place; a link is neither (issue 124).
+_NOT_PLACE = re.compile(r"\b(?:full[- ]?time|part[- ]?time|contract(?:or)?|hourly|freelance|intern(?:ship)?|permanent|salary|equity|h/week|hours?)\b", re.I)
+_PLACE_ONLY = re.compile(r"^(?:(?-i:[A-Z])[\w.'’-]*\s+){1,3}Only$")
+
+
 def _is_place(segment: str) -> bool:
-    if extract_stack(segment):
+    if _URL.search(segment) or extract_stack(segment):
         return False
-    return bool(_CITY_COMMA.match(segment) or _PLACES.search(segment))
+    city_comma = _CITY_COMMA.match(segment) and not _NOT_PLACE.search(segment)
+    place_only = _PLACE_ONLY.match(segment) and not _ROLE.search(segment) and not _NOT_PLACE.search(segment)
+    return bool(city_comma or _PLACES.search(segment) or place_only)
 
 
 # A "company" that is really a job title: "DevOps Engineer", "Head of Global GTM + Regional Sales Partners" (issue 77). At least two
@@ -187,7 +213,7 @@ def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
     candidates = [s for s in rest if s != role]
     # A real place beats a bare "ONSITE"/"HYBRID" marker, which often precedes the city.
     location = next((s for s in candidates if _is_place(s)), None) or next(
-        (s for s in candidates if _LOCATION_KEYWORD.search(s)), None
+        (s for s in candidates if _LOCATION_KEYWORD.search(s) and not _URL.search(s)), None
     )
     if role and _PERSON.match(company):
         at = _ROLE_AT.match(role)
@@ -198,8 +224,28 @@ def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
     return company, role, location
 
 
+# "Thinkwell Is Hiring: AI Engineers, ..." as the first part of a header: the words before "Is Hiring" are the company, unless they are a pronoun or
+# a generic noun ("We Are Hiring", "Companies Are Hiring"), which leaves the company unknown. A first part of six or more words that holds
+# "is" or "are" is a sentence ("Backed by Sequoia Capital, Peregrine is the ..."): its subject is the company when that is a clear name, else unknown.
+_HEADLINE = re.compile(r"^(?P<name>(?:(?-i:[A-Z])[\w&.'’-]*\s+){0,3}(?-i:[A-Z])[\w&.'’-]*)\s+(?:is|are)\s+hiring\b", re.I)
+_SENTENCE_VERB = re.compile(r"\s(?:is|are)\s", re.I)
+_SENTENCE = re.compile(r"^(?:[^,]{1,60},\s+)?(?P<name>(?-i:[A-Z])[\w&.'’-]*(?:\s(?-i:[A-Z])[\w&.'’-]*){0,2})\s+(?:is|are)\b", re.I)
+
+
+def _name_in_headline_or_sentence(name: str) -> str:
+    headline = _HEADLINE.match(name)
+    if headline:
+        return headline.group("name") if _is_a_company_name(headline.group("name")) else "Unknown"
+    if len(name.split()) >= 6 and _SENTENCE_VERB.search(name):
+        sentence = _SENTENCE.match(name)
+        return sentence.group("name") if sentence and _is_a_company_name(sentence.group("name")) else "Unknown"
+    return name
+
+
 def _clean_company(name: str) -> str:
-    return _URL.sub("", name).strip(" :-–—*").strip()[:80] or "Unknown"
+    # "(" is stripped too: a link in parentheses after the name leaves "Distru (" once the link is taken out
+    name = _URL.sub("", name).strip(" :-–—*(").strip()
+    return _name_in_headline_or_sentence(name)[:80] or "Unknown"
 
 
 def _guess_company(first_line: str) -> str:
@@ -309,8 +355,10 @@ _HIRE_CUE = re.compile(
 )
 _SEEKING_WORK = re.compile(r"^\W*seeking\s+(?:work|freelance|employment)(?![\w-])(?=\s*(?:[-–—|:,.(/]|$))", re.I)
 _RELOCATE_LABEL = re.compile(r"^willing to relocate\s*:", re.I)
+_LOCATION_LABEL = re.compile(r"^location\s*:", re.I)
+_AVAILABILITY_LABEL = re.compile(r"^availability\s*:", re.I)
 _RESUME_LABELS = (
-    re.compile(r"^location\s*:", re.I),
+    _LOCATION_LABEL,
     re.compile(r"^technologies\s*:", re.I),
     re.compile(r"^(?:r[eé]sum[eé]|cv|linkedin|email|contact info)\b[^:\n]{0,20}:", re.I),
 )
@@ -324,6 +372,9 @@ def is_candidate_profile(text: str) -> bool:
         if sum(any(label.match(line) for line in head) for label in _RESUME_LABELS) >= 2:
             return True
     if _SEEKING_WORK.match(lines[0]) and not _HIRE_CUE.search(text):
+        return True
+    # 4) a freelancer's availability ad: "Location:" and "Availability:" labels and no hiring cue (issue 124)
+    if any(_AVAILABILITY_LABEL.match(line) for line in head) and any(_LOCATION_LABEL.match(line) for line in head) and not _HIRE_CUE.search(text):
         return True
     return any(_INTRO.match(line) for line in lines[:2]) and not _HIRE_CUE.search(text)
 
@@ -344,6 +395,34 @@ def is_empty_post(job: Job) -> bool:
     return len(" ".join(job.raw_text.split())) < EMPTY_POST_CHARS and job_facts(job) < 2
 
 
+def _plausible_company(name: str) -> bool:
+    """A short capitalised name that is not a place, a title, a contract term, a pronoun or a role word."""
+    return (
+        name != "Unknown" and len(name.split()) <= 5 and name[:1].isupper() and _is_a_company_name(name) and not _is_place(name)
+        and not _is_title_only(name) and not _NOT_PLACE.search(name) and not _LOCATION_KEYWORD.search(name)
+    )
+
+
+def _company_after_dash(first_line: str) -> str | None:
+    """"AI Software Engineer - Kernal AI (Remote, US)": the company follows the dash, up to the next comma, parenthesis or colon."""
+    parts = _DASH.split(first_line, maxsplit=1)
+    if len(parts) < 2:
+        return None
+    name = _clean_company(_COMPANY_END.split(parts[1], maxsplit=1)[0])
+    return name if _plausible_company(name) else None
+
+
+def _company_on_second_line(text: str) -> tuple[str, str | None] | None:
+    """A title on the first line and "Klara Systems | link | Remote (EST) | Full-time" on the second: the company, and the place from that line."""
+    lines = text.split("\n")
+    segments = [s.strip() for s in lines[1].split("|") if s.strip()] if len(lines) > 1 else []
+    if len(segments) < 2:
+        return None
+    found, _role, location = _parse_pipe_line(segments)
+    name = _clean_company(found)
+    return (name, location) if _plausible_company(name) else None
+
+
 def _parse_prose(text: str, first_line: str) -> tuple[str, str | None, str | None]:
     """A first line without a pipe: the company is the words before the first cut, unless those words are not a company."""
     company = _guess_company(first_line)
@@ -356,7 +435,13 @@ def _parse_prose(text: str, first_line: str) -> tuple[str, str | None, str | Non
                 found, role, location = _parse_pipe_line(header)
                 return _clean_company(found), role, location
         return "Unknown", None, None
-    if _is_title_only(company):  # "DevOps Engineer" on its own line: the title, and no company
+    if _is_title_only(company):  # "DevOps Engineer" on its own line: the title, and no company unless the first two lines name it
+        named = _company_after_dash(first_line)
+        if named:
+            return named, company, None
+        second = _company_on_second_line(text)
+        if second:
+            return second[0], company, second[1]
         return "Unknown", company, None
     return company, _prose_role(first_line), None
 
