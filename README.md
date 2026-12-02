@@ -84,20 +84,30 @@ warning on stderr; a failed HN request is still an error.
 uv run hnradar check-links                   # checks the link of every job in data/jobs.json and writes link_check into it
 uv run hnradar check-links --out checked.json --workers 2
 uv run hnradar check-links --no-cache        # check every link again (results are kept for 14 days)
+uv run hnradar check-links --max-wait 30     # wait at most 30 minutes for the quota (default 180; 0: stop at the reserve)
 ```
 
 This command is **opt-in** and sends data to a third party: every job link goes to [urlscan.io](https://urlscan.io/) as an `unlisted` scan, without its query string
 (except a job-id parameter such as `gh_jid`, which can be what picks the job, and only when its value looks like a job id: a number, a short code like `R-12345`, or a UUID;
 a token has none of those shapes, so it is never sent. Every other parameter is tracking, or can be a token, and is dropped),
 and urlscan's scanner visits the page. We never fetch a link from a post ourselves. Set `URLSCAN_API_KEY` first (a free key; the command never prints it, and without it
-nothing is checked, nothing is written and the exit code is 0). A scan takes 10 to 30 seconds, so a whole month of links takes a while; `--workers` (1 to 8, default 4)
-checks several at once.
+nothing is checked, nothing is written and the exit code is 0). A scan takes 10 to 30 seconds; `--workers` (1 to 8, default 4) checks several at once.
+
+**The quota decides how long a run takes.** A free key allows 60 unlisted scans a minute, **100 an hour** and 1000 a day, so a first run on about 280 links takes roughly **three hours**
+whatever `--workers` is, and a month later is much less because of the 14-day cache. You do not have to watch it or run it again: the command reads your quota
+(`GET /api/v1/quotas`) before it sends a scan, **waits while 10% or less of any window is left**, looks again (every 5 seconds for the minute, 60 for the hour, 300 for the day),
+and goes on by itself when the quota is back. It says what it is waiting for, and again every five minutes. A 429 that still comes (the key is used elsewhere too) is waited out for
+the seconds urlscan gives and that link is tried again, twice; a 429 on the *result* of a scan that was already sent pauses every worker for the whole time urlscan gives (within `--max-wait`) and then asks for that same scan again, it never sends the link a second time, and if it keeps coming the run stops like for any rate limit.
+`--max-wait MINUTES` (default 180; 0 means never wait and stop at the reserve) is the longest it waits for one window: the last wait is cut to the time that is left, so it never goes past the limit,
+and past it the run stops as for any limit, saves what it has, and says when to run it again. If the quota cannot be read, the run says so once, goes on without a count (a 429 is still waited out),
+and tries to read it again a minute later. A link answered from the cache costs no quota. One thing the gate cannot do: a scan that was allowed a moment before another worker got a 429 is still sent
+(at most one per worker, each costing one unit of quota, and a 429 on it is waited out like any other).
 
 Each job gets `link_check`: `status` is `clean`, `suspicious`, `malicious` or `unknown`, `link` is the link that was checked, and the urlscan report page is `report_url`. A check is about
 the link it names: if a job's link has changed (or it has none), its saved check is dropped, even when the new check fails. **`clean` means "no known reports"
 on the day of the check, not that a page is safe**: a page can turn bad later, so a result is reused for only 14 days. The status is read from urlscan's overall verdict;
 its machine-learning-only flag is not a finding. `unknown` is a normal answer and carries a reason: a link shortener (`bit.ly`, `youtu.be`) is not sent, because its
-destination is hidden behind a redirect that we never follow, and urlscan has no verdict for some pages. A rate limit or a rejected key stops the run (the links already
+destination is hidden behind a redirect that we never follow, and urlscan has no verdict for some pages. A rejected key, or a rate limit that outlasts the waiting described above, stops the run (the links already
 checked are kept and cached); a link that fails is named and the others go on; neither is ever recorded as `clean`. Exit code 1 when any link failed or the run stopped.
 **Ctrl-C** is safe: the links not started are cancelled and never sent, the checks already running (at most `--workers`) finish, what was checked is saved, and the exit code is 130.
 Run the command again to go on, because the links already checked come from the cache.

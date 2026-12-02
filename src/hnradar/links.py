@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
 from hnradar.models import Job, LinkCheck
-from hnradar.sources.urlscan import KeyRejectedError, RateLimitError, UrlscanError, normalize_link
+from hnradar.sources.urlscan import Cancelled, KeyRejectedError, RateLimitError, UrlscanError, normalize_link
 
 
 @dataclass
@@ -54,6 +54,8 @@ def check_jobs(
         except (RateLimitError, KeyRejectedError) as exc:
             stop.set()
             return None, exc
+        except Cancelled:  # Ctrl-C while the check was waiting for the quota: not run, and not a failure of the link
+            return None, None
         except UrlscanError as exc:
             return None, exc
         except Exception:

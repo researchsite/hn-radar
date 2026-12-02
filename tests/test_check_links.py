@@ -7,6 +7,7 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
+from hnradar import quota
 from hnradar.cli import app
 from hnradar.links import check_jobs
 from hnradar.models import Job, LinkCheck
@@ -17,12 +18,28 @@ from test_urlscan import KEY, RESULT, SUBMIT, UUID, scan_ok, verdicts
 runner = CliRunner()
 
 
+QUOTAS = "https://urlscan.io/api/v1/quotas"
+
+
+def quota_body(hour=(100, 100)):
+    return {"limits": {"unlisted": {"minute": {"limit": 60, "remaining": 60}, "hour": {"limit": hour[0], "remaining": hour[1]}, "day": {"limit": 1000, "remaining": 1000}}}}
+
+
 @pytest.fixture(autouse=True)
 def fast_polling(monkeypatch):
     monkeypatch.setenv("URLSCAN_API_KEY", KEY)
     monkeypatch.setattr(urlscan, "FIRST_WAIT", 0)
     monkeypatch.setattr(urlscan, "POLL_INTERVAL", 0)
     monkeypatch.setattr(urlscan, "MAX_POLLS", 3)
+    monkeypatch.setattr(quota, "POLL", {"minute": 0.0, "hour": 0.0, "day": 0.0})  # a wait for the quota is a look at once, not a sleep
+    monkeypatch.setattr(quota, "REST_MARGIN", 0.0)
+    monkeypatch.setattr(quota, "DEFAULT_REST", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def quota_route(respx_mock):
+    """Plenty of quota unless a test says otherwise (`quota_route.side_effect = ...`)."""
+    return respx_mock.get(QUOTAS).mock(return_value=httpx.Response(200, json=quota_body()))
 
 
 def job(i, url="https://acme.example/jobs/1"):
@@ -288,15 +305,16 @@ def test_the_second_run_uses_the_cache_and_no_cache_checks_again(respx_mock, tmp
     assert submit.call_count == 2
 
 
-def test_a_rate_limit_stops_the_run_keeps_what_was_checked_and_exits_one(respx_mock, tmp_path, monkeypatch):
+def test_a_wait_longer_than_max_wait_stops_the_run_keeps_what_was_checked_and_exits_one(respx_mock, tmp_path, monkeypatch):
+    """A 429 that asks for 42 seconds is waited out (see below); with --max-wait 0 it is longer than the run may wait, so the run stops as in #27."""
     monkeypatch.chdir(tmp_path)
     respx_mock.post(SUBMIT).mock(side_effect=[httpx.Response(200, json={"uuid": UUID}), httpx.Response(429, headers={"x-rate-limit-reset-after": "42"}, json={})])
     respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
     jobs_file = tmp_path / "jobs.json"
     write_jobs(jobs_file, [job(1, "https://a.example/"), job(2, "https://b.example/"), job(3, "https://c.example/")])
-    result = run("--jobs", str(jobs_file))
+    result = run("--jobs", str(jobs_file), "--max-wait", "0")
     assert result.exit_code == 1
-    assert "42" in result.output and "rate limit" in result.output
+    assert "42" in result.output and "--max-wait" in result.output
     saved = json.loads(jobs_file.read_text(encoding="utf-8"))
     assert [row["link_check"] is not None for row in saved] == [True, False, False]
     assert "not checked" in result.output
@@ -304,14 +322,14 @@ def test_a_rate_limit_stops_the_run_keeps_what_was_checked_and_exits_one(respx_m
 
 def test_a_rejected_key_stops_the_run_and_never_shows_the_key(respx_mock, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(401, json={}))
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(401, json={}))
     jobs_file = tmp_path / "jobs.json"
     write_jobs(jobs_file, [job(1), job(2, "https://b.example/")])
     result = run("--jobs", str(jobs_file))
     assert result.exit_code == 1
     assert "rejected" in result.output
     assert KEY not in result.output
-    assert respx_mock.calls.call_count == 1
+    assert submit.call_count == 1
 
 
 def test_a_link_that_fails_is_named_and_the_others_are_kept(respx_mock, tmp_path, monkeypatch):
@@ -347,10 +365,19 @@ def test_ctrl_c_saves_what_was_checked_says_so_and_exits_130(respx_mock, tmp_pat
         return real(jobs, check, workers=workers, on_done=stop, on_interrupt=on_interrupt)
 
     monkeypatch.setattr(cli, "check_jobs", interrupted_after_the_first)
+    cancelled = []
+
+    class SpyGate(cli.QuotaGate):
+        def cancel(self):
+            cancelled.append(True)
+            super().cancel()
+
+    monkeypatch.setattr(cli, "QuotaGate", SpyGate)
     jobs_file = tmp_path / "jobs.json"
     write_jobs(jobs_file, [job(i, f"https://site{i}.example/") for i in range(1, 6)])
     result = run("--jobs", str(jobs_file))
     assert result.exit_code == 130
+    assert cancelled == [True]  # a check waiting for the quota is woken, not left to wait out its time
     assert "Interrupted: the links not started are cancelled" in result.output  # said at once
     assert "checked and saved" in result.output and "not checked" in result.output  # and at the end
     saved = json.loads(jobs_file.read_text(encoding="utf-8"))
@@ -472,3 +499,161 @@ def test_a_company_name_with_control_characters_is_not_printed_raw(respx_mock, t
     write_jobs(jobs_file, [Job(comment_id=5, company="Evil\x1b[31mCorp\x9b", raw_text="x", url="https://bad.example/")])
     result = run("--jobs", str(jobs_file))
     assert "\x1b" not in result.output and "\x9b" not in result.output
+
+
+# ---- waiting for the quota instead of stopping (issue 131) ----
+
+
+def test_a_low_quota_is_waited_for_and_the_run_goes_on_by_itself(respx_mock, tmp_path, monkeypatch, quota_route):
+    monkeypatch.chdir(tmp_path)
+    submit, _ = scan_ok(respx_mock)
+    answers = [quota_body(hour=(100, 5)), quota_body(hour=(100, 8)), quota_body(hour=(100, 90))]
+    quota_route.side_effect = lambda request: httpx.Response(200, json=answers.pop(0) if len(answers) > 1 else answers[0])
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 0, result.output
+    assert "Waiting for the urlscan hourly quota" in result.output
+    assert submit.call_count == 1  # sent only after the quota was back
+    assert quota_route.call_count == 3
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"]["status"] == "clean"
+
+
+def test_max_wait_zero_stops_at_the_reserve_before_anything_is_sent(respx_mock, tmp_path, monkeypatch, quota_route):
+    monkeypatch.chdir(tmp_path)
+    submit, _ = scan_ok(respx_mock)
+    quota_route.side_effect = lambda request: httpx.Response(200, json=quota_body(hour=(100, 5)))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1), job(2, "https://b.example/")])
+    before = jobs_file.read_bytes()
+    result = run("--jobs", str(jobs_file), "--max-wait", "0")
+    assert result.exit_code == 1
+    assert "--max-wait" in result.output and "not checked" in result.output
+    assert submit.call_count == 0
+    assert jobs_file.read_bytes() == before
+
+
+def test_a_429_that_still_comes_is_waited_out_and_the_link_is_retried(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(side_effect=[httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}), httpx.Response(200, json={"uuid": UUID})])
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 0, result.output
+    assert submit.call_count == 2
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"]["status"] == "clean"
+
+
+def test_a_429_that_keeps_coming_stops_after_two_retries_and_keeps_what_was_checked(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1), job(2, "https://b.example/")])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 1
+    assert "rate limit" in result.output and "not checked" in result.output
+    assert submit.call_count == 3  # the first try and two retries, then it stops: the second link is never tried
+
+
+def test_a_429_on_a_result_waits_and_asks_for_the_same_scan_never_submitting_it_again(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(side_effect=[httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}), httpx.Response(200, json=verdicts())])
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 0, result.output
+    assert submit.call_count == 1 and poll.call_count == 2  # one scan, asked for twice
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"]["status"] == "clean"
+
+
+def test_a_429_on_a_result_is_sat_out_at_the_gate_before_the_scan_is_asked_for_again(respx_mock, tmp_path, monkeypatch):
+    import hnradar.cli as cli
+
+    monkeypatch.chdir(tmp_path)
+    paused = []
+
+    class SpyGate(cli.QuotaGate):
+        def wait_pause(self):
+            paused.append(True)
+            super().wait_pause()
+
+    monkeypatch.setattr(cli, "QuotaGate", SpyGate)
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(side_effect=[httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}), httpx.Response(200, json=verdicts())])
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    assert run("--jobs", str(jobs_file)).exit_code == 0
+    assert paused == [True]  # once: before the one resumed request
+
+
+def test_a_result_429_that_keeps_coming_stops_the_run_and_the_next_link_is_not_sent(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "0"}, json={}))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1, "https://a.example/"), job(2, "https://b.example/")])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 1
+    assert "rate limit" in result.output and "not checked" in result.output
+    assert submit.call_count == 1  # the first link was sent once, the second never
+    assert poll.call_count == 3  # asked for, and twice more after a wait
+
+
+def test_a_result_429_with_a_wait_longer_than_max_wait_stops_at_once(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "2400"}, json={}))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    result = run("--jobs", str(jobs_file), "--max-wait", "10")
+    assert result.exit_code == 1
+    assert "--max-wait" in result.output and "2400" in result.output
+    assert submit.call_count == 1 and poll.call_count == 1
+
+
+def test_a_quota_that_cannot_be_read_does_not_stop_the_run(respx_mock, tmp_path, monkeypatch, quota_route):
+    monkeypatch.chdir(tmp_path)
+    submit, _ = scan_ok(respx_mock)
+    quota_route.side_effect = lambda request: httpx.Response(503, text="down")
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1), job(2, "https://b.example/")])
+    assert run("--jobs", str(jobs_file)).exit_code == 0
+    assert submit.call_count == 2
+
+
+def test_the_quota_is_read_again_after_ten_submissions(respx_mock, tmp_path, monkeypatch, quota_route):
+    monkeypatch.chdir(tmp_path)
+    scan_ok(respx_mock)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(i, f"https://site{i}.example/") for i in range(1, 13)])
+    assert run("--jobs", str(jobs_file)).exit_code == 0
+    assert quota_route.call_count == 2
+
+
+def test_a_run_from_the_cache_neither_waits_nor_reads_the_quota(respx_mock, tmp_path, monkeypatch, quota_route):
+    monkeypatch.chdir(tmp_path)
+    scan_ok(respx_mock)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1)])
+    run("--jobs", str(jobs_file))
+    reads = quota_route.call_count
+    run("--jobs", str(jobs_file))
+    assert quota_route.call_count == reads
+
+
+@pytest.mark.parametrize("minutes, code", [("0", 0), ("1440", 0), ("1441", 2), ("-1", 2)])
+def test_max_wait_is_limited_to_a_day(tmp_path, monkeypatch, minutes, code):
+    monkeypatch.chdir(tmp_path)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1, None)])
+    assert runner.invoke(app, ["check-links", "--jobs", str(jobs_file), "--max-wait", minutes]).exit_code == code
+
+
+def test_a_cancelled_check_counts_as_not_run_and_not_as_a_failure():
+    def check(url):
+        raise urlscan.Cancelled("cancelled")
+
+    report = check_jobs([job(1)], check, workers=1)
+    assert report.not_run == 1 and report.failed == {} and report.stopped is None

@@ -404,3 +404,183 @@ def test_a_status_other_than_the_four_is_refused(status):
 def test_a_report_link_must_be_a_urlscan_result_page():
     with pytest.raises(ValueError):
         LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/", report_url="https://evil.example/result/1/")
+
+
+# ---- the quota (issue 131) ----
+
+QUOTAS = "https://urlscan.io/api/v1/quotas"
+
+
+def real_quota(**unlisted):
+    """The shape of a real answer: other actions next to `unlisted`, each window with percent and used, the day with a reset."""
+    windows = {
+        "day": {"limit": 1000, "percent": 0, "remaining": 1000, "used": 0, "reset": "2026-12-03T00:00:00.000Z"},
+        "hour": {"limit": 100, "percent": 0, "remaining": 100, "used": 0},
+        "minute": {"limit": 60, "percent": 0, "remaining": 60, "used": 0},
+    }
+    windows.update(unlisted)
+    return {"scope": "user", "limits": {"search": {"day": {"limit": 1000, "remaining": 998}}, "unlisted": windows}}
+
+
+def test_the_quota_of_the_unlisted_scans_is_read(respx_mock):
+    route = respx_mock.get(QUOTAS).mock(return_value=httpx.Response(200, json=real_quota(hour={"limit": 100, "remaining": 37})))
+    assert urlscan.fetch_quota() == {"minute": (60, 60), "hour": (100, 37), "day": (1000, 1000)}
+    assert route.calls.last.request.headers["api-key"] == KEY
+    assert {call.request.url.host for call in respx_mock.calls} == {"urlscan.io"}
+
+
+def test_a_window_that_is_missing_is_left_out_and_one_with_a_limit_of_zero_is_kept(respx_mock):
+    body = real_quota(minute={"limit": 0, "remaining": 0})
+    del body["limits"]["unlisted"]["hour"]
+    respx_mock.get(QUOTAS).mock(return_value=httpx.Response(200, json=body))
+    assert urlscan.fetch_quota() == {"minute": (0, 0), "day": (1000, 1000)}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"limits": None},
+        {"limits": {}},
+        {"limits": {"search": {}}},
+        {"limits": {"unlisted": {}}},
+        {"limits": {"unlisted": "x"}},
+        [],
+        real_quota(hour={"limit": "100", "remaining": 5}),
+        real_quota(hour={"limit": 100, "remaining": "5"}),
+        real_quota(hour={"limit": True, "remaining": 1}),
+        real_quota(hour={"limit": 100, "remaining": -1}),
+        real_quota(hour={"limit": -5, "remaining": 0}),
+        real_quota(hour={"limit": 100, "remaining": 101}),
+        real_quota(hour={"limit": 100.5, "remaining": 5}),
+        real_quota(hour={"limit": 100}),
+        real_quota(hour=None),
+    ],
+)
+def test_a_quota_answer_of_the_wrong_shape_is_an_error(respx_mock, body):
+    respx_mock.get(QUOTAS).mock(return_value=httpx.Response(200, json=body))
+    with pytest.raises(urlscan.UrlscanError, match="quota"):
+        urlscan.fetch_quota()
+
+
+def test_a_quota_answer_that_is_not_json_is_an_error(respx_mock):
+    respx_mock.get(QUOTAS).mock(return_value=httpx.Response(200, content=b"<html>"))
+    with pytest.raises(urlscan.UrlscanError, match="JSON"):
+        urlscan.fetch_quota()
+
+
+@pytest.mark.parametrize("status, error", [(401, urlscan.KeyRejectedError), (403, urlscan.KeyRejectedError), (429, urlscan.RateLimitError), (503, urlscan.UrlscanError)])
+def test_a_quota_request_that_fails_is_an_error(respx_mock, status, error):
+    respx_mock.get(QUOTAS).mock(return_value=httpx.Response(status, json={}))
+    with pytest.raises(error):
+        urlscan.fetch_quota()
+
+
+def test_a_quota_request_that_times_out_is_an_error(respx_mock):
+    respx_mock.get(QUOTAS).mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(urlscan.UrlscanError, match="timed out"):
+        urlscan.fetch_quota()
+
+
+def test_the_quota_needs_the_key_and_sends_nothing_without_it(respx_mock, monkeypatch):
+    monkeypatch.delenv("URLSCAN_API_KEY")
+    with pytest.raises(urlscan.MissingKeyError):
+        urlscan.fetch_quota()
+    assert not respx_mock.calls
+
+
+# ---- the gate is called before a submission, and only then ----
+
+
+def test_before_submit_is_called_once_and_before_the_scan_is_sent(respx_mock, tmp_path):
+    events = []
+    respx_mock.post(SUBMIT).mock(side_effect=lambda request: (events.append("post"), httpx.Response(200, json={"uuid": UUID}))[1])
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, before_submit=lambda: events.append("before"), **NO_WAIT)
+    assert events == ["before", "post"]
+
+
+def test_before_submit_is_not_called_for_a_cache_hit_or_a_shortener(respx_mock, tmp_path):
+    scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    calls = []
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, before_submit=lambda: calls.append(1), **NO_WAIT)
+    urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, before_submit=lambda: calls.append(1), **NO_WAIT)
+    assert calls == []
+
+
+def test_a_before_submit_that_raises_sends_nothing_and_caches_nothing(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+
+    def refuse():
+        raise urlscan.Cancelled("cancelled")
+
+    with pytest.raises(urlscan.Cancelled):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, before_submit=refuse, **NO_WAIT)
+    assert submit.call_count == 0 and list(tmp_path.iterdir()) == []
+
+
+# ---- what a 429 says about the wait ----
+
+
+@pytest.mark.parametrize("header, wait", [({"x-rate-limit-reset-after": "37"}, 37), ({"x-rate-limit-reset-after": "0"}, 0), ({}, None), ({"x-rate-limit-reset-after": "soon"}, None)])
+def test_a_429_carries_the_seconds_urlscan_asked_for(respx_mock, tmp_path, header, wait):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(429, headers=header, json={}))
+    with pytest.raises(urlscan.RateLimitError) as caught:
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert caught.value.wait == wait
+
+
+# ---- a 429 on the result request: the scan is kept and can be asked for again (issue 131 review) ----
+
+
+def poll_429(respx_mock, answers):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    poll = respx_mock.get(RESULT).mock(side_effect=answers)
+    return submit, poll
+
+
+@pytest.mark.parametrize(
+    "header, wait",
+    [({"x-rate-limit-reset-after": "7"}, 7), ({"x-rate-limit-reset-after": "0"}, 0), ({"x-rate-limit-reset-after": "2400"}, 2400), ({}, None), ({"x-rate-limit-reset-after": "soon"}, None)],
+)
+def test_a_429_on_a_result_raises_with_the_scan_id_and_the_whole_wait_urlscan_gave(respx_mock, tmp_path, header, wait):
+    """No sleeping and no cap inside the check: a wait of 40 minutes is a wait of 40 minutes, and the caller (the quota gate) decides what to do with it."""
+    submit, _ = poll_429(respx_mock, [httpx.Response(429, headers=header, json={})])
+    naps = []
+    with pytest.raises(urlscan.ResultRateLimitError) as caught:
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **{**NO_WAIT, "sleep": naps.append})
+    assert isinstance(caught.value, urlscan.RateLimitError)  # so a run that keeps getting it stops like for any rate limit
+    assert (caught.value.uuid, caught.value.wait) == (UUID, wait)
+    assert submit.call_count == 1 and list(tmp_path.iterdir()) == []
+    assert naps == [0]  # only the first wait
+
+
+def test_a_scan_can_be_resumed_by_its_id_without_being_submitted_again(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    gate_calls = []
+    check = urlscan.check_link("https://acme.example/jobs/1?utm_source=hn", cache_dir=tmp_path, resume=UUID, before_submit=lambda: gate_calls.append(1), **NO_WAIT)
+    assert (check.status, check.report_url, check.link) == ("clean", REPORT, "https://acme.example/jobs/1")
+    assert submit.call_count == 0 and gate_calls == []  # nothing is sent, so the quota gate is not asked either
+
+
+def test_a_resumed_check_is_cached_like_any_other(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=UUID, **NO_WAIT)
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 0 and len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.mark.parametrize("bad", ["", "../../x", "not-a-scan-id", 5, "01A235E3-2BF9-76AE-A954-322D52A91771"])
+def test_a_scan_id_that_is_not_one_is_refused_before_anything_is_sent(respx_mock, tmp_path, bad):
+    with pytest.raises(urlscan.UrlscanError, match="scan id"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=bad, **NO_WAIT)
+    assert not respx_mock.calls
+
+
+def test_a_resumed_scan_that_is_still_not_ready_is_polled_and_one_that_never_is_no_result(respx_mock, tmp_path):
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(404, json={}))
+    with pytest.raises(urlscan.UrlscanError, match="no result"):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=UUID, **NO_WAIT)
