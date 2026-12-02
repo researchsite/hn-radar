@@ -195,10 +195,10 @@ def test_limit_counts_comments_read_and_the_skipped_ones_are_counted(respx_mock,
     assert "Skipped 1 post with almost no text" in result.output
 
 
-def test_the_committed_jobs_file_still_holds_the_three_junk_posts_until_the_data_refresh():
-    """Not a wish: this pins the state. The refresh (issue 113) drops them and replaces this test with one that none remain."""
+def test_the_committed_jobs_file_holds_no_post_with_almost_no_text():
+    """The data refresh (issue 113) dropped the three that the file held (50348693, 50352965, 50382129); a refresh that brings one back fails here."""
     from pathlib import Path
 
     data = json.loads((Path(__file__).resolve().parent.parent / "data" / "jobs.json").read_text(encoding="utf-8"))
     junk = sorted(r["comment_id"] for r in data if is_empty_post(Job.model_validate(r)))
-    assert junk == [50348693, 50352965, 50382129]
+    assert junk == [], f"posts with almost no text are in the committed file: {junk}"
