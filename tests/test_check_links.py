@@ -30,7 +30,7 @@ def job(i, url="https://acme.example/jobs/1"):
 
 
 def clean():
-    return LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00")
+    return LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/jobs/1")
 
 
 # ---- the run logic, with a fake check ----
@@ -115,7 +115,7 @@ def test_the_callback_is_called_once_per_job_with_the_check_or_the_error():
 
 
 def test_an_unknown_answer_is_a_result_not_a_failure():
-    unknown = LinkCheck(status="unknown", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", reason="x")
+    unknown = LinkCheck(status="unknown", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/jobs/1", reason="x")
     report = check_jobs([job(1)], lambda url: unknown, workers=1)
     assert report.checked[1].status == "unknown"
     assert not report.failed
@@ -153,6 +153,43 @@ def test_an_interrupt_cancels_the_checks_not_started_and_keeps_the_one_running()
     assert calls == ["https://site1.example/", "https://site2.example/"]  # nothing else was sent
     assert set(report.checked) == {1, 2}  # the running one finished and is kept
     assert report.not_run == 4
+
+
+def test_an_interrupt_in_the_middle_of_a_group_still_records_every_job_of_it():
+    """Two jobs share one link; Ctrl-C comes while the first is being reported. The second must not be lost."""
+    pressed, told = [], []
+
+    def interrupt(job, outcome):
+        told.append(job.comment_id)
+        if not pressed:
+            pressed.append(True)
+            raise KeyboardInterrupt
+
+    jobs = [job(1, "https://acme.example/x?utm_source=hn"), job(2, "https://acme.example/x?ref=y")]
+    report = check_jobs(jobs, lambda url: clean(), workers=1, on_done=interrupt)
+    assert report.interrupted
+    assert set(report.checked) == {1, 2}
+    assert report.not_run == 0
+    assert told == [1, 2]  # each job is reported once
+
+
+def test_an_interrupt_in_the_middle_of_a_group_of_failures_still_records_every_job_of_it():
+    pressed, told = [], []
+
+    def interrupt(job, outcome):
+        told.append(job.comment_id)
+        if not pressed:
+            pressed.append(True)
+            raise KeyboardInterrupt
+
+    def check(url):
+        raise urlscan.UrlscanError("urlscan.io answered HTTP 503")
+
+    jobs = [job(1, "https://acme.example/x?utm_source=hn"), job(2, "https://acme.example/x?ref=y")]
+    report = check_jobs(jobs, check, workers=1, on_done=interrupt)
+    assert report.interrupted
+    assert set(report.failed) == {1, 2}
+    assert told == [1, 2]
 
 
 def test_a_bug_in_the_check_stops_the_links_not_started():
@@ -320,6 +357,71 @@ def test_ctrl_c_saves_what_was_checked_says_so_and_exits_130(respx_mock, tmp_pat
     assert saved[0]["link_check"] is not None  # the first one was saved
     assert sum(row["link_check"] is not None for row in saved) < 5  # the rest was not sent
     assert KEY not in result.output
+
+
+@pytest.mark.parametrize("workers", ["1", "8"])
+def test_the_smallest_and_the_largest_number_of_workers_are_accepted(tmp_path, monkeypatch, workers):
+    monkeypatch.chdir(tmp_path)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [job(1, None)])
+    assert runner.invoke(app, ["check-links", "--jobs", str(jobs_file), "--workers", workers]).exit_code == 0
+
+
+def with_check(a_job, link):
+    a_job.link_check = LinkCheck(
+        status="clean", source="urlscan", checked_at="2026-11-20T08:00:00+00:00", link=link, report_url=f"https://urlscan.io/result/{UUID}/"
+    )
+    return a_job
+
+
+def test_a_verdict_for_another_link_is_dropped_even_when_the_new_check_fails(respx_mock, tmp_path, monkeypatch):
+    """The link of a job can change (a better parser picks another one); the old verdict must not stay on the new link."""
+    monkeypatch.chdir(tmp_path)
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(503, text="down"))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [with_check(job(1, "https://new.example/jobs/1"), "https://old.example/jobs/1")])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 1
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"] is None
+    assert "another link" in result.output
+
+
+def test_a_verdict_on_a_job_with_no_link_any_more_is_dropped(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [with_check(job(1, None), "https://old.example/jobs/1")])
+    assert run("--jobs", str(jobs_file)).exit_code == 0
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"] is None
+
+
+def test_a_failed_recheck_keeps_the_verdict_of_the_same_link_with_its_own_date(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(503, text="down"))
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [with_check(job(1, "https://acme.example/jobs/1?utm_source=hn"), "https://acme.example/jobs/1")])
+    before = jobs_file.read_bytes()
+    assert run("--jobs", str(jobs_file), "--no-cache").exit_code == 1
+    assert jobs_file.read_bytes() == before  # nothing new was learned, nothing is rewritten
+
+
+def test_a_verdict_on_a_job_whose_link_cannot_be_checked_is_dropped_without_a_crash(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [with_check(job(1, "ftp://acme.example/x"), "https://acme.example/x")])
+    result = run("--jobs", str(jobs_file))
+    assert result.exit_code == 1  # the link cannot be checked: named as a failure
+    assert json.loads(jobs_file.read_text(encoding="utf-8"))[0]["link_check"] is None
+    assert not respx_mock.calls
+
+
+def test_a_verdict_for_the_same_link_is_not_dropped(respx_mock, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    scan_ok(respx_mock)
+    jobs_file = tmp_path / "jobs.json"
+    write_jobs(jobs_file, [with_check(job(1, "https://acme.example/jobs/1?ref=x"), "https://acme.example/jobs/1"), job(2, "https://b.example/")])
+    assert run("--jobs", str(jobs_file)).exit_code == 0
+    saved = json.loads(jobs_file.read_text(encoding="utf-8"))
+    assert saved[1]["link_check"]["link"] == "https://b.example/"
 
 
 def test_a_missing_jobs_file_is_an_error(tmp_path, monkeypatch):

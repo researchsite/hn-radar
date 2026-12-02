@@ -12,7 +12,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 from pydantic import ValidationError
@@ -31,6 +31,10 @@ SHORTENERS = frozenset({
     "bit.ly", "t.co", "tinyurl.com", "goo.gl", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc",
     "rebrand.ly", "youtu.be", "g.co", "amzn.to", "dtdg.co",
 })
+# The query of a career page can choose the job (?gh_jid=4001), so two jobs must not share one verdict. Only these parameters are kept, and only with a
+# short plain value; every other one is tracking, or can be a token that must not be sent to a third party.
+_JOB_PARAMS = frozenset({"gh_jid", "ashby_jid", "jid", "job", "job_id", "jobid", "id", "posting", "posting_id", "req", "req_id", "reqid", "requisition"})
+_PLAIN_VALUE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
@@ -54,9 +58,21 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _job_query(query: str) -> str:
+    kept: dict[str, str] = {}
+    try:
+        pairs = parse_qsl(query)
+    except ValueError:
+        return ""
+    for name, value in pairs:
+        if name.lower() in _JOB_PARAMS and _PLAIN_VALUE.match(value):
+            kept.setdefault(name.lower(), value)
+    return urlencode(sorted(kept.items()))
+
+
 def normalize_link(url: str) -> str:
-    """The link as it is sent and cached: scheme, lowercase host, port and path; no query, no fragment (tracking parameters say nothing about the
-    page). A link that is not http(s), has no host or carries credentials is refused."""
+    """The link as it is sent and cached: scheme, lowercase host, port and path, and of the query only a job id (`_JOB_PARAMS`); no fragment. A link
+    that is not http(s), has no host or carries credentials is refused."""
     refused = UrlscanError(f"Not a link that can be checked: {str(url)[:80]!r}")
     try:
         parts = urlsplit((url or "").strip())
@@ -67,7 +83,7 @@ def normalize_link(url: str) -> str:
         raise refused
     host = parts.hostname  # urlsplit already lowercases it
     netloc = (f"[{host}]" if ":" in host else host) + (f":{port}" if port else "")
-    return urlunsplit((parts.scheme, netloc, parts.path or "/", "", ""))
+    return urlunsplit((parts.scheme, netloc, parts.path or "/", _job_query(parts.query), ""))
 
 
 def verdict_status(result: object) -> tuple[str, str | None]:
@@ -186,7 +202,7 @@ def check_link(
     link = normalize_link(url)
     host = urlsplit(link).hostname
     if host in SHORTENERS:
-        return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), reason=f"{host} is a link shortener: its destination is not checked")
+        return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"{host} is a link shortener: its destination is not checked")
     cache_file = _cache_file(cache_dir or DEFAULT_CACHE_DIR, link)
     if use_cache:
         cached = _read_cache(cache_file, ttl)
@@ -197,7 +213,7 @@ def check_link(
     with httpx.Client(timeout=TIMEOUT, headers={"api-key": key}) as client:
         submitted = _request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
         if submitted.status_code == 400:  # urlscan will not scan this link (unresolvable host, blocked): a plain answer, not a failure
-            return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), reason=f"urlscan would not scan this link: {_message(submitted)}")
+            return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"urlscan would not scan this link: {_message(submitted)}")
         _fail_on(submitted)
         body = _json(submitted)
         uuid = body.get("uuid") if isinstance(body, dict) else None
@@ -218,6 +234,6 @@ def check_link(
             raise UrlscanError(f"urlscan.io had no result after {max_polls} polls")
 
     status, reason = verdict_status(result)
-    check = LinkCheck(status=status, source="urlscan", checked_at=_now(), report_url=f"https://urlscan.io/result/{uuid}/", reason=reason)
+    check = LinkCheck(status=status, source="urlscan", checked_at=_now(), link=link, report_url=f"https://urlscan.io/result/{uuid}/", reason=reason)
     _write_cache(cache_file, check)
     return check

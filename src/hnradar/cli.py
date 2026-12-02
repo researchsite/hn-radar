@@ -321,6 +321,14 @@ def match(
             typer.echo(f"   {_terminal_safe(j.url)}")
 
 
+def _is_checked_link(job: Job) -> bool:
+    """True when the job's saved link check is about the link the job has now."""
+    try:
+        return bool(job.url) and job.link_check.link == urlscan.normalize_link(job.url)
+    except urlscan.UrlscanError:
+        return False
+
+
 @app.command("check-links")
 def check_links(
     jobs_file: Annotated[Path, typer.Option("--jobs", help="Jobs file from `hnradar fetch-hiring`.")] = Path("data/jobs.json"),
@@ -351,6 +359,16 @@ def check_links(
             f"(10 to 30 seconds a link, {workers} at a time). A link shortener is not sent."
         )
 
+    # A saved verdict is about the link it names. When the job has another link now (or none), the verdict is dropped, even if the new check then fails:
+    # a verdict must never stay on a link it was not made for.
+    stale = 0
+    for j in jobs:
+        if j.link_check is not None and not _is_checked_link(j):
+            j.link_check = None
+            stale += 1
+    if stale:
+        typer.echo(f"Dropped {stale} saved {'check' if stale == 1 else 'checks'} that belonged to another link than the job's own.", err=True)
+
     done = 0
 
     def progress(job: Job, outcome: "LinkCheck | urlscan.UrlscanError") -> None:
@@ -373,7 +391,7 @@ def check_links(
     for job in jobs:
         if job.comment_id in report.checked:
             job.link_check = report.checked[job.comment_id]
-    if report.checked:
+    if report.checked or stale:
         _write_text_atomic(out if out is not None else jobs_file, json.dumps([j.model_dump() for j in jobs], indent=2, ensure_ascii=False) + "\n")
 
     counts = {s: sum(1 for c in report.checked.values() if c.status == s) for s in ("clean", "suspicious", "malicious", "unknown")}

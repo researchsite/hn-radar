@@ -68,11 +68,15 @@ def check_jobs(
             report.not_run += len(group)
         elif error is not None:
             for job in group:
+                if job.comment_id in report.failed:  # recording can be interrupted half way through a group and is then done again
+                    continue
                 report.failed[job.comment_id] = str(error)
                 if on_done:
                     on_done(job, error)
         else:
             for job in group:
+                if job.comment_id in report.checked:
+                    continue
                 report.checked[job.comment_id] = result
                 if on_done:
                     on_done(job, result)
@@ -82,8 +86,8 @@ def check_jobs(
     seen = set()
     try:
         for future in as_completed(futures):
-            seen.add(future)
             record(futures[future], *future.result())
+            seen.add(future)  # only once every job of the group is recorded: after an interrupt in the middle, the rest is recorded in the recovery below
     except KeyboardInterrupt:
         report.interrupted = True
         stop.set()

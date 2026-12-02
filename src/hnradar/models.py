@@ -10,6 +10,8 @@ class LinkCheck(BaseModel):
     status: Literal["clean", "suspicious", "malicious", "unknown"]
     source: Literal["urlscan"]
     checked_at: str = Field(min_length=10)  # ISO 8601, UTC
+    # The link that was checked, as it was sent (no query except a job id). A verdict is about this link only: whoever reads it compares it with the job's own link.
+    link: str = Field(min_length=1)
     # The page a reader can open to see the evidence: only a urlscan.io result page is accepted, whatever the file says.
     report_url: str | None = Field(default=None, pattern=r"^https://urlscan\.io/result/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/$")
     reason: str | None = None

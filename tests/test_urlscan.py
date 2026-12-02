@@ -100,6 +100,26 @@ def test_the_query_and_fragment_are_dropped_and_the_host_is_lowercased(link, sen
     assert urlscan.normalize_link(link) == sent
 
 
+@pytest.mark.parametrize(
+    "link, sent",
+    [
+        ("https://acme.example/careers?gh_jid=4001&utm_source=hn", "https://acme.example/careers?gh_jid=4001"),
+        ("https://acme.example/jobs?id=42&token=SECRETSECRET", "https://acme.example/jobs?id=42"),
+        ("https://acme.example/jobs?job_id=7&GH_JID=3", "https://acme.example/jobs?gh_jid=3&job_id=7"),
+        ("https://acme.example/jobs?id=", "https://acme.example/jobs"),
+        ("https://acme.example/jobs?id=1&id=2", "https://acme.example/jobs?id=1"),
+        ("https://acme.example/jobs?id=" + "a" * 64, "https://acme.example/jobs?id=" + "a" * 64),
+        ("https://acme.example/jobs?id=" + "a" * 65, "https://acme.example/jobs"),
+        ("https://acme.example/jobs?id=a%20b", "https://acme.example/jobs"),
+        ("https://acme.example/jobs?utm_source=hn&ref=x&fbclid=y&source=z", "https://acme.example/jobs"),
+    ],
+)
+def test_only_a_query_parameter_that_names_the_job_is_kept(link, sent):
+    """The query of a career page can pick the job (?gh_jid=4001), so two jobs must not share one verdict; any other parameter is dropped:
+    it is tracking, or it can be a token that must not go to a third party."""
+    assert urlscan.normalize_link(link) == sent
+
+
 @pytest.mark.parametrize("link", ["", "ftp://acme.example/x", "javascript:alert(1)", "https://", "https://user:pw@acme.example/", "not a url", "mailto:a@b.example"])
 def test_a_link_that_cannot_be_sent_is_refused(link):
     with pytest.raises(urlscan.UrlscanError, match="link"):
@@ -116,6 +136,7 @@ def test_a_clean_page_is_checked_and_reported(respx_mock, tmp_path):
     assert check.source == "urlscan"
     assert check.report_url == REPORT
     assert check.reason is None
+    assert check.link == "https://acme.example/jobs/1"  # the link that was checked: no query
     assert check.checked_at.endswith("+00:00") or check.checked_at.endswith("Z")
     body = json.loads(submit.calls.last.request.content)
     assert body == {"url": "https://acme.example/jobs/1", "visibility": "unlisted"}  # the query is not sent; the scan is unlisted
@@ -151,10 +172,11 @@ def test_only_the_api_host_is_requested(respx_mock, tmp_path):
 
 @pytest.mark.parametrize("host", ["bit.ly", "t.co", "lnkd.in", "tinyurl.com", "youtu.be", "goo.gl"])
 def test_a_shortener_is_unknown_and_nothing_is_sent(respx_mock, tmp_path, host):
-    check = urlscan.check_link(f"https://{host}/abc", cache_dir=tmp_path, **NO_WAIT)
+    check = urlscan.check_link(f"https://{host}/abc?utm_source=hn", cache_dir=tmp_path, **NO_WAIT)
     assert check.status == "unknown"
     assert "shortener" in check.reason
     assert check.report_url is None
+    assert check.link == f"https://{host}/abc"
     assert not respx_mock.calls
 
 
@@ -258,6 +280,35 @@ def test_two_links_that_differ_only_by_their_query_share_one_entry(respx_mock, t
     assert submit.call_count == 1
 
 
+def test_two_links_that_differ_by_a_job_id_are_two_entries(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock)
+    urlscan.check_link("https://acme.example/careers?gh_jid=1", cache_dir=tmp_path, **NO_WAIT)
+    urlscan.check_link("https://acme.example/careers?gh_jid=2", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 2
+    assert json.loads(submit.calls.last.request.content)["url"] == "https://acme.example/careers?gh_jid=2"
+
+
+def test_two_writers_of_the_same_entry_use_different_temp_files_and_leave_a_valid_entry(tmp_path, monkeypatch):
+    """A second writer starts while the first has written its temp file and not yet renamed it."""
+    entry = urlscan._cache_file(tmp_path, "https://acme.example/")
+    first = LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/")
+    second = LinkCheck(status="suspicious", source="urlscan", checked_at="2026-12-02T09:00:00+00:00", link="https://acme.example/")
+    sources, nested, real_replace = [], [], os.replace
+
+    def replace(src, dst):
+        sources.append(src)
+        if not nested:
+            nested.append(True)
+            urlscan._write_cache(entry, second)
+        real_replace(src, dst)
+
+    monkeypatch.setattr(urlscan.os, "replace", replace)
+    urlscan._write_cache(entry, first)
+    assert len(set(sources)) == 2
+    assert LinkCheck.model_validate_json(entry.read_text(encoding="utf-8")) in (first, second)
+    assert [p.name for p in tmp_path.iterdir()] == [entry.name]  # no temp file is left behind
+
+
 def test_a_different_path_is_a_different_entry(respx_mock, tmp_path):
     submit, _ = scan_ok(respx_mock)
     urlscan.check_link("https://acme.example/jobs/1", cache_dir=tmp_path, **NO_WAIT)
@@ -294,7 +345,7 @@ def test_no_cache_checks_again_and_refreshes_the_entry(respx_mock, tmp_path):
     assert submit.call_count == 2
 
 
-@pytest.mark.parametrize("junk", ["not json", "[]", '{"status": "clean"}', '{"status": "fine", "source": "urlscan", "checked_at": "x"}'])
+@pytest.mark.parametrize("junk", ["not json", "[]", '{"status": "clean"}', '{"status": "clean", "source": "urlscan", "checked_at": "2026-12-02T08:00:00+00:00"}', '{"status": "fine", "source": "urlscan", "checked_at": "x"}'])
 def test_a_cache_entry_of_the_wrong_shape_is_a_miss_not_a_crash(respx_mock, tmp_path, junk):
     submit, _ = scan_ok(respx_mock)
     urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
@@ -328,7 +379,7 @@ def test_a_job_without_a_link_check_still_loads_and_dumps_none():
 
 
 def test_a_link_check_round_trips_through_a_job():
-    check = LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", report_url=REPORT)
+    check = LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/", report_url=REPORT)
     job = Job.model_validate(Job(comment_id=1, company="Acme", raw_text="Acme", link_check=check).model_dump())
     assert job.link_check == check
 
@@ -336,9 +387,9 @@ def test_a_link_check_round_trips_through_a_job():
 @pytest.mark.parametrize("status", ["safe", "ok", "", "CLEAN"])
 def test_a_status_other_than_the_four_is_refused(status):
     with pytest.raises(ValueError):
-        LinkCheck(status=status, source="urlscan", checked_at="2026-12-02T08:00:00+00:00")
+        LinkCheck(status=status, source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/")
 
 
 def test_a_report_link_must_be_a_urlscan_result_page():
     with pytest.raises(ValueError):
-        LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", report_url="https://evil.example/result/1/")
+        LinkCheck(status="clean", source="urlscan", checked_at="2026-12-02T08:00:00+00:00", link="https://acme.example/", report_url="https://evil.example/result/1/")
