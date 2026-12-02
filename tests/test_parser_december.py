@@ -72,9 +72,12 @@ def test_the_company_follows_a_dash_when_the_first_line_is_a_title():
     assert job.role == "AI Software Engineer"
 
 
-@pytest.mark.parametrize("tail", ["Remote (US)", "Full-time", "Berlin", "Backend Developer", "we are growing"])
+@pytest.mark.parametrize(
+    "tail",
+    ["Remote (US)", "Full-time", "Berlin", "Backend Developer", "we are growing", "Python", "TypeScript", "AWS", "Go", "Python/Django", "Apply now: https://acme.example/jobs", "Apply here", "Hiring now"],
+)
 def test_what_follows_the_dash_is_a_company_only_when_it_looks_like_one(tail):
-    """A place, a setting, a contract term, a role or a lowercase phrase after the dash is not a company name."""
+    """A place, a setting, a contract term, a role, a technology, a call to action or a lowercase phrase after the dash is not a company name."""
     job = parse_comment(15, post(f"Senior Platform Engineer – {tail}", "Details."))
     assert job.company == "Unknown"
     assert job.role == "Senior Platform Engineer"
@@ -94,6 +97,15 @@ def test_a_title_then_a_sentence_names_no_company():
 
 def test_a_title_then_a_line_whose_first_part_is_a_place_names_no_company():
     assert parse_comment(13, post("Senior Platform Engineer", "Berlin | Full-time | Remote")).company == "Unknown"
+
+
+def test_a_title_then_a_line_whose_first_part_is_a_technology_names_no_company():
+    assert parse_comment(16, post("Senior Platform Engineer", "Python | Remote | Full-time")).company == "Unknown"
+
+
+def test_a_title_alone_and_an_empty_comment_name_no_company_and_do_not_fail():
+    assert parse_comment(17, "Senior Platform Engineer").company == "Unknown"
+    assert parse_comment(18, "").company == "Unknown"
 
 
 def test_a_title_then_a_line_whose_first_part_is_a_link_names_no_company():
@@ -159,6 +171,15 @@ def test_the_same_labels_with_a_hiring_cue_stay_a_job():
 
 def test_a_location_label_alone_is_not_a_profile():
     assert not is_candidate_profile("\n".join([AD[0], AD[1], "Technologies: React"]))
+
+
+def test_location_and_availability_alone_are_not_enough_for_a_profile():
+    """A terse employer post can carry these two labels; a second resume-style label (technologies, a resume, an email) is needed as well."""
+    assert not is_candidate_profile("\n".join([AD[0], AD[2], "Salary: 100k"]))
+
+
+def test_a_resume_label_in_place_of_technologies_also_makes_the_profile():
+    assert is_candidate_profile("\n".join([AD[0], AD[2], "Resume: https://example.com/cv.pdf"]))
 
 
 def test_an_availability_label_alone_is_not_a_profile():
@@ -257,6 +278,10 @@ def test_two_application_links_give_the_first_of_them():
 def test_a_hacker_news_link_and_a_non_web_link_are_still_skipped():
     html = post(link("https://news.ycombinator.com/item?id=1"), link("mailto:jobs@acme.example"), link("https://acme.example/careers"))
     assert extract_url(html) == "https://acme.example/careers"
+
+
+def test_an_empty_comment_has_no_link():
+    assert extract_url("") is None
 
 
 def test_a_post_without_a_link_has_none():

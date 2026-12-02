@@ -373,9 +373,11 @@ def is_candidate_profile(text: str) -> bool:
             return True
     if _SEEKING_WORK.match(lines[0]) and not _HIRE_CUE.search(text):
         return True
-    # 4) a freelancer's availability ad: "Location:" and "Availability:" labels and no hiring cue (issue 124)
-    if any(_AVAILABILITY_LABEL.match(line) for line in head) and any(_LOCATION_LABEL.match(line) for line in head) and not _HIRE_CUE.search(text):
-        return True
+    # 4) a freelancer's availability ad: an "Availability:" label, two resume labels ("Location:", "Technologies:", a resume or e-mail line) and no
+    #    hiring cue (issue 124). Location and availability alone are not enough: a terse employer post can carry both.
+    if any(_AVAILABILITY_LABEL.match(line) for line in head) and not _HIRE_CUE.search(text):
+        if sum(any(label.match(line) for line in head) for label in _RESUME_LABELS) >= 2:
+            return True
     return any(_INTRO.match(line) for line in lines[:2]) and not _HIRE_CUE.search(text)
 
 
@@ -396,10 +398,12 @@ def is_empty_post(job: Job) -> bool:
 
 
 def _plausible_company(name: str) -> bool:
-    """A short capitalised name that is not a place, a title, a contract term, a pronoun or a role word."""
+    """A short capitalised name that is not a place, a title, a contract term, a pronoun, a role word, a technology or a call to action. A
+    company that is also a technology ("Swift", "Redis") is refused too: unknown is better than a wrong name with a Show HN lookup of its own."""
     return (
         name != "Unknown" and len(name.split()) <= 5 and name[:1].isupper() and _is_a_company_name(name) and not _is_place(name)
         and not _is_title_only(name) and not _NOT_PLACE.search(name) and not _LOCATION_KEYWORD.search(name)
+        and not _NOT_A_NAME.match(name) and not _STACK_RE.search(name) and name.lower() != "go"
     )
 
 
