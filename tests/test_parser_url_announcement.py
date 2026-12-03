@@ -1,4 +1,4 @@
-"""A link on the first line is not a company, and a moderator's note about the front page is not a job (found by the review of the December data refresh, #145). Offline.
+"""A link on the first line is not a company, and a moderator's note is not a job (found by the review of the December data refresh, #145). Offline.
 
 The two real posts are quoted as they are in the data (public Hacker News comments). A post is read as text, never fetched or opened."""
 
@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from hnradar.cli import MODERATOR_ACCOUNTS, _jobs_from_thread
 from hnradar.parse import is_remark, parse_comment
 
 HUQ = (
@@ -96,108 +97,71 @@ def test_an_empty_post_and_a_very_long_first_line_are_not_an_error():
     assert len(long.company) <= 80
 
 
-# ---- an announcement about the front page is a remark ----
+# ---- a moderator's note is skipped by who wrote it, not by what it says ----
+
+EM = chr(0x2014)   # an em dash, written as a code point so the file stays plain ASCII
+STORY ={"id": 1, "title": "Ask HN: Who is hiring? (December 2026)"}
 
 
-def test_the_moderators_note_about_the_front_page_is_not_a_job():
-    assert is_remark(ANNOUNCEMENT) is True
-    assert parse_comment(50733378, ANNOUNCEMENT).company == "Hi all"   # what the parser made of it before: the reason the remark rule has to catch it
+def _comment(cid, text, author="someone"):
+    return {"id": cid, "text": text, "author": author}
 
 
-@pytest.mark.parametrize("word", ["frontpage", "front page", "Front Page", "FRONTPAGE", "front  page"])
-def test_each_spelling_of_the_front_page_is_a_signal(word):
-    assert is_remark(f"Sorry, it was not on the {word} today.") is True   # no other signal in the sentence, so only the front page can make it a remark
+def test_the_moderators_note_is_skipped_and_counted_as_a_remark():
+    jobs, skipped, empty, remarks = _jobs_from_thread(STORY, [_comment(50733378, ANNOUNCEMENT, "dang")])
+    assert (jobs, skipped, empty, remarks) == ([], 0, 0, 1)
 
 
-@pytest.mark.parametrize("text", ["Sorry, it was not on the storefront page today.", "Sorry, it was not on the front pages today.", "Sorry, it was not on the frontpages today.", "Sorry, it was not on the unfront page today."])
-def test_a_word_that_only_contains_front_page_is_not_a_signal(text):
-    """A storefront page, the front pages of newspapers: only the words front page (or frontpage) themselves count, whatever else the sentence says."""
-    assert is_remark(text) is False
+def test_the_moderator_accounts_are_these_three():
+    assert MODERATOR_ACCOUNTS == {"dang", "tomhow", "sctb"}
 
 
-def test_a_remark_about_front_page_news_and_nothing_about_a_job_is_a_remark():
-    assert is_remark("The front page news today is about something else entirely.") is True
+@pytest.mark.parametrize("author", ["dang", "tomhow", "sctb"])
+def test_each_moderator_account_is_skipped(author):
+    assert _jobs_from_thread(STORY, [_comment(1, "Acme | Dev | Berlin", author)])[3] == 1   # whatever it says: a moderator does not post jobs in this thread
+
+
+@pytest.mark.parametrize("author", ["Dang", "DANG", "TomHow"])
+def test_the_account_name_is_compared_without_case(author):
+    assert _jobs_from_thread(STORY, [_comment(1, ANNOUNCEMENT, author)])[3] == 1
+
+
+@pytest.mark.parametrize("author", ["dangerous", "dang2", "xdang", "tomhows", "", None, "someone"])
+def test_an_author_that_only_contains_a_moderator_name_is_not_one(author):
+    jobs, _, _, remarks = _jobs_from_thread(STORY, [_comment(1, "Acme | Dev | Berlin", author)])
+    assert (len(jobs), remarks) == (1, 0)
+
+
+def test_a_comment_with_no_author_key_is_read_as_before():
+    jobs, _, _, remarks = _jobs_from_thread(STORY, [{"id": 1, "text": "Acme | Dev | Berlin"}])
+    assert (len(jobs), remarks) == (1, 0)
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "Acme | Dev | Berlin\nWe were on the front page yesterday.",                      # a header is a post
+        "Acme | Dev | Berlin\nWe were on the front page yesterday.",
+        f"Acme {EM} Senior Backend Engineer {EM} Berlin (Remote)\nBuild APIs for our data platform; we were featured on the front page of Hacker News",
+        "Acme - Senior Backend Engineer\nOur product reached the front page.",
         "We're hiring! We hit the front page of Hacker News last week.",
-        "Acme is hiring a backend engineer. We were on the frontpage of Product Hunt.",
-        "Hiring backend engineers in Berlin. Our launch made the front page.",
-        "Acme is seeking designers; front page of HN, 40 comments.",
+        "Hi all: sorry about the frontpage, but we are hiring a designer in Berlin.",
     ],
 )
-def test_a_job_post_that_mentions_the_front_page_is_still_a_job(text):
-    assert is_remark(text) is False
+def test_a_job_post_by_anyone_else_that_mentions_the_front_page_is_a_job(text):
+    jobs, _, _, remarks = _jobs_from_thread(STORY, [_comment(1, text, "acme_founder")])
+    assert (len(jobs), remarks) == (1, 0)
 
 
-@pytest.mark.parametrize("cue", ["we are hiring", "we're hiring", "is hiring", "Acme is seeking", "Acme is looking", "apply", "salary", "equity", "requirements", "responsibilities", "full-time", "visa", "benefits", "send your CV", "join us", "to hire"])
-def test_each_job_cue_keeps_a_post_that_mentions_the_front_page(cue):
-    assert is_remark(f"The frontpage: {cue} please.") is False
+def test_the_front_page_is_not_a_text_signal_any_more():
+    """The two readings of a text rule (a note about the front page vs a job that mentions it) kept opening holes in each other; who wrote the comment decides now."""
+    assert is_remark(ANNOUNCEMENT) is False
+    assert is_remark("Sorry about the front page") is False
 
 
-EM, EN = chr(0x2014), chr(0x2013)   # an em dash and an en dash, written as code points so the file stays plain ASCII
-
-
-def test_the_post_of_the_review_with_a_dash_header_and_the_front_page_is_a_job():
-    """The local review of the data PR: no pipe, a header with dashes, a duty line, and a mention of the front page; none of the job cues of _JOB_CUE matches it."""
-    post = f"Acme {EM} Senior Backend Engineer {EM} Berlin (Remote)\nBuild APIs for our data platform; we were featured on the front page of Hacker News"
-    assert is_remark(post) is False
-
-
-@pytest.mark.parametrize(
-    "first_line",
-    [
-        f"Acme {EM} Senior Backend Engineer {EM} Berlin (Remote)", f"Acme {EN} Senior Backend Engineer {EN} Berlin", "Acme - Senior Backend Engineer - Berlin", "Acme - Berlin",   # a spaced dash
-        "Senior Backend Engineer at Acme, Berlin", "DevOps Engineer", "Product Designer, Acme (Berlin)", "Acme is based in Berlin, we need a designer",                       # a role word
-    ],
-)
-def test_a_short_first_line_that_is_a_header_keeps_the_post_even_when_it_mentions_the_front_page(first_line):
-    assert is_remark(f"{first_line}\nSorry, it was not on the front page today.") is False
-
-
-@pytest.mark.parametrize(
-    "first_line",
-    ["Sorry-it was not on the front page today", f"Not hiring{EM}sorry about the frontpage", "Hi all: sorry this did not hit the frontpage today", "Sorry about the front page"],
-)
-def test_a_first_line_with_no_pipe_no_spaced_dash_and_no_role_word_is_not_a_header(first_line):
-    assert is_remark(first_line) is True
-
-
-def test_a_long_first_line_is_not_a_header_even_with_a_role_word_or_a_dash():
-    """A remark is one long sentence: the sentence of the data, with developers in it, and the same with a spaced dash, are remarks. Only a SHORT first line can be a header."""
-    from test_parser_135 import R_MARKET
-    assert is_remark(R_MARKET + " The frontpage was empty.") is True
-    assert is_remark("Sorry about the frontpage " + "x" * 90 + " - and that is all I wanted to say about it, developers.") is True
-
-
-@pytest.mark.parametrize("filler, header", [(" Engineer ", "role word"), (" - ", "spaced dash")])
-def test_the_header_limit_is_exactly_120_characters(filler, header):
-    base = "Acme" + filler + "x" * 200
-    at, over = base[:120], base[:121]
-    assert (len(at), len(over)) == (120, 121)
-    note = "\nSorry, it was not on the front page today."
-    assert is_remark(at + note) is False, f"{header} in a first line of exactly 120 characters is a header"
-    assert is_remark(over + note) is True, f"{header} in a first line of 121 characters is not"
-
-
-def test_a_pipe_makes_a_header_whatever_the_length_and_only_on_the_first_line():
-    assert is_remark("x" * 300 + " | Berlin\nSorry, it was not on the front page today.") is False
-    assert is_remark("Sorry, it was not on the front page today.\nAcme | Senior Engineer | Berlin") is True
-
-
-def test_a_short_remark_with_a_role_word_is_read_as_a_header_the_accepted_cost():
-    """A miss costs a row on the page, a wrong drop costs a job: so a short first line with a role word is kept, even when it is a remark."""
-    assert is_remark("Not hiring, I am a developer") is False
-
-
-def test_the_length_cap_still_holds_for_the_front_page_signal():
-    base = "Sorry, it was not on the frontpage."
-    at = base + " " + "x" * (500 - len(base) - 1)
-    assert len(at) == 500 and is_remark(at) is True
-    assert is_remark(at + "x") is False
+def test_only_the_moderators_comment_is_skipped_among_others():
+    comments = [_comment(1, "Acme | Dev | Berlin", "a"), _comment(2, ANNOUNCEMENT, "dang"), _comment(3, "Beta | Ops | Paris", "b")]
+    jobs, _, _, remarks = _jobs_from_thread(STORY, comments)
+    assert ([j.comment_id for j in jobs], remarks) == ([1, 3], 1)
 
 
 # ---- the committed file ----

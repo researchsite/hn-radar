@@ -444,7 +444,7 @@ def is_candidate_profile(text: str) -> bool:
 # row on the page, a wrong drop costs a job): at most REMARK_CHARS characters, no pipe in the first line (a header is a post), a signal, and NO cue of a real job anywhere.
 REMARK_CHARS = 500
 _REMARK_SIGNAL = re.compile(
-    r"\b(?:this|the) thread\b|\bjob (?:market|postings?|posts)\b|\bwho wants to be hired\b|\brecession\b|\b(?:not|dont|don['’]t|no longer)\s+hiring\b|\bfront\s*page\b", re.I
+    r"\b(?:this|the) thread\b|\bjob (?:market|postings?|posts)\b|\bwho wants to be hired\b|\brecession\b|\b(?:not|dont|don['’]t|no longer)\s+hiring\b", re.I
 )
 _JOB_CUE = re.compile(
     r"\bwe(?:['’]re| are)\s+(?:\w+\s+)?(?:hiring|looking|seeking)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:hiring|looking|seeking)\b|"
@@ -455,22 +455,12 @@ _JOB_CUE = re.compile(
 )
 
 
-HEADER_LINE_CHARS = 120  # a first line this short that has a role word or a spaced dash is a header, whatever it says later (issue after #145)
-
-
-def _looks_like_a_header(first_line: str) -> bool:
-    """A pipe, or a short first line with a spaced dash or a role word: "Acme - Senior Backend Engineer - Berlin", "DevOps Engineer". A remark is a sentence, so a long line never is."""
-    if "|" in first_line:
-        return True
-    return len(first_line) <= HEADER_LINE_CHARS and bool(_DASH.search(first_line) or _ROLE.search(first_line))
-
-
 def is_remark(text: str) -> bool:
     """True when the plain-text comment is a remark about the thread, the job market or hiring in general, or says its author is not hiring. See the rules above."""
     text = text.strip()
     if len(text) > REMARK_CHARS:   # an empty text has no signal, so it is never a remark
         return False
-    if _looks_like_a_header(text.split("\n", 1)[0]):
+    if "|" in text.split("\n", 1)[0]:
         return False
     return bool(_REMARK_SIGNAL.search(text)) and not _JOB_CUE.search(text)
 

@@ -117,6 +117,11 @@ def fetch_hiring(
         typer.echo(f"{_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote, j.work_mode)}")
 
 
+# Accounts of Hacker News moderators. They write notes in the thread (about the front page, the rules), never job posts, so a comment by one of them is a remark whatever it says:
+# a rule on the words could not tell their note from a job that mentions the front page (the review of #145 found both holes).
+MODERATOR_ACCOUNTS = frozenset({"dang", "tomhow", "sctb"})
+
+
 def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int, int, int]:
     """The jobs of one thread, each stamped with that thread's month and story id, how many candidate profiles were skipped, how many
     posts with almost no text (issue 115), and how many comments that are remarks and not job posts (issue 135)."""
@@ -124,6 +129,9 @@ def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int
     jobs: list[Job] = []
     skipped = empty = remarks = 0
     for c in comments:
+        if str(c.get("author") or "").lower() in MODERATOR_ACCOUNTS:
+            remarks += 1
+            continue
         job = parse_comment(int(c["id"]), c["text"])
         if is_candidate_profile(job.raw_text):  # a person offering themselves, not a job
             skipped += 1
