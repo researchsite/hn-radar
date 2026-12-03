@@ -57,9 +57,9 @@ try {
     # ---- 1. Fetch the newest thread into a scratch file (the thin-thread rule keeps last month's jobs: fetch-hiring --keep-previous-below) ----
     New-Item -ItemType Directory -Force (Split-Path $newFile) | Out-Null
     $fetch = "uv run hnradar fetch-hiring --out `"$newFile`""
-    $haveKey = (-not [string]::IsNullOrWhiteSpace($env:URLSCAN_API_KEY)) -and -not $SkipLinks   # the link checker strips the key too: a blank one is no key
+    $haveKey = (-not [string]::IsNullOrWhiteSpace($env:URLSCAN_API_KEY)) -and -not $SkipLinks -and -not $DryRun   # the link checker strips the key too: a blank one is no key; a dry run never spends the urlscan quota (a first run on a month takes hours)
     if ($haveKey) { $fetch += " --check-links --allow-unchecked" }
-    else { Write-Log "No link checks this run (no URLSCAN_API_KEY, or -SkipLinks): the links stay unchecked." }
+    else { Write-Log "No link checks this run (no URLSCAN_API_KEY, -SkipLinks or -DryRun): the links stay unchecked." }
     if ((Invoke-Logged $fetch) -ne 0) { Write-Log "fetch-hiring failed: data\jobs.json was not touched."; exit 1 }
 
     # ---- 2. Check the new file against the current one ----
