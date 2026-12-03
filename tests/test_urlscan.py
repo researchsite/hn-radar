@@ -854,15 +854,20 @@ def test_a_short_link_whose_result_never_gets_ready_is_no_result_and_not_cached(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_a_timeout_on_a_short_link_fails_loudly_on_the_submission_and_while_polling(respx_mock, tmp_path):
-    respx_mock.post(SUBMIT).mock(side_effect=httpx.ReadTimeout("slow"))
+def test_a_timeout_on_the_submission_of_a_short_link_fails_loudly_and_polls_nothing(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(side_effect=httpx.ReadTimeout("slow"))
+    result = respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
     with pytest.raises(urlscan.UrlscanError, match="timed out"):
         urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
-    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
-    respx_mock.get(RESULT).mock(side_effect=httpx.ReadTimeout("slow"))
+    assert submit.call_count == 1 and result.call_count == 0 and list(tmp_path.iterdir()) == []
+
+
+def test_a_timeout_while_polling_the_result_of_a_short_link_fails_loudly_and_caches_nothing(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    result = respx_mock.get(RESULT).mock(side_effect=httpx.ReadTimeout("slow"))
     with pytest.raises(urlscan.UrlscanError, match="timed out"):
         urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
-    assert list(tmp_path.iterdir()) == []
+    assert submit.call_count == 1 and result.call_count == 1 and list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("content", [b"not json", b"[]", b'{"nothing": 1}', b'{"uuid": 5}', b'{"uuid": "../../x"}'])
@@ -873,7 +878,7 @@ def test_a_submission_answer_of_the_wrong_shape_for_a_short_link_fails_loudly(re
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("content", [b"<html>", b"", b"not json", b"nan"])
+@pytest.mark.parametrize("content", [b"<html>", b"", b"not json", b'{"verdicts": '])
 def test_a_result_of_a_short_link_that_is_not_json_fails_loudly(respx_mock, tmp_path, content):
     respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
     respx_mock.get(RESULT).mock(return_value=httpx.Response(200, content=content))
@@ -882,12 +887,12 @@ def test_a_result_of_a_short_link_that_is_not_json_fails_loudly(respx_mock, tmp_
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("body", [{}, {"page": {"url": "https://other.example/"}}, {"verdicts": {}}, {"verdicts": {"overall": None}}, [], None])
+@pytest.mark.parametrize("body", [{}, {"page": {"url": "https://other.example/"}}, {"verdicts": {}}, {"verdicts": {"overall": None}}, [], None, float("nan"), 0, "text", True])
 def test_a_result_of_a_short_link_without_a_usable_verdict_is_an_error_never_clean_and_never_cached(respx_mock, tmp_path, body):
     """The landing host does not make a result complete: without a verdict there is no check, whatever page.url says."""
     respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
     respx_mock.get(RESULT).mock(return_value=httpx.Response(200, content=json.dumps(body).encode()))
-    with pytest.raises(urlscan.UrlscanError, match="verdict|no result"):   # a JSON null is "no result"; the others have no usable verdict
+    with pytest.raises(urlscan.UrlscanError, match="verdict|no result"):   # a JSON null is "no result"; the others (NaN included: Python's parser accepts it) have no usable verdict
         urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
     assert list(tmp_path.iterdir()) == []
 
