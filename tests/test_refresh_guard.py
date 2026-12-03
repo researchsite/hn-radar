@@ -32,7 +32,7 @@ def test_an_empty_new_file_fails():
 
 def test_exactly_at_the_ratio_passes_and_one_below_fails():
     assert check_refresh(make(80), make(100))[0] == []  # 80% is the floor
-    assert "loss of more than 20%" in check_refresh(make(79), make(100))[0][0]
+    assert "only 79 of the 100 jobs" in check_refresh(make(79), make(100))[0][0]
 
 
 def test_the_thin_thread_rule_dropping_last_month_is_a_note_not_an_error():
@@ -46,12 +46,38 @@ def test_the_thin_thread_rule_dropping_last_month_is_a_note_not_an_error():
 def test_dropping_last_month_does_not_hide_a_loss_in_the_newest_month():
     current = make(135, "2026-12") + make(223, "2026-11", start=1000)
     problems, _ = check_refresh(make(100, "2026-12"), current)  # 100 of 135 is below the 80% floor
-    assert "100 jobs of month 2026-12 against 135" in problems[0]
+    assert "only 100 of the 135 jobs" in problems[0]
 
 
 def test_keeping_last_month_says_nothing_about_dropping():
     current = make(100, "2026-12") + make(200, "2026-11", start=1000)
     assert check_refresh(make(110, "2026-12") + make(200, "2026-11", start=1000), current) == ([], [])
+
+
+def test_different_posts_with_the_same_count_are_refused():
+    """The count alone passed a fetch that returned other posts: every current job of the month gone."""
+    problems, _ = check_refresh(make(100, start=5000), make(100))
+    assert "only 0 of the 100 jobs" in problems[0]
+
+
+def test_a_job_that_is_a_loss_only_by_identity_counts_at_the_edge():
+    new = make(80) + make(20, start=7000)  # 80 of the current 100 ids kept, 20 new: exactly the floor
+    assert check_refresh(new, make(100))[0] == []
+    new = make(79) + make(21, start=7000)
+    assert check_refresh(new, make(100))[0]
+
+
+def test_a_current_file_without_months_is_still_compared_by_identity():
+    old = make(300, None)
+    problems, notes = check_refresh(make(50, "2026-12"), old)  # 50 jobs cannot replace 300
+    assert "only 50 of the 300 jobs" in problems[0]
+    assert any("no months" in n for n in notes)
+    assert check_refresh(make(300, "2026-12"), old)[0] == []
+
+
+def test_a_first_refresh_with_no_month_is_refused_too():
+    problems, _ = check_refresh(make(60, None), [])
+    assert "no job of the new file has a month" in problems[0]
 
 
 def test_a_new_month_may_have_fewer_jobs_and_says_so():

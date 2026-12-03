@@ -4,8 +4,8 @@
 # Windows PowerShell 5.1.   Try it first:  powershell -File scripts\refresh-data.ps1 -DryRun
 #
 # Schedule it (weekly, Monday 09:00; use /SC DAILY and no /D for every day). Use a DEDICATED clone as -Repo so your own work never blocks it:
-#   schtasks /Create /TN HNRadarRefresh /SC WEEKLY /D MON /ST 09:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\path\to\clone\scripts\refresh-data.ps1"
-# Exit codes: 0 = done or nothing new, 1 = a check or a step failed (read the log), 2 = refused to start (not on main, tracked files changed, another run active).
+#   schtasks /Create /TN HNRadarRefresh /SC WEEKLY /D MON /ST 09:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\path to\clone\scripts\refresh-data.ps1\""   (the inner quotes keep a path with spaces in one piece)
+# Exit codes: 0 = done or nothing new, 1 = a check or a step failed (read the log), 2 = refused to start (not on main, tracked files changed, site\_private missing, another run active).
 param(
     [switch]$DryRun,                      # fetch and check only: no branch, no change to data\jobs.json, no build
     [switch]$SkipLinks,                   # do not check links with urlscan.io even when URLSCAN_API_KEY is set
@@ -49,12 +49,15 @@ try {
     if ($branch -ne "main") { Write-Log "Refusing to start: the checkout is on '$branch', not main. Use a dedicated clone as -Repo."; exit 2 }
     $dirty = & git status --porcelain --untracked-files=no
     if ($dirty) { Write-Log "Refusing to start: tracked files have changes:`r`n$($dirty -join "`r`n")"; exit 2 }
+    # The site builders read site\hn-jobs\data\jobs.json, which only the sync script (git-ignored, kept in site\_private) creates: without it a run would replace data\jobs.json and then fail.
+    $sync = Join-Path $Repo "site\_private\sync-dev-assets.ps1"
+    if (-not (Test-Path $sync)) { Write-Log "Refusing to start: $sync is missing. Copy the site\_private folder from your main checkout into this clone first (it is git-ignored)."; exit 2 }
     if ((Invoke-Logged "git pull --ff-only") -ne 0) { Write-Log "git pull --ff-only failed: stopping."; exit 1 }
 
     # ---- 1. Fetch the newest thread into a scratch file (the thin-thread rule keeps last month's jobs: fetch-hiring --keep-previous-below) ----
     New-Item -ItemType Directory -Force (Split-Path $newFile) | Out-Null
     $fetch = "uv run hnradar fetch-hiring --out `"$newFile`""
-    $haveKey = [bool]$env:URLSCAN_API_KEY -and -not $SkipLinks
+    $haveKey = (-not [string]::IsNullOrWhiteSpace($env:URLSCAN_API_KEY)) -and -not $SkipLinks   # the link checker strips the key too: a blank one is no key
     if ($haveKey) { $fetch += " --check-links --allow-unchecked" }
     else { Write-Log "No link checks this run (no URLSCAN_API_KEY, or -SkipLinks): the links stay unchecked." }
     if ((Invoke-Logged $fetch) -ne 0) { Write-Log "fetch-hiring failed: data\jobs.json was not touched."; exit 1 }
@@ -77,9 +80,7 @@ try {
     Copy-Item $newFile $jobsFile -Force
     Write-Log "data\jobs.json replaced on branch $name (not committed)."
 
-    $steps = @()
-    $sync = Join-Path $Repo "site\_private\sync-dev-assets.ps1"
-    if (Test-Path $sync) { $steps += "powershell -NoProfile -File `"$sync`"" } else { Write-Log "NOTE: site\_private\sync-dev-assets.ps1 is not in this clone: the site's copy of the data was not synced." }
+    $steps = @("powershell -NoProfile -File `"$sync`"")
     $steps += "uv run python site/tools/build_showhn_data.py"
     $ollama = $false
     try { $null = Invoke-WebRequest -Uri "http://localhost:11434/" -UseBasicParsing -TimeoutSec 3; $ollama = $true } catch { }

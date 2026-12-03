@@ -42,3 +42,20 @@ def test_dry_run_leaves_before_the_branch_is_made():
 def test_unchecked_links_are_said_and_pass_the_allow_unchecked_flag_to_the_index():
     assert "build_careers_index.py" in CODE and "--allow-unchecked" in CODE
     assert "links stay unchecked" in CODE
+
+
+def test_the_sync_script_is_checked_before_anything_is_changed():
+    """Review finding: a clone without site/_private got as far as replacing data/jobs.json and then failed in the builders."""
+    assert CODE.index("sync-dev-assets.ps1") < CODE.index("git pull --ff-only") < CODE.index("git switch -c")
+    assert "is missing" in CODE
+
+
+def test_a_blank_api_key_is_no_key():
+    assert "IsNullOrWhiteSpace($env:URLSCAN_API_KEY)" in CODE
+
+
+def test_the_documented_schtasks_command_quotes_the_script_path():
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    for text in (readme, SCRIPT):
+        line = next(l for l in text.splitlines() if "schtasks /Create" in l)
+        assert '-File \\"' in line and 'refresh-data.ps1\\""' in line

@@ -212,10 +212,10 @@ puts the file on a `data/refresh-<date>` branch and builds the site data. It nev
 A failed check leaves `data/jobs.json` untouched, and the log is in `logs/refresh-<time>.log`. Try it with `-DryRun` (fetch and check only), then schedule it in a clone of its own:
 
 ```
-schtasks /Create /TN HNRadarRefresh /SC WEEKLY /D MON /ST 09:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\path\to\clone\scripts\refresh-data.ps1"
+schtasks /Create /TN HNRadarRefresh /SC WEEKLY /D MON /ST 09:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\path to\clone\scripts\refresh-data.ps1\""
 ```
 
-It refuses to start (exit 2) when the checkout is not on `main`, has changed tracked files, or another run is active. Links are checked only when `URLSCAN_API_KEY` is set in the task's environment.
+It refuses to start (exit 2) when the checkout is not on `main`, has changed tracked files, has no `site/_private/sync-dev-assets.ps1` (git-ignored: copy the `site/_private` folder into a fresh clone), or another run is active. Links are checked only when `URLSCAN_API_KEY` is set in the task's environment.
 
 ## Typical session
 

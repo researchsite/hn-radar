@@ -41,26 +41,33 @@ def check_refresh(new: list[Job], current: list[Job], *, min_jobs: int = MIN_JOB
     duplicated = [i for i, n in Counter(j.comment_id for j in new).items() if n > 1]
     if duplicated:
         problems.append(f"{len(duplicated)} comment ids appear more than once (first: {duplicated[0]})")
+    new_month, current_month = newest_month(new), newest_month(current)
+    if new_month is None:  # before the "no current file" return: a first refresh with an unreadable thread title is refused too
+        problems.append("no job of the new file has a month: the thread title was not read")
     if not current:
         notes.append("there is no current file to compare with")
         return problems, notes
 
-    new_month, current_month = newest_month(new), newest_month(current)
-    if new_month is None:
-        problems.append("no job of the new file has a month: the thread title was not read")
-    elif current_month and new_month < current_month:
-        problems.append(f"the new file's newest month {new_month} is older than the current {current_month}: an old thread was fetched")
-    elif current_month and new_month > current_month:
-        notes.append(f"a new month: {current_month} -> {new_month}; the job count is not compared (the old thread may have been dropped on purpose)")
-    else:
-        # Only the newest month is compared: the thin-thread rule (`fetch-hiring --keep-previous-below`) drops last month's jobs on purpose once the newest thread is thick enough.
-        new_now = sum(1 for j in new if j.month == new_month)
-        current_now = sum(1 for j in current if j.month == new_month)
-        if new_now < min_ratio * current_now:
-            problems.append(f"{new_now} jobs of month {new_month} against {current_now} in the current file: a loss of more than {round((1 - min_ratio) * 100)}%")
-        dropped = len(current) - current_now - (len(new) - new_now)
-        if dropped > 0:
-            notes.append(f"{dropped} jobs of earlier months left the file: the newest thread is thick enough on its own")
+    if new_month is not None:
+        if current_month and new_month < current_month:
+            problems.append(f"the new file's newest month {new_month} is older than the current {current_month}: an old thread was fetched")
+        elif current_month and new_month > current_month:
+            notes.append(f"a new month: {current_month} -> {new_month}; the jobs are not compared (the old thread may have been dropped on purpose)")
+        else:
+            # The same month, or a current file made before the month field existed (then every current job is compared). Compared by IDENTITY, not by count: a fetch that returned
+            # different posts would keep the count and lose every job. Only the newest month is compared: the thin-thread rule (`fetch-hiring --keep-previous-below`) drops last
+            # month's jobs on purpose once the newest thread is thick enough.
+            scope = [j for j in current if j.month == new_month] if current_month else current
+            new_ids = {j.comment_id for j in new}
+            kept = sum(1 for j in scope if j.comment_id in new_ids)
+            if not current_month:
+                notes.append("the current file has no months (made before the month field): all its jobs are compared")
+            if scope and kept < min_ratio * len(scope):
+                problems.append(f"only {kept} of the {len(scope)} jobs of the current file{f' (month {new_month})' if current_month else ''} are still in the new file: a loss of more than {round((1 - min_ratio) * 100)}%")
+            if current_month:
+                dropped = (len(current) - len(scope)) - sum(1 for j in new if j.month != new_month)  # jobs of earlier months in the current file minus those still in the new one
+                if dropped > 0:
+                    notes.append(f"{dropped} jobs of earlier months left the file: the newest thread is thick enough on its own")
 
     for label, test in (
         ("no role", lambda j: j.role is None),
