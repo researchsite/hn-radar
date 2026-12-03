@@ -64,6 +64,11 @@ def test_a_remark_about_the_thread_the_market_or_not_hiring_is_not_a_post(text):
         "Acme\nWe are looking for a developer. We know this job market is hard.",
         "Hiring: Backend Engineer at Acme, apply at acme.example/jobs. Saw the job market, so remote only.",
         "Join us at Acme: the job market is hard, our team is small and hiring.",
+        "Acme is seeking backend engineers in Berlin. The job market is difficult.",                  # the real shape the review found
+        "Acme is looking for backend engineers in Berlin. The job market is difficult.",
+        "Globex are hiring a Python developer. Hard job market, so we are flexible.",
+        "Initech is currently hiring in this job market.",
+        "Hooli is now seeking a designer, whatever the job market says.",
         "India",
         "",
         R_MARKET * 2,                                                                              # over the length cap: a long post the parser read badly stays visible
@@ -101,7 +106,7 @@ def test_the_text_is_stripped_before_its_length_is_counted():
     assert is_remark("  \n" + at + "\n  ") is True and is_remark("  \n" + at + "x\n  ") is False
 
 
-@pytest.mark.parametrize("cue", ["we are hiring", "we're hiring", "is hiring", "we're looking", "apply", "salary", "equity", "requirements", "responsibilities", "full-time", "visa", "benefits", "send your CV", "join us", "join our team"])
+@pytest.mark.parametrize("cue", ["we are hiring", "we're hiring", "is hiring", "Acme is seeking", "Acme is looking", "Acme are hiring", "Acme is currently hiring", "Acme is now seeking", "we're looking", "apply", "salary", "equity", "requirements", "responsibilities", "full-time", "visa", "benefits", "send your CV", "join us", "join our team"])
 def test_each_cue_of_a_real_job_keeps_a_post_even_with_a_remark_signal(cue):
     assert is_remark(f"Thinking about this thread: {cue} please.") is False
 
@@ -241,6 +246,28 @@ def test_the_real_post_with_a_pay_term_in_the_second_part_keeps_its_company_unkn
 def test_a_title_with_no_name_after_it_keeps_the_company_unknown_and_still_reads_the_place(header, place):
     job = parse_comment(1, header)
     assert (job.company, job.role, job.location) == ("Unknown", "Backend Engineer", place)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Bonus Labs", "Competitive Edge", "Benefits Inc", "Unpaid Media", "Volunteer Match", "Commission Junction", "Stipend Tech", "Negotiable Ltd", "Brussels Airlines", "Bielefeld Software", "Belgium Telecom"],
+)
+def test_a_real_name_that_contains_a_pay_word_or_a_new_place_is_the_company_in_the_second_part(name):
+    job = parse_comment(1, f"Backend Engineer | {name} | Remote")
+    assert (job.company, job.role) == (name, "Backend Engineer")
+    assert job.location in (None, "Remote")
+
+
+@pytest.mark.parametrize("name", ["Brussels Airlines", "Bielefeld Software", "Belgium Telecom", "Bonus Labs"])
+def test_a_name_that_contains_a_new_place_is_not_a_place(name):
+    job = parse_comment(1, f"Acme | Backend Engineer | {name} | Berlin")
+    assert job.location == "Berlin"
+
+
+@pytest.mark.parametrize("pay", ["Commission", "Commission based", "Commission-based", "Commission only", "Commission-only", "Unpaid", "Volunteer", "Stipend", "Competitive", "Competitive salary", "Competitive pay", "Negotiable", "Bonus", "Benefits", "  commission based. "])
+def test_a_segment_that_is_only_a_pay_term_is_never_the_company(pay):
+    job = parse_comment(1, f"Backend Engineer | {pay} | Berlin")
+    assert (job.company, job.location) == ("Unknown", "Berlin")
 
 
 @pytest.mark.parametrize("header", ["Acme | Backend Engineer | Berlin", "Acme Corp | Senior Developer | Remote", "Globex | Data Scientist | London"])

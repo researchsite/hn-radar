@@ -63,8 +63,10 @@ _CITY_COMMA = re.compile(r"^[A-ZÀ-ÖØ-Þ](?:[^\W\d_]|[.'’ -])*(?:\s*\([^()]*
 _PLACES = re.compile(
     r"\b(?:SF|NYC|LA|London|Berlin|Paris|Toronto|Amsterdam|Boston|Seattle|Austin|"
     r"Zurich|Dublin|Tokyo|Singapore|Sydney|Hong Kong|San Francisco|New York|Bay Area|"
-    r"Europe|EU|US|USA|UK|Canada|Germany|India|Japan|Switzerland|Netherlands|Belgium|Brussels|Bielefeld)\b"
+    r"Europe|EU|US|USA|UK|Canada|Germany|India|Japan|Switzerland|Netherlands)\b"
 )
+# Places that are a place only when they are the WHOLE segment (issue 135): inside a name ("Brussels Airlines") they are not.
+_PLACE_NAME = re.compile(r"\W*(?:Belgium|Brussels|Bielefeld)\W*$")   # used with .match: anchored at the start already
 _URL = re.compile(r"https?://\S+")
 _LEADING_FILLER = re.compile(r"^(?:we['’]re|we are|about|at)\s+", re.I)
 _COMPANY_END = re.compile(r"\s+(?:-|–|—|is hiring|are hiring)(?=\s|$)|[,.:;(]")
@@ -181,10 +183,10 @@ def _extract_work_mode(first_line: str, remote: bool | None) -> str | None:
 
 
 # "Contract, hourly, 10-20 h/week" has the shape of "City, Region" but is a contract term; "Los Angeles Only" is a place; a link is neither (issue 124).
-_NOT_PLACE = re.compile(
-    r"\b(?:full[- ]?time|part[- ]?time|contract(?:or)?|hourly|freelance|intern(?:ship)?|permanent|salary|equity|h/week|hours?"
-    r"|commission|unpaid|volunteer|stipend|competitive|negotiable|bonus|benefits)\b",   # pay terms (issue 135): never a place, never a company
-    re.I,
+_NOT_PLACE = re.compile(r"\b(?:full[- ]?time|part[- ]?time|contract(?:or)?|hourly|freelance|intern(?:ship)?|permanent|salary|equity|h/week|hours?)\b", re.I)
+# A segment that is ONLY a pay term is no company (issue 135): "Commission based". A name that contains one ("Bonus Labs", "Competitive Edge") is a name.
+_PAY_TERM = re.compile(
+    r"\W*(?:commission(?:[- ](?:based|only))?|unpaid|volunteer|stipend|competitive(?:\s+pay)?|negotiable|bonus|benefits)\W*$", re.I   # .match: anchored at the start; "salary" is refused by _NOT_PLACE
 )
 _PLACE_ONLY = re.compile(r"^(?:(?-i:[A-Z])[\w.'’-]*\s+){1,3}Only$")
 
@@ -194,7 +196,7 @@ def _is_place(segment: str) -> bool:
         return False
     city_comma = _CITY_COMMA.match(segment) and not _NOT_PLACE.search(segment)
     place_only = _PLACE_ONLY.match(segment) and not _ROLE.search(segment) and not _NOT_PLACE.search(segment)
-    return bool(city_comma or _PLACES.search(segment) or place_only)
+    return bool(city_comma or _PLACES.search(segment) or place_only or _PLACE_NAME.match(segment))
 
 
 # A "company" that is really a job title: "DevOps Engineer", "Head of Global GTM + Regional Sales Partners" (issue 77). At least two
@@ -430,7 +432,8 @@ _REMARK_SIGNAL = re.compile(
     r"\b(?:this|the) thread\b|\bjob (?:market|postings?|posts)\b|\bwho wants to be hired\b|\brecession\b|\b(?:not|dont|don['’]t|no longer)\s+hiring\b", re.I
 )
 _JOB_CUE = re.compile(
-    r"\bwe(?:['’]re| are)\s+(?:\w+\s+)?(?:hiring|looking|seeking)\b|\bis hiring\b|\b(?:apply|salary|equity|requirements|responsibilities|visa|benefits)\b|"
+    r"\bwe(?:['’]re| are)\s+(?:\w+\s+)?(?:hiring|looking|seeking)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:hiring|looking|seeking)\b|"
+    r"\b(?:apply|salary|equity|requirements|responsibilities|visa|benefits)\b|"
     r"\bfull[- ]?time\b|\bsend (?:your |us your )?(?:cv|resume)\b|\bjoin (?:us|our)\b",
     re.I,
 )
@@ -468,7 +471,7 @@ def _plausible_company(name: str) -> bool:
     return (
         name != "Unknown" and len(name.split()) <= 5 and name[:1].isupper() and _is_a_company_name(name) and not _is_place(name)
         and not _is_title_only(name) and not _NOT_PLACE.search(name) and not _LOCATION_KEYWORD.search(name)
-        and not _NOT_A_NAME.match(name) and not _STACK_RE.search(name) and name.lower() != "go"
+        and not _NOT_A_NAME.match(name) and not _PAY_TERM.match(name) and not _STACK_RE.search(name) and name.lower() != "go"
     )
 
 
