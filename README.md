@@ -107,7 +107,7 @@ Each job gets `link_check`: `status` is `clean`, `suspicious`, `malicious` or `u
 the link it names: if a job's link has changed (or it has none), its saved check is dropped, even when the new check fails. **`clean` means "no known reports"
 on the day of the check, not that a page is safe**: a page can turn bad later, so a result is reused for only 14 days. The status is read from urlscan's overall verdict;
 its machine-learning-only flag is not a finding. `unknown` is a normal answer and carries a reason: a link shortener (`bit.ly`, `youtu.be`) is not sent, because its
-destination is hidden behind a redirect that we never follow, and urlscan has no verdict for some pages. A rejected key, or a rate limit that outlasts the waiting described above, stops the run (the links already
+destination is hidden behind a redirect that we never follow, urlscan has no verdict for some pages, and urlscan sometimes removes a scan (HTTP 410, `urlscan.io removed this scan`): that is a final answer, kept for the 14 days like any other, so the link is not sent again and the run does not fail. A rejected key, or a rate limit that outlasts the waiting described above, stops the run (the links already
 checked are kept and cached); a link that fails is named and the others go on; neither is ever recorded as `clean`. Exit code 1 when any link failed or the run stopped.
 **Ctrl-C** is safe: the links not started are cancelled and never sent, the checks already running (at most `--workers`) finish, what was checked is saved, and the exit code is 130.
 Run the command again to go on, because the links already checked come from the cache.

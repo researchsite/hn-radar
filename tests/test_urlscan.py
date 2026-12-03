@@ -584,3 +584,98 @@ def test_a_resumed_scan_that_is_still_not_ready_is_polled_and_one_that_never_is_
     respx_mock.get(RESULT).mock(return_value=httpx.Response(404, json={}))
     with pytest.raises(urlscan.UrlscanError, match="no result"):
         urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=UUID, **NO_WAIT)
+
+
+# ---- a scan urlscan removed (HTTP 410) is an answer, not a failure (issue 134) ----
+
+REMOVED = "urlscan.io removed this scan (HTTP 410)"
+REFUSED_410 = "urlscan.io would not scan this link (HTTP 410)"
+
+
+def test_a_result_that_urlscan_removed_is_unknown_with_a_fixed_reason_and_no_report(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(410, json={"message": "Gone", "status": 410}))
+    check = urlscan.check_link("https://acme.example/jobs/1", cache_dir=tmp_path, **NO_WAIT)
+    assert (check.status, check.reason, check.report_url) == ("unknown", REMOVED, None)
+    assert check.link == "https://acme.example/jobs/1" and check.source == "urlscan"
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(410),
+        httpx.Response(410, text="<html>gone</html>"),
+        httpx.Response(410, content=bytes([255, 254]) + b" not json"),
+        httpx.Response(410, json={"message": "<script>alert(1)</script> " + "x" * 5000}),
+        httpx.Response(410, json=["a", "list"]),
+        httpx.Response(410, json=None),
+    ],
+)
+def test_the_reason_of_a_removed_scan_is_our_own_text_whatever_the_body_says(respx_mock, tmp_path, response):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=response)
+    assert urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT).reason == REMOVED
+
+
+def test_a_removed_scan_is_cached_so_the_link_is_not_sent_again(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    result = respx_mock.get(RESULT).mock(return_value=httpx.Response(410))
+    first = urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    second = urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert first == second and submit.call_count == 1 and result.call_count == 1
+
+
+def test_a_removed_scan_is_sent_again_after_the_cache_lifetime(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(410))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    (cached,) = tmp_path.iterdir()
+    old = time.time() - urlscan.LINK_TTL - 1
+    os.utime(cached, (old, old))
+    urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 2
+
+
+def test_a_removed_scan_after_some_not_ready_answers_is_still_unknown(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    answers = iter([httpx.Response(404, json={}), httpx.Response(404, json={}), httpx.Response(410)])
+    respx_mock.get(RESULT).mock(side_effect=lambda request: next(answers))
+    assert urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT).reason == REMOVED
+
+
+def test_a_resumed_scan_that_was_removed_is_unknown_and_nothing_is_submitted(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(410))
+    check = urlscan.check_link("https://acme.example/", cache_dir=tmp_path, resume=UUID, **NO_WAIT)
+    assert check.reason == REMOVED and check.report_url is None and submit.call_count == 0 and len(list(tmp_path.iterdir())) == 1
+
+
+def test_a_submission_answered_with_410_is_unknown_cached_and_never_polled(respx_mock, tmp_path):
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(410, json={"message": "Gone"}))
+    result = respx_mock.get(RESULT).mock(return_value=httpx.Response(200, json=verdicts()))
+    first = urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    second = urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert (first.status, first.reason, first.report_url) == ("unknown", REFUSED_410, None) and first == second
+    assert submit.call_count == 1 and result.call_count == 0
+
+
+@pytest.mark.parametrize("status", [401, 403, 409, 411, 500, 502, 503])
+def test_every_other_error_on_a_result_is_still_a_named_failure_and_never_cached(respx_mock, tmp_path, status):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(status, json={}))
+    with pytest.raises(urlscan.UrlscanError):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("status", [401, 403, 409, 500, 503])
+def test_every_other_error_on_a_submission_is_still_a_named_failure_and_never_cached(respx_mock, tmp_path, status):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(status, json={}))
+    with pytest.raises(urlscan.UrlscanError):
+        urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_not_ready_answer_is_still_polled_and_is_not_a_removed_scan(respx_mock, tmp_path):
+    scan_ok(respx_mock, pending=2)
+    assert urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT).status == "clean"

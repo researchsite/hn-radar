@@ -269,6 +269,10 @@ def check_link(
             submitted = _request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
             if submitted.status_code == 400:  # urlscan will not scan this link (unresolvable host, blocked): a plain answer, not a failure
                 return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"urlscan would not scan this link: {_message(submitted)}")
+            if submitted.status_code == 410:  # gone for good: asking again gives the same answer, so it is an answer (kept like any other), not a failure
+                gone = LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason="urlscan.io would not scan this link (HTTP 410)")
+                _write_cache(cache_file, gone)
+                return gone
             _fail_on(submitted)
             body = _json(submitted)
             uuid = body.get("uuid") if isinstance(body, dict) else None
@@ -290,6 +294,10 @@ def check_link(
                     wait=int(wait) if wait.isdigit() else None,
                     uuid=uuid,
                 )
+            if polled.status_code == 410:  # urlscan removed this scan (a deletion or a takedown): the same answer every time, so it is kept and the link is not sent again
+                removed = LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason="urlscan.io removed this scan (HTTP 410)")
+                _write_cache(cache_file, removed)
+                return removed
             _fail_on(polled)
             result = _json(polled)
             break
