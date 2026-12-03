@@ -76,6 +76,7 @@
     }
     row('Original', H.extLink(H.hnItemUrl(j.id), 'HN comment ' + j.id, 'HN comment ' + j.id));
     row('Job link', j.url ? H.extLink(j.url.href, j.url.host, 'Job link ' + j.url.host) : el('span', { className: 'rw-hn-muted' }, 'no link in the post'));
+    if (j.linkCheck) row('Link check', H.linkBadge(j.linkCheck, true));   // issue 129
     row('Job explorer', el('a', { className: 'rw-hn-link', href: './index.html#c' + j.id }, 'Open this post in the explorer'));
     s.appendChild(dl);
     // closed is evidence, not status: only said when the poster's own reply is cited
@@ -224,7 +225,7 @@
       remote: j.remote === true ? true : j.remote === false ? false : null,
       workMode: j.work_mode === 'hybrid' ? 'hybrid' : null,
       month: H.monthOf(j), threadId: H.threadOf(j),
-      stack: (Array.isArray(j.stack) ? j.stack : []).map(clean).filter(Boolean), url: H.safeUrl(j.url), text: H.cleanBlock(j.raw_text),
+      stack: (Array.isArray(j.stack) ? j.stack : []).map(clean).filter(Boolean), url: H.safeUrl(j.url), linkCheck: H.linkCheckInfo(j.link_check, j.url), text: H.cleanBlock(j.raw_text),
       closed: j.closed === true, closedId: j.closed_comment_id };
   }
   function show(title, text, action) { var st = $('co-state'); H.state(st, title, text, action); $('co-out').hidden = true; }

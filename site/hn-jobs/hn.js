@@ -188,15 +188,16 @@
     var m = validMonth(f && f.month);
     if (m) out.push({ kind: 'month', value: m, label: monthLabel(m), full: monthLabel(m) });
     if (f && f.link === true) out.push({ kind: 'link', value: '1', label: 'Has a job link', full: 'Has a job link' });
+    if (f && f.hideReported === true) out.push({ kind: 'reported', value: '1', label: 'Hide links with reports', full: 'Hide links with reports' });
     var picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
     Object.keys(picked).forEach(function (k) { var name = clean(picked[k]); if (name) out.push({ kind: 'stack', value: k, label: name, full: name }); });
     return out;
   }
 
   // The filters without one chip's filter (issue 118): the same state, nothing else touched. `chip` is {kind, value} as filterChips makes it; a chip of an
-  // unknown kind, or a technology that is not picked, removes nothing. The arguments are not changed. Returns {f: {q, remote, month, link}, stacks}.
+  // unknown kind, or a technology that is not picked, removes nothing. The arguments are not changed. Returns {f: {q, remote, month, link, hideReported}, stacks}.
   function withoutFilter(f, stacks, chip) {
-    var next = { q: f && typeof f.q === 'string' ? f.q : '', remote: f && f.remote ? f.remote : 'all', month: f && f.month ? f.month : 'all', link: !!(f && f.link === true) };
+    var next = { q: f && typeof f.q === 'string' ? f.q : '', remote: f && f.remote ? f.remote : 'all', month: f && f.month ? f.month : 'all', link: !!(f && f.link === true), hideReported: !!(f && f.hideReported === true) };
     var kept = {}, picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
     Object.keys(picked).forEach(function (k) { kept[k] = picked[k]; });
     var kind = chip && chip.kind;
@@ -204,8 +205,93 @@
     else if (kind === 'remote') next.remote = 'all';
     else if (kind === 'month') next.month = 'all';
     else if (kind === 'link') next.link = false;
+    else if (kind === 'reported') next.hideReported = false;
     else if (kind === 'stack' && Object.prototype.hasOwnProperty.call(kept, chip.value)) delete kept[chip.value];
     return { f: next, stacks: kept };
+  }
+
+  // ---- the link check (issue 129): what the page may say about a job's `link_check` ----
+  // The data is untrusted: the words on the page are ours, never the data's. The status must be one of four; the evidence link must be a urlscan.io result
+  // page; the reason of an `unknown` is never shown (our own sentence for the reasons we know, a generic one for any other); and a check whose link is not
+  // this job's link (another host or path) is ignored, as the Python side drops such a check. Nothing here says a link is safe: "no known reports" is not that.
+  var LINK_STATUS = {
+    clean: { label: 'Link: no known reports', tone: 'ok' },
+    suspicious: { label: 'Link reported: suspicious', tone: 'warn' },
+    malicious: { label: 'Link reported: malicious', tone: 'bad' },
+    unknown: { label: 'Link not checked', tone: 'muted' }
+  };
+  var REPORT_URL = /^https:\/\/urlscan\.io\/result\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/$/;
+  var SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var UNKNOWN_WHY = [
+    [/link shortener/i, 'it is a link shortener, and its destination is not checked'],
+    [/scan prevented/i, 'urlscan.io does not scan this site'],
+    [/no verdict/i, 'urlscan.io has no verdict for this page']
+  ];
+  function sameLink(a, b) {   // host (without www) and path (without a trailing slash); the query and the fragment do not count
+    var x = new URL(a.href), y = new URL(b.href);
+    var path = function (u) { return u.pathname.replace(/\/+$/, '') || '/'; };
+    return x.hostname.replace(/^www\./, '') === y.hostname.replace(/^www\./, '') && path(x) === path(y);
+  }
+  function dateLabel(raw) {   // "2 Dec 2026", in UTC; '' when it is not an ISO date
+    if (typeof raw !== 'string' || raw.length > 40 || !/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(raw)) return '';
+    var t = Date.parse(raw);
+    if (isNaN(t)) return '';
+    var d = new Date(t);
+    return d.getUTCDate() + ' ' + SHORT_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+  }
+  function linkCheckInfo(raw, jobUrl) {
+    if (!raw || typeof raw !== 'object') return null;   // an array has no string `status`, so the next test refuses it too
+    var def = typeof raw.status === 'string' && Object.prototype.hasOwnProperty.call(LINK_STATUS, raw.status) ? LINK_STATUS[raw.status] : null;
+    if (!def) return null;
+    var job = safeUrl(jobUrl), checked = safeUrl(raw.link);
+    if (!job || !checked || !sameLink(job, checked)) return null;
+    var on = dateLabel(raw.checked_at);
+    var report = typeof raw.report_url === 'string' && REPORT_URL.test(raw.report_url) ? raw.report_url : '';
+    var detail;
+    if (raw.status === 'unknown') {
+      var why = typeof raw.reason === 'string' ? UNKNOWN_WHY.filter(function (w) { return w[0].test(raw.reason); })[0] : null;
+      detail = why ? 'Not checked: ' + why[1] + '.' : 'This link could not be checked by urlscan.io.';
+    } else if (raw.status === 'clean') {
+      detail = 'urlscan.io checked this link' + (on ? ' on ' + on : '') + ' and has no reports about it. That is not a guarantee: a page can change, and a service that has seen nothing says nothing. It is about the link only, not the company or the job.';
+    } else {
+      detail = 'urlscan.io reports this link as ' + raw.status + (on ? ' (checked ' + on + ')' : '') + '. Open the report before you click.';
+    }
+    return { status: raw.status, label: def.label, tone: def.tone, checkedOn: on, reportUrl: report, detail: detail };
+  }
+  function isReported(info) { return !!info && typeof info === 'object' && (info.status === 'suspicious' || info.status === 'malicious'); }
+  // The counts for the Insights line over raw jobs; null when no job has a usable check, so the page then says nothing.
+  function summarizeLinkChecks(list) {
+    if (!Array.isArray(list)) return null;
+    var s = { links: 0, checked: 0, clean: 0, reported: 0, notChecked: 0 }, any = false;
+    list.forEach(function (j) {
+      if (!j || typeof j !== 'object' || !safeUrl(j.url)) return;
+      s.links++;
+      var info = linkCheckInfo(j.link_check, j.url);
+      if (info) any = true;
+      if (info && info.status !== 'unknown') { s.checked++; if (info.status === 'clean') s.clean++; else s.reported++; } else s.notChecked++;
+    });
+    return any ? s : null;
+  }
+  function linkChecksText(s) {
+    if (!s) return '';
+    return 'Link checks: ' + s.checked + ' of ' + s.links + ' ' + (s.links === 1 ? 'link' : 'links') + ' checked by urlscan.io, ' + s.reported + ' with reports, ' + s.notChecked + ' not checked.';
+  }
+
+  // The badge for a job's link check: the label (always from our own table, never from the object), a glyph that screen readers skip, the sentence as a tooltip,
+  // and, when it is a urlscan result page, the badge itself is the external link to the report. `full` adds the sentence under the badge. Text nodes only.
+  var LINK_GLYPH = { ok: '✓', warn: '⚠', bad: '✕', muted: '–' };
+  function linkBadge(info, full) {
+    if (!info || typeof info !== 'object' || typeof info.status !== 'string' || !Object.prototype.hasOwnProperty.call(LINK_STATUS, info.status)) return null;
+    var def = LINK_STATUS[info.status];
+    var detail = typeof info.detail === 'string' ? info.detail.slice(0, 300) : '';
+    var kids = [el('span', { 'aria-hidden': 'true' }, LINK_GLYPH[def.tone] + ' '), def.label], cls = 'rw-hn-badge rw-hn-badge--' + def.tone, badge;
+    if (typeof info.reportUrl === 'string' && REPORT_URL.test(info.reportUrl)) {   // the badge is itself the link to the evidence: one thing to click, not two
+      badge = extLink(info.reportUrl, kids, def.label + ', urlscan.io report');
+      badge.className = cls + ' rw-hn-badge--link'; badge.setAttribute('title', detail);
+    } else badge = el('span', { className: cls, title: detail }, kids);
+    var box = el('span', { className: 'rw-hn-linkcheck' }, badge);
+    if (full && detail) box.appendChild(el('span', { className: 'rw-hn-small rw-hn-muted rw-hn-linkcheck-note' }, detail));
+    return box;
   }
 
   // The page switcher shown on every page. current = file name of this page.
@@ -222,5 +308,6 @@
 
   window.HN = { paths: PATHS, search: search, clean: clean, cleanBlock: cleanBlock, hnItemUrl: hnItemUrl, safeUrl: safeUrl, el: el, extLink: extLink,
     citations: citations, state: state, loadJSON: loadJSON, jobsList: jobsList, remoteKey: remoteKey, remoteLabel: remoteLabel, pages: pages,
-    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips, withoutFilter: withoutFilter };
+    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips, withoutFilter: withoutFilter,
+    linkCheckInfo: linkCheckInfo, isReported: isReported, summarizeLinkChecks: summarizeLinkChecks, linkChecksText: linkChecksText, linkBadge: linkBadge };
 })();

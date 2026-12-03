@@ -94,6 +94,8 @@
       tiles.appendChild(el('li', { className: 'rw-hn-stat' }, [el('b', {}, String(t[0])), el('span', {}, t[1])]));
     });
     out.appendChild(tiles);
+    var linkChecks = H.linkChecksText(H.summarizeLinkChecks(jobs));   // issue 129: said only when the file has link checks; nothing otherwise
+    if (linkChecks) out.appendChild(el('p', { className: 'rw-hn-muted rw-hn-small' }, linkChecks + ' "Link: no known reports" means urlscan.io found nothing about that link on that day; it is not a guarantee, and it says nothing about the company or the job.'));
     var months = H.monthsIn(jobs);   // which threads these numbers come from (issue 112); a file without months says nothing
     if (months.length) {
       var withMonth = jobs.filter(function (j) { return H.monthOf(j); }).length, where = 'the ' + H.monthsText(months) + (months.length === 1 ? ' thread.' : ' threads.');

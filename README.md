@@ -214,7 +214,7 @@ uv run hnradar match octocat
 
 ```
 uv run pytest
-node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js site/tests/hn.test.js     # the site's JavaScript (pytest also runs it when node is installed)
+node --test site/tests/hn-ai.test.js site/tests/hn-draft.test.js site/tests/hn-fit.test.js site/tests/hn-github.test.js site/tests/hn-linkcheck.test.js site/tests/hn.test.js     # the site's JavaScript (pytest also runs it when node is installed)
 ```
 
 Node 20+ is needed for the `node` line. With Node installed, `uv run pytest` reports 1 skipped test on Windows: a file-permission check that does not apply there. Without Node, the JavaScript tests are skipped as well.

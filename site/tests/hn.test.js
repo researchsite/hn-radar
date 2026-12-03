@@ -187,15 +187,16 @@ test('filterChips: a long search keeps its whole text in `full` (the accessible 
 
 // ---- removing one chip leaves every other filter applied (issue 118) ----
 
-const everything = { q: 'berlin', remote: 'yes', month: '2026-11', link: true };
+const everything = { q: 'berlin', remote: 'yes', month: '2026-11', link: true, hideReported: true };   // every filter on (issue 129 added the last)
 const picked = { rust: 'Rust', python: 'Python', go: 'Go' };
 const apply = (chip, f = everything, stacks = picked) => plain(H.withoutFilter(f, stacks, chip));
 
 test('withoutFilter: each kind clears only its own filter', () => {
-  assert.deepEqual(apply({ kind: 'q', value: 'berlin' }), { f: { q: '', remote: 'yes', month: '2026-11', link: true }, stacks: picked });
-  assert.deepEqual(apply({ kind: 'remote', value: 'yes' }), { f: { q: 'berlin', remote: 'all', month: '2026-11', link: true }, stacks: picked });
-  assert.deepEqual(apply({ kind: 'month', value: '2026-11' }), { f: { q: 'berlin', remote: 'yes', month: 'all', link: true }, stacks: picked });
-  assert.deepEqual(apply({ kind: 'link', value: '1' }), { f: { q: 'berlin', remote: 'yes', month: '2026-11', link: false }, stacks: picked });
+  assert.deepEqual(apply({ kind: 'q', value: 'berlin' }), { f: { q: '', remote: 'yes', month: '2026-11', link: true, hideReported: true }, stacks: picked });
+  assert.deepEqual(apply({ kind: 'remote', value: 'yes' }), { f: { q: 'berlin', remote: 'all', month: '2026-11', link: true, hideReported: true }, stacks: picked });
+  assert.deepEqual(apply({ kind: 'month', value: '2026-11' }), { f: { q: 'berlin', remote: 'yes', month: 'all', link: true, hideReported: true }, stacks: picked });
+  assert.deepEqual(apply({ kind: 'link', value: '1' }), { f: { q: 'berlin', remote: 'yes', month: '2026-11', link: false, hideReported: true }, stacks: picked });
+  assert.deepEqual(apply({ kind: 'reported', value: '1' }), { f: { q: 'berlin', remote: 'yes', month: '2026-11', link: true, hideReported: false }, stacks: picked });
 });
 
 test('withoutFilter: removing one technology leaves the others, in the order they were picked', () => {
@@ -212,7 +213,7 @@ test('withoutFilter: removing every chip in turn ends with no filter, and no ste
     state = plain(H.withoutFilter(state.f, state.stacks, chip));
     seen.push(plain(H.filterChips(state.f, state.stacks)).length);
   }
-  assert.deepEqual(seen, [6, 5, 4, 3, 2, 1, 0]);   // 7 chips in all: one fewer after each removal
+  assert.deepEqual(seen, [7, 6, 5, 4, 3, 2, 1, 0]);   // 8 chips in all: one fewer after each removal
   assert.deepEqual(plain(H.filterChips(state.f, state.stacks)), []);
 });
 
@@ -233,8 +234,8 @@ test('withoutFilter: the arguments are not changed, and odd arguments give an em
   H.withoutFilter(f, stacks, { kind: 'q', value: 'berlin' });
   assert.deepEqual(plain(f), everything);
   assert.deepEqual(plain(stacks), picked);
-  assert.deepEqual(plain(H.withoutFilter(null, null, { kind: 'q' })), { f: { q: '', remote: 'all', month: 'all', link: false }, stacks: {} });
-  assert.deepEqual(plain(H.withoutFilter(undefined, ['Python'], { kind: 'link' })), { f: { q: '', remote: 'all', month: 'all', link: false }, stacks: {} });
+  assert.deepEqual(plain(H.withoutFilter(null, null, { kind: 'q' })), { f: { q: '', remote: 'all', month: 'all', link: false, hideReported: false }, stacks: {} });
+  assert.deepEqual(plain(H.withoutFilter(undefined, ['Python'], { kind: 'link' })), { f: { q: '', remote: 'all', month: 'all', link: false, hideReported: false }, stacks: {} });
 });
 
 test('withoutFilter: a link that is not exactly true is no filter, as filterChips sees it', () => {
