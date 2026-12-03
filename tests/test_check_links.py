@@ -657,3 +657,18 @@ def test_a_cancelled_check_counts_as_not_run_and_not_as_a_failure():
 
     report = check_jobs([job(1)], check, workers=1)
     assert report.not_run == 1 and report.failed == {} and report.stopped is None
+
+
+def test_a_removed_scan_does_not_make_the_run_fail_and_the_job_gets_an_unknown_check(respx_mock, tmp_path, monkeypatch):
+    """Issue 134: urlscan answers 410 for a scan it removed. That is an answer: the exit code is 0 and the link is not sent again by the next run."""
+    monkeypatch.setattr(urlscan, "DEFAULT_CACHE_DIR", tmp_path / "cache")
+    file = tmp_path / "jobs.json"
+    file.write_text(json.dumps([job(1).model_dump(mode="json")]), encoding="utf-8")
+    submit = respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(410))
+    result = run("--jobs", str(file))
+    assert result.exit_code == 0, result.output
+    (saved,) = json.loads(file.read_text(encoding="utf-8"))
+    assert saved["link_check"]["status"] == "unknown" and saved["link_check"]["reason"] == "urlscan.io removed this scan (HTTP 410)"
+    assert saved["link_check"]["report_url"] is None
+    assert run("--jobs", str(file)).exit_code == 0 and submit.call_count == 1
