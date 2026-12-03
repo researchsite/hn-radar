@@ -102,7 +102,8 @@ would overwrite the full committed file.
     comment or GitHub profile (company, role, location, technologies, the post text, links, comment
     text, repository names) must be written to a page with `textContent`, `createTextNode` or an
     escaping helper (`H.el` does); never with `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
-    `document.write`, `eval`, `new Function`, `srcdoc`, or a string that is then parsed as HTML. A link
+    `document.write`, `eval`, `new Function`, `srcdoc`, or a string that is then parsed as HTML or run as
+    code (`Function(...)`, a string given to `setTimeout` or `setInterval`). A link
     target taken from data is used only after `H.safeUrl` or `H.hnItemUrl` accepts it (only `http:` and
     `https:`; never `javascript:`, `data:` or `vbscript:`), and no `on*` attribute or `style` text is
     built from post data. Markup the site writes itself (an icon, a fixed template, a fixed sentence) is
