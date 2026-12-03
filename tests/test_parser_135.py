@@ -141,10 +141,38 @@ def test_other_ways_a_person_offers_themselves_are_candidate_profiles(text):
         "Immediate start | Backend Engineer | Berlin",                                           # not "immediate joiner"
         "Acme | Dev | Berlin\nOpen to work with us? We're hiring.",
         "Backend Engineer, 5 years experience required\nLooking for roles to fill",
+        "Acme is looking for senior engineering roles\nEmail: jobs@acme.example",                  # the review's own example: an employer, with an e-mail line
+        "Acme is looking for senior engineering roles\nMy Resume: example.com/cv",                   # "is looking" is a hiring cue even beside a resume line
+        "Globex are seeking engineering roles to fill, 8 years of growth\nMy CV: example.com",
+        "Initech is currently looking for open roles\nResume: example.com",
+        "Hooli is now seeking jobs board engineers\nMy Resume: example.com",
+        "Looking for senior engineering roles, 5 years, contact below\nEmail: jobs@acme.example",  # an e-mail line alone is not a resume line
+        "Looking for senior engineering roles\nLinkedIn: example.com/in/x\nContact info: x@y.example",
     ],
 )
 def test_a_post_that_is_a_job_is_not_taken_for_a_candidate(text):
     assert is_candidate_profile(text) is False
+
+
+@pytest.mark.parametrize("line", ["Resume: example.com", "My Resume: example.com", "CV: example.com", "My CV: example.com", "R\u00e9sum\u00e9: example.com", "Resume (PDF): example.com"])
+def test_only_a_resume_or_cv_line_is_the_second_signal_of_a_person(line):
+    assert is_candidate_profile("Senior Python Developer, looking for remote roles\n" + line) is True
+
+
+def test_a_line_that_only_starts_with_cv_or_resume_is_not_a_resume_line():
+    assert is_candidate_profile("Senior Python Developer, looking for remote roles\nCV writing tips for developers") is False
+    assert is_candidate_profile("Senior Python Developer, looking for remote roles\nResume builders are everywhere") is False
+
+
+@pytest.mark.parametrize(
+    "employer",
+    ["Acme is looking for engineers", "Acme are looking for engineers", "Acme is seeking engineers", "Acme are seeking engineers", "Acme is currently looking for engineers",
+     "Acme is currently seeking engineers", "Acme is now looking for engineers", "Acme are now seeking engineers"],
+)
+def test_each_way_an_employer_says_it_is_looking_stops_a_post_from_being_a_candidate(employer):
+    """The candidate phrase ("looking for roles") and a resume line are both there: only the employer cue can keep the post."""
+    assert is_candidate_profile(f"{employer}, looking for roles in Berlin\nMy Resume: example.com") is False
+    assert is_candidate_profile("Dev, looking for roles in Berlin\nMy Resume: example.com") is True   # the same line without the employer is a candidate
 
 
 def test_the_plural_keeps_a_company_that_has_years_in_business_and_wants_a_job_board_developer_out_of_the_candidates():
@@ -165,7 +193,10 @@ def test_a_post_that_starts_with_a_field_label_takes_its_company_from_the_text()
     assert job.company == "Artefact"
 
 
-@pytest.mark.parametrize("label", ["Location", "Remote", "Technologies", "Technology", "Salary", "Visa", "Position", "Role", "Company", "Stack", "Tech stack"])
+@pytest.mark.parametrize(
+    "label",
+    ["Location", "Remote", "Technologies", "Technology", "Salary", "Visa", "Position", "Role", "Company", "Stack", "Tech stack", "Email", "E-mail", "Phone", "Website", "URL", "Link", "LinkedIn", "Resume", "R\u00e9sum\u00e9", "CV"],
+)
 def test_each_label_is_refused_as_a_company_and_the_text_names_it(label):
     assert parse_comment(1, f"{label}: Berlin<p>Globex is hiring a Python developer.").company == "Globex"
 
@@ -270,6 +301,12 @@ def test_a_segment_that_is_only_a_pay_term_is_never_the_company(pay):
     assert (job.company, job.location) == ("Unknown", "Berlin")
 
 
+@pytest.mark.parametrize("label", ["Email", "E-mail", "email", "Phone", "Website", "URL", "Link", "LinkedIn", "Resume", "CV", "Contact", "Apply", "Location", "Remote", "Salary", "Visa"])
+def test_a_field_label_in_the_second_part_is_never_the_company(label):
+    job = parse_comment(1, f"Software Engineer | {label} | Berlin")
+    assert (job.company, job.role, job.location) == ("Unknown", "Software Engineer", "Berlin")
+
+
 @pytest.mark.parametrize("header", ["Acme | Backend Engineer | Berlin", "Acme Corp | Senior Developer | Remote", "Globex | Data Scientist | London"])
 def test_a_header_that_starts_with_the_company_is_read_as_before(header):
     assert parse_comment(1, header).company == header.split(" | ")[0]
@@ -322,6 +359,16 @@ def test_a_place_with_a_letter_outside_ascii_or_a_new_country_is_read(place):
 def test_what_is_not_a_place_is_still_not_one(segment):
     job = parse_comment(1, f"Acme | Backend Engineer | {segment}")
     assert job.location in (None, segment) and not job.location == "Contract, hourly, 10-20 h/week"
+
+
+@pytest.mark.parametrize(
+    "pay",
+    ["Competitive pay (base), Bonus", "Commission (variable), Berlin", "Unpaid (for now), Equity", "Stipend (monthly), Housing", "Negotiable (DOE), Equity", "Bonus (yearly), Salary", "Benefits (full), Equity",
+     "Volunteer (part), Remote", "  competitive pay (base), Bonus", "Unpaid (for now), Housing", "Negotiable (DOE), Housing", "Bonus (yearly), Housing", "Benefits (full), Housing",
+     "Commission (variable), Housing", "Stipend (monthly), Housing", "Competitive (base), Housing", "Volunteer (part), Housing"],
+)
+def test_a_pay_description_with_a_parenthesis_is_never_the_place(pay):
+    assert parse_comment(1, f"Acme | Backend Engineer | {pay} | Berlin").location == "Berlin"
 
 
 def test_a_segment_with_a_digit_after_the_comma_is_not_a_place_so_a_real_place_after_it_wins():

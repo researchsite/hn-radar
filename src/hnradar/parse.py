@@ -191,8 +191,11 @@ _PAY_TERM = re.compile(
 _PLACE_ONLY = re.compile(r"^(?:(?-i:[A-Z])[\w.'’-]*\s+){1,3}Only$")
 
 
+_PAY_START = re.compile(r"^\W*(?:commission|unpaid|volunteer|stipend|competitive|negotiable|bonus|benefits)\b", re.I)
+
+
 def _is_place(segment: str) -> bool:
-    if _URL.search(segment) or extract_stack(segment):
+    if _URL.search(segment) or extract_stack(segment) or _PAY_START.match(segment):   # "Competitive pay (base), Bonus" has the shape of "City (note), Region" and is no place
         return False
     city_comma = _CITY_COMMA.match(segment) and not _NOT_PLACE.search(segment)
     place_only = _PLACE_ONLY.match(segment) and not _ROLE.search(segment) and not _NOT_PLACE.search(segment)
@@ -292,7 +295,7 @@ _HIRING_AT = re.compile(r"^hiring\s+(?:for\s+)?.+?\s+at\s+(?P<company>[A-Z][\w&.
 # A field label of the thread's template where the company should be ("Location: Europe Remote: Yes ..."), issue 135.
 _NOT_A_NAME = re.compile(
     r"^(?:apply(?:\s+(?:here|now|below))?|click here|see below|more info(?:rmation)?|details|contact(?:\s+us)?|update"
-    r"|location|remote|technologies|technology|salary|visa|position|role|stack|tech stack)$",   # "Company" is covered by _GENERIC_COMPANIES
+    r"|location|remote|technologies|technology|salary|visa|position|role|stack|tech stack|e-?mail|phone|website|url|link|linkedin|r[eé]sum[eé]|cv)$",   # "Company" is covered by _GENERIC_COMPANIES
     re.I,
 )
 
@@ -383,7 +386,7 @@ _INTRO = re.compile(
     re.I,
 )
 _HIRE_CUE = re.compile(
-    r"\bhir(?:e|es|ing)\b|\brecruit\w*|\bwe(?:['’]re| are)\b|\bjoin (?:us|our)\b|"
+    r"\bhir(?:e|es|ing)\b|\brecruit\w*|\bwe(?:['’]re| are)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:looking|seeking)\b|\bjoin (?:us|our)\b|"
     r"\bour (?:team|company|product|startup)\b",
     re.I,
 )
@@ -394,12 +397,14 @@ _AVAILABILITY_LABEL = re.compile(r"^availability\s*:", re.I)
 _RESUME_LABELS = (
     _LOCATION_LABEL,
     re.compile(r"^technologies\s*:", re.I),
-    re.compile(r"^(?:my\s+)?(?:r[eé]sum[eé]|cv|linkedin|email|contact info)\b[^:\n]{0,20}:", re.I),
+    re.compile(r"^(?:r[eé]sum[eé]|cv|linkedin|email|contact info)\b[^:\n]{0,20}:", re.I),
 )
 # 5) a person who says they are looking for work (issue 135): "Immediate Joiner - 12 years - ... - Looking Remote only jobs" with "My Resume:" under it. The first line
 #    must say it ("immediate joiner", "open to work", "looking for ... jobs/roles/opportunities", plural: a company looking for "a job board developer" is not it) AND
 #    one more thing must say it is a person: a resume or CV line in the first lines, or years of experience stated BEFORE that phrase ("8 years, looking for roles";
 #    "Looking for roles at Acme? 3 years required" is a job). And no hiring cue anywhere.
+# A resume or CV line only: an employer gives an e-mail address or a LinkedIn page too, so those are not a sign of a person (issue 135 review).
+_RESUME_LINE = re.compile(r"^(?:my\s+)?(?:r[eé]sum[eé]|cv)\b[^:\n]{0,20}:", re.I)
 _LOOKING_FOR_WORK = re.compile(r"\bimmediate joiner\b|\bopen to work\b|\blooking\s+(?:for\s+)?(?:[\w-]+\s+){0,4}(?:jobs|roles|opportunities)\b", re.I)
 _YEARS = re.compile(r"\b\d{1,2}\+?\s*(?:years?|yrs?)\b", re.I)
 
@@ -420,7 +425,7 @@ def is_candidate_profile(text: str) -> bool:
             return True
     looking = _LOOKING_FOR_WORK.search(lines[0])
     if looking and not _HIRE_CUE.search(text):
-        if any(_RESUME_LABELS[2].match(line) for line in head) or _YEARS.search(lines[0][: looking.start()]):
+        if any(_RESUME_LINE.match(line) for line in head) or _YEARS.search(lines[0][: looking.start()]):
             return True
     return any(_INTRO.match(line) for line in lines[:2]) and not _HIRE_CUE.search(text)
 
