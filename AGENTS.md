@@ -103,7 +103,8 @@ would overwrite the full committed file.
     text, repository names) must be written to a page with `textContent`, `createTextNode` or an
     escaping helper (`H.el` does); never with `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
     `document.write`, `eval`, `new Function`, `srcdoc`, or a string that is then parsed as HTML or run as
-    code (`Function(...)`, `setTimeout` or `setInterval` given anything but an inline function). A link
+    code (`Function(...)`, or a timer that is not one of the audited ones listed in
+    `tests/test_site_no_html_writes.py`, each of which is given an inline function). A link
     target taken from data is used only after `H.safeUrl` or `H.hnItemUrl` accepts it (only `http:` and
     `https:`; never `javascript:`, `data:` or `vbscript:`), and no `on*` attribute or `style` text is
     built from post data. Markup the site writes itself (an icon, a fixed template, a fixed sentence) is
