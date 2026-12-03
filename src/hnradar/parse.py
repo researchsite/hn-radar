@@ -207,7 +207,11 @@ def _is_place(segment: str) -> bool:
 # company called "Writer" or "Nimble Engineering" is not read as a title. A company that really ends in "Engineers" would be wrongly
 # read as a title: measured on the live thread, none does.
 _TITLE_NOUN = r"(?:engineers?|developers?|designers?|scientists?|analysts?|managers?|architects?|recruiters?|researchers?|administrators?|consultants?|technicians?|officers?|directors?)"
-_TITLE_ONLY = re.compile(r"^(?:[\w&/+.#-]+\s+){1,5}" + _TITLE_NOUN + r"$|^(?:head|vp|vice president|director|chief)\s+of\s+\S", re.I)
+# "Software Engineer, Platform" and "Staff Engineer, Infrastructure": a title, a comma and one to three words of team (round three). A legal suffix after the comma ("Platform Engineers, Inc.") makes it a name.
+_TITLE_ONLY = re.compile(
+    r"^(?:[\w&/+.#-]+\s+){1,5}" + _TITLE_NOUN + r"(?:\s*,\s*(?!(?:Inc|LLC|Ltd|Corp|GmbH|Co)\b)[\w&/+.#-]+(?:\s+[\w&/+.#-]+){0,2})?$|^(?:head|vp|vice president|director|chief)\s+of\s+\S",
+    re.I,
+)
 # "Erica Holloway | Talent Sourcer @ Footprint | NYC": a recruiter's name where the company goes, the company after the "@".
 _PERSON = re.compile(r"^[A-Z][a-z]+(?:\s[A-Z][a-z]+){1,2}$")
 _ROLE_AT = re.compile(r"^(?P<role>.+?)\s+@\s+(?P<company>\S.*)$")
@@ -218,10 +222,25 @@ def _is_title_only(name: str) -> bool:
     return len(name) <= 60 and bool(_TITLE_ONLY.match(name))
 
 
+# A header part that is the post's text and not a header field (round three): a link followed by words ("https://zed.dev/ Zed is a company for developers, ..."), or a contract
+# term that goes on as a sentence ("Full Time LiveKit is building the infrastructure layer ..." after a header with no spaces around its pipes). Such a part is neither a role nor a place.
+# A link alone, and a contract term with a title ("Full-time Senior Engineer"), are not text.
+_STARTS_WITH_LINK = re.compile(r"\W*(?:https?://|www\.)", re.I)
+_STARTS_WITH_TERM = re.compile(r"\W*(?:full[- ]?time|part[- ]?time|contract(?:or)?|freelance|permanent|intern(?:ship)?)\b", re.I)
+TEXT_SEGMENT_WORDS = 8  # a sentence is longer than a header field: "Full Time Senior Engineer" (4 words) is a role, a verb in 8 words or more is a sentence
+
+
+def _is_text_segment(segment: str) -> bool:
+    words = segment.split()
+    if _STARTS_WITH_LINK.match(segment):
+        return len(words) > 1
+    return bool(_STARTS_WITH_TERM.match(segment)) and len(words) >= TEXT_SEGMENT_WORDS and bool(_SENTENCE_VERB.search(segment))
+
+
 def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
     company, rest = segments[0], segments[1:]
-    role = next((s for s in rest if _ROLE.search(s)), None)
-    candidates = [s for s in rest if s != role]
+    role = next((s for s in rest if not _STARTS_WITH_LINK.match(s) and not _is_text_segment(s) and _ROLE.search(s)), None)  # a link is no role even when its address holds "engineer"
+    candidates = [s for s in rest if s != role and not _is_text_segment(s)]
     # A real place beats a bare "ONSITE"/"HYBRID" marker, which often precedes the city.
     location = next((s for s in candidates if _is_place(s)), None) or next(
         (s for s in candidates if _LOCATION_KEYWORD.search(s) and not _URL.search(s)), None
@@ -242,8 +261,10 @@ def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
 # a generic noun ("We Are Hiring", "Companies Are Hiring"), which leaves the company unknown. A first part of six or more words that holds
 # "is" or "are" is a sentence ("Backed by Sequoia Capital, Peregrine is the ..."): its subject is the company when that is a clear name, else unknown.
 _HEADLINE = re.compile(r"^(?P<name>(?:(?-i:[A-Z])[\w&.'’-]*\s+){0,3}(?-i:[A-Z])[\w&.'’-]*)\s+(?:is|are)\s+hiring\b", re.I)
-_SENTENCE_VERB = re.compile(r"\s(?:is|are)\s", re.I)
-_SENTENCE = re.compile(r"^(?:[^,]{1,60},\s+)?(?P<name>(?-i:[A-Z])[\w&.'’-]*(?:\s(?-i:[A-Z])[\w&.'’-]*){0,2})\s+(?:is|are)\b", re.I)
+# Third-person verbs that a description uses after its subject ("Lobox Recruiter brings recruitment and ..."), with is/are (round three). _SENTENCE_VERB is also used by _is_text_segment.
+_VERBS = r"(?:is|are|brings|offers|provides|helps|builds|makes|gives|connects|lets|enables|delivers|powers|creates|develops|combines|turns)"
+_SENTENCE_VERB = re.compile(r"\s" + _VERBS + r"\s", re.I)
+_SENTENCE = re.compile(r"^(?:[^,]{1,60},\s+)?(?P<name>(?-i:[A-Z])[\w&.'’-]*(?:\s(?-i:[A-Z])[\w&.'’-]*){0,2})\s+" + _VERBS + r"\b", re.I)
 
 
 def _name_in_headline_or_sentence(name: str) -> str:
