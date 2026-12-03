@@ -87,18 +87,19 @@ def test_an_empty_key_counts_as_missing(respx_mock, tmp_path, monkeypatch):
     assert result.exit_code == 1 and "left unchecked" in result.output
 
 
-def test_the_override_without_the_flag_is_an_error(respx_mock, tmp_path, monkeypatch):
+def test_the_override_without_the_flag_is_an_error(respx_mock, tmp_path, monkeypatch, terminal_mode, plain_help):
+    """Typer draws a usage error in a coloured box on a CI runner: the text is read as plain words in both modes (tests/conftest.py)."""
     mock_threads(respx_mock, [comment(1, WITH_LINK)])
     result, records = run(tmp_path, monkeypatch, "--allow-unchecked")
-    assert result.exit_code == 2 and "--check-links" in result.output
+    assert result.exit_code == 2 and "--allow-unchecked only goes with --check-links" in plain_help(result.output)
     assert records is None   # nothing was fetched or written
 
 
-def test_the_flag_needs_a_file_so_it_does_not_go_with_json(respx_mock, tmp_path, monkeypatch):
+def test_the_flag_needs_a_file_so_it_does_not_go_with_json(respx_mock, tmp_path, monkeypatch, terminal_mode, plain_help):
     mock_threads(respx_mock, [comment(1, WITH_LINK)])
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["fetch-hiring", "--json", "--check-links", "--keep-previous-below", "0"])
-    assert result.exit_code == 2 and "--json" in result.output
+    assert result.exit_code == 2 and "--check-links needs a jobs file, so it cannot be used with --json" in plain_help(result.output)
     assert urlscan_calls(respx_mock) == []
 
 
