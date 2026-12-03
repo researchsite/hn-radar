@@ -57,12 +57,16 @@ _ROLE = re.compile(
 _LOCATION_KEYWORD = re.compile(r"\b(?:remote(?:ly)?|on-?site|hybrid)\b", re.I)
 _ONSITE = re.compile(r"\b(?:on-?site|in[- ]office|in[- ]person)\b", re.I)
 _HYBRID = re.compile(r"\bhybrid\b", re.I)
-_CITY_COMMA = re.compile(r"^[A-Z][A-Za-z.' -]+,\s*[A-Za-z]")
+# "City, Region" with letters beyond ASCII ("Kraków, Poland") and an optional parenthesis ("Grand-Rosière (near Brussels), Belgium"); a digit after the comma
+# ("Hybrid, 3 days/week") is not a region.
+_CITY_COMMA = re.compile(r"^[A-ZÀ-ÖØ-Þ](?:[^\W\d_]|[.'’ -])*(?:\s*\([^()]*\))?,\s*[^\W\d_]")
 _PLACES = re.compile(
     r"\b(?:SF|NYC|LA|London|Berlin|Paris|Toronto|Amsterdam|Boston|Seattle|Austin|"
     r"Zurich|Dublin|Tokyo|Singapore|Sydney|Hong Kong|San Francisco|New York|Bay Area|"
     r"Europe|EU|US|USA|UK|Canada|Germany|India|Japan|Switzerland|Netherlands)\b"
 )
+# Places that are a place only when they are the WHOLE segment (issue 135): inside a name ("Brussels Airlines") they are not.
+_PLACE_NAME = re.compile(r"\W*(?:Belgium|Brussels|Bielefeld)\W*$")   # used with .match: anchored at the start already
 _URL = re.compile(r"https?://\S+")
 _LEADING_FILLER = re.compile(r"^(?:we['’]re|we are|about|at)\s+", re.I)
 _COMPANY_END = re.compile(r"\s+(?:-|–|—|is hiring|are hiring)(?=\s|$)|[,.:;(]")
@@ -180,15 +184,22 @@ def _extract_work_mode(first_line: str, remote: bool | None) -> str | None:
 
 # "Contract, hourly, 10-20 h/week" has the shape of "City, Region" but is a contract term; "Los Angeles Only" is a place; a link is neither (issue 124).
 _NOT_PLACE = re.compile(r"\b(?:full[- ]?time|part[- ]?time|contract(?:or)?|hourly|freelance|intern(?:ship)?|permanent|salary|equity|h/week|hours?)\b", re.I)
+# A segment that is ONLY a pay term is no company (issue 135): "Commission based". A name that contains one ("Bonus Labs", "Competitive Edge") is a name.
+_PAY_TERM = re.compile(
+    r"\W*(?:commission(?:[- ](?:based|only))?|unpaid|volunteer|stipend|competitive(?:\s+pay)?|negotiable|bonus|benefits)\W*$", re.I   # .match: anchored at the start; "salary" is refused by _NOT_PLACE
+)
 _PLACE_ONLY = re.compile(r"^(?:(?-i:[A-Z])[\w.'’-]*\s+){1,3}Only$")
 
 
+_PAY_START = re.compile(r"^\W*(?:commission|unpaid|volunteer|stipend|competitive|negotiable|bonus|benefits)\b", re.I)
+
+
 def _is_place(segment: str) -> bool:
-    if _URL.search(segment) or extract_stack(segment):
+    if _URL.search(segment) or extract_stack(segment) or _PAY_START.match(segment):   # "Competitive pay (base), Bonus" has the shape of "City (note), Region" and is no place
         return False
     city_comma = _CITY_COMMA.match(segment) and not _NOT_PLACE.search(segment)
     place_only = _PLACE_ONLY.match(segment) and not _ROLE.search(segment) and not _NOT_PLACE.search(segment)
-    return bool(city_comma or _PLACES.search(segment) or place_only)
+    return bool(city_comma or _PLACES.search(segment) or place_only or _PLACE_NAME.match(segment))
 
 
 # A "company" that is really a job title: "DevOps Engineer", "Head of Global GTM + Regional Sales Partners" (issue 77). At least two
@@ -219,8 +230,11 @@ def _parse_pipe_line(segments: list[str]) -> tuple[str, str | None, str | None]:
         at = _ROLE_AT.match(role)
         if at:
             return at.group("company"), at.group("role"), location
-    if role is None and _is_title_only(company):  # the title stands where the company should be: say the company is unknown
-        return "Unknown", company, location
+    if role is None and _is_title_only(company):  # the title stands where the company should be
+        # "Full Stack Engineer | Ajax | NYC Onsite | ...": the company is the first later part that is a plausible name; when none is, it is unknown (issue 135)
+        # (the place was read above: a plausible name is never a place and never a place keyword, so it cannot have been the place; parse_comment cleans the name)
+        named = next((s for s in candidates if _plausible_company(_clean_company(s))), None)
+        return named or "Unknown", company, location
     return company, role, location
 
 
@@ -242,10 +256,28 @@ def _name_in_headline_or_sentence(name: str) -> str:
     return name
 
 
+# A description where the company name should be (issue 135): "Small company | Seattle, LA | REMOTE (US) | ...". The WHOLE name must be one of these (after the
+# case, the hyphens, a leading "a/an/the" and the spaces are normalised): "Small Company Inc", "Stealth Labs" and "Startup Studio" are names.
+_GENERIC_COMPANIES = frozenset({
+    "company", "small company", "tiny company", "startup", "small startup", "early stage startup", "stealth", "stealth startup", "stealth mode", "stealth mode startup",
+    "stealth company", "confidential", "confidential company", "tech company", "tech startup", "software company", "growing company", "growing startup", "funded startup",
+    "well funded startup", "remote company", "remote startup", "our company", "my company", "our startup", "my startup", "small team",
+})
+_ARTICLE = re.compile(r"^(?:an?|the)\s+")
+
+
+def _is_generic_company(name: str) -> bool:
+    key = " ".join(re.sub(r"[-–—_]", " ", name).casefold().strip(" .:;,!").split())
+    return _ARTICLE.sub("", key) in _GENERIC_COMPANIES
+
+
 def _clean_company(name: str) -> str:
     # "(" is stripped too: a link in parentheses after the name leaves "Distru (" once the link is taken out
     name = _URL.sub("", name).strip(" :-–—*(").strip()
-    return _name_in_headline_or_sentence(name)[:80] or "Unknown"
+    name = _name_in_headline_or_sentence(name)
+    if _is_generic_company(name):
+        return "Unknown"
+    return name[:80] or "Unknown"
 
 
 def _guess_company(first_line: str) -> str:
@@ -260,7 +292,12 @@ def _guess_company(first_line: str) -> str:
 
 _HIRING_AT = re.compile(r"^hiring\s+(?:for\s+)?.+?\s+at\s+(?P<company>[A-Z][\w&.'’-]*(?:\s[A-Z][\w&.'’-]*){0,3})$")
 # Not a company name: a call to action or a note where the header should be ("Apply here: https://...", "UPDATE (Nov 13): ...").
-_NOT_A_NAME = re.compile(r"^(?:apply(?:\s+(?:here|now|below))?|click here|see below|more info(?:rmation)?|details|contact(?:\s+us)?|update)$", re.I)
+# A field label of the thread's template where the company should be ("Location: Europe Remote: Yes ..."), issue 135.
+_NOT_A_NAME = re.compile(
+    r"^(?:apply(?:\s+(?:here|now|below))?|click here|see below|more info(?:rmation)?|details|contact(?:\s+us)?|update"
+    r"|location|remote|technologies|technology|salary|visa|position|role|stack|tech stack|e-?mail|phone|website|url|link|linkedin|r[eé]sum[eé]|cv)$",   # "Company" is covered by _GENERIC_COMPANIES
+    re.I,
+)
 
 
 # A role said in a sentence, not in a header (issue 78). Two tight shapes, both measured on a real thread:
@@ -349,7 +386,7 @@ _INTRO = re.compile(
     re.I,
 )
 _HIRE_CUE = re.compile(
-    r"\bhir(?:e|es|ing)\b|\brecruit\w*|\bwe(?:['’]re| are)\b|\bjoin (?:us|our)\b|"
+    r"\bhir(?:e|es|ing)\b|\brecruit\w*|\bwe(?:['’]re| are)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:looking|seeking)\b|\bjoin (?:us|our)\b|"
     r"\bour (?:team|company|product|startup)\b",
     re.I,
 )
@@ -362,6 +399,14 @@ _RESUME_LABELS = (
     re.compile(r"^technologies\s*:", re.I),
     re.compile(r"^(?:r[eé]sum[eé]|cv|linkedin|email|contact info)\b[^:\n]{0,20}:", re.I),
 )
+# 5) a person who says they are looking for work (issue 135): "Immediate Joiner - 12 years - ... - Looking Remote only jobs" with "My Resume:" under it. The first line
+#    must say it ("immediate joiner", "open to work", "looking for ... jobs/roles/opportunities", plural: a company looking for "a job board developer" is not it) AND
+#    one more thing must say it is a person: a resume or CV line in the first lines, or years of experience stated BEFORE that phrase ("8 years, looking for roles";
+#    "Looking for roles at Acme? 3 years required" is a job). And no hiring cue anywhere.
+# A resume or CV line only: an employer gives an e-mail address or a LinkedIn page too, so those are not a sign of a person (issue 135 review).
+_RESUME_LINE = re.compile(r"^(?:my\s+)?(?:r[eé]sum[eé]|cv)\b[^:\n]{0,20}:", re.I)
+_LOOKING_FOR_WORK = re.compile(r"\bimmediate joiner\b|\bopen to work\b|\blooking\s+(?:for\s+)?(?:[\w-]+\s+){0,4}(?:jobs|roles|opportunities)\b", re.I)
+_YEARS = re.compile(r"\b\d{1,2}\+?\s*(?:years?|yrs?)\b", re.I)
 
 
 def is_candidate_profile(text: str) -> bool:
@@ -378,7 +423,36 @@ def is_candidate_profile(text: str) -> bool:
     if any(_AVAILABILITY_LABEL.match(line) for line in head) and not _HIRE_CUE.search(text):
         if sum(any(label.match(line) for line in head) for label in _RESUME_LABELS) >= 2:
             return True
+    looking = _LOOKING_FOR_WORK.search(lines[0])
+    if looking and not _HIRE_CUE.search(text):
+        if any(_RESUME_LINE.match(line) for line in head) or _YEARS.search(lines[0][: looking.start()]):
+            return True
     return any(_INTRO.match(line) for line in lines[:2]) and not _HIRE_CUE.search(text)
+
+
+# 1) A comment that is a remark, not a post (issue 135): about the thread, the market or hiring in general, or says it is not hiring. Conservative on purpose (a miss costs a
+# row on the page, a wrong drop costs a job): at most REMARK_CHARS characters, no pipe in the first line (a header is a post), a signal, and NO cue of a real job anywhere.
+REMARK_CHARS = 500
+_REMARK_SIGNAL = re.compile(
+    r"\b(?:this|the) thread\b|\bjob (?:market|postings?|posts)\b|\bwho wants to be hired\b|\brecession\b|\b(?:not|dont|don['’]t|no longer)\s+hiring\b", re.I
+)
+_JOB_CUE = re.compile(
+    r"\bwe(?:['’]re| are)\s+(?:\w+\s+)?(?:hiring|looking|seeking)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:hiring|looking|seeking)\b|"
+    r"(?:^|[.!?:]\s+)hiring\b|\b(?:currently|now|actively)\s+hiring\b|\bto hire\b|"   # "Hiring backend engineers, not hiring contractors": an opener is a job
+    r"\b(?:apply|salary|equity|requirements|responsibilities|visa|benefits)\b|"
+    r"\bfull[- ]?time\b|\bsend (?:your |us your )?(?:cv|resume)\b|\bjoin (?:us|our)\b",
+    re.I,
+)
+
+
+def is_remark(text: str) -> bool:
+    """True when the plain-text comment is a remark about the thread, the job market or hiring in general, or says its author is not hiring. See the rules above."""
+    text = text.strip()
+    if len(text) > REMARK_CHARS:   # an empty text has no signal, so it is never a remark
+        return False
+    if "|" in text.split("\n", 1)[0]:
+        return False
+    return bool(_REMARK_SIGNAL.search(text)) and not _JOB_CUE.search(text)
 
 
 EMPTY_POST_CHARS = 40  # a post shorter than this that gives fewer than two facts is not a job (issue 115)
@@ -403,7 +477,7 @@ def _plausible_company(name: str) -> bool:
     return (
         name != "Unknown" and len(name.split()) <= 5 and name[:1].isupper() and _is_a_company_name(name) and not _is_place(name)
         and not _is_title_only(name) and not _NOT_PLACE.search(name) and not _LOCATION_KEYWORD.search(name)
-        and not _NOT_A_NAME.match(name) and not _STACK_RE.search(name) and name.lower() != "go"
+        and not _NOT_A_NAME.match(name) and not _PAY_TERM.match(name) and not _STACK_RE.search(name) and name.lower() != "go"
     )
 
 
