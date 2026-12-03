@@ -115,7 +115,16 @@ test('the same link matches as the producer sees it: the case of the host, the f
   same('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme?utm_source=hn&gh_jid=123#top');
   same('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme?GH_JID=123');
   same('https://boards.example/acme', 'https://boards.example/acme?token=abcdefghijklmnopqrstuvwxyz0123456789');
-  same('https://boards.example/acme', 'https://boards.example/acme?gh_jid=abcdefghijklmnopqrstuvwxyz0123456789');   // a job-id name with a value that is not shaped like an id is dropped as well   // a long value is not a job id: dropped on both sides
+  same('https://boards.example/acme', 'https://boards.example/acme?gh_jid=abcdefghijklmnopqrstuvwxyz0123456789');
+  // the producer keeps the link as written, the page's parser normalises it: the same resource is not a different link
+  same('https://acme.example:443/jobs/1', 'https://acme.example/jobs/1');
+  same('https://acme.example/jobs/1', 'https://acme.example:443/jobs/1');
+  same('http://acme.example:80/jobs/1', 'http://acme.example/jobs/1');
+  same('https://acme.example/caf%C3%A9', 'https://acme.example/café');
+  same('https://acme.example/café', 'https://acme.example/caf%C3%A9');
+  same('https://xn--bcher-kva.example/x', 'https://bücher.example/x');
+  same('https://bücher.example/x', 'https://xn--bcher-kva.example/x');
+  same('https://boards.example/acme?gh_jid=123', new URL('https://boards.example/acme?gh_jid=123').href);   // the job link given as the parsed href   // a job-id name with a value that is not shaped like an id is dropped as well   // a long value is not a job id: dropped on both sides
 });
 test('a verdict about a different link is not shown: scheme, www, port, trailing slash and a different job id are differences', () => {
   const differ = (checked, job) => assert.equal(H.linkCheckInfo(check({ link: checked }), job), null, checked + ' vs ' + job);

@@ -228,7 +228,9 @@
     [/no verdict/i, 'urlscan.io has no verdict for this page']
   ];
   // The link as the Python side stores it (urlscan.normalize_link): scheme, host, port and path, and of the query only a job id; no fragment. A check is
-  // shown only when its stored `link` is exactly this, so two postings that differ only in a job id (?gh_jid=1, ?gh_jid=2) never share a verdict.
+  // shown only when its stored `link` and the job's link are the same after both go through this, so two postings that differ only in a job id (?gh_jid=1, ?gh_jid=2)
+  // never share a verdict, while the same resource written another way (:443, café or %C3%A9, a punycode host) still matches: the producer keeps the link as written,
+  // the page's URL parser does not.
   var JOB_PARAMS = { gh_jid: 1, ashby_jid: 1, jid: 1, job: 1, job_id: 1, jobid: 1, id: 1, posting: 1, posting_id: 1, req: 1, req_id: 1, reqid: 1, requisition: 1 };
   var JOB_ID_VALUE = /^(?:[0-9]{1,12}|[A-Za-z]{1,4}[-_]?[0-9]{1,12}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
   function normalizeLink(raw) {
@@ -256,8 +258,8 @@
     var def = typeof raw.status === 'string' && Object.prototype.hasOwnProperty.call(LINK_STATUS, raw.status) ? LINK_STATUS[raw.status] : null;
     if (!def) return null;
     if (raw.source !== 'urlscan') return null;   // the words are urlscan's: a check of another source, or with none, is not shown as one
-    var want = typeof jobUrl === 'string' ? normalizeLink(jobUrl) : '';
-    if (!want || raw.link !== want) return null;
+    var want = typeof jobUrl === 'string' ? normalizeLink(jobUrl) : '', have = typeof raw.link === 'string' ? normalizeLink(raw.link) : '';   // both through the same parser: a default port, a percent-encoded path or a punycode host is not a difference
+    if (!want || have !== want) return null;
     var on = dateLabel(raw.checked_at);
     var report = typeof raw.report_url === 'string' && REPORT_URL.test(raw.report_url) ? raw.report_url : '';
     var detail;
