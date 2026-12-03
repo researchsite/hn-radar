@@ -15,6 +15,8 @@ class LinkCheck(BaseModel):
     # The page a reader can open to see the evidence: only a urlscan.io result page is accepted, whatever the file says.
     report_url: str | None = Field(default=None, pattern=r"^https://urlscan\.io/result/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/$")
     reason: str | None = None
+    # Where the link landed (issue 130): the host of urlscan's `page.url`, set only when it differs from the host of `link`; never a path, query or port.
+    final_host: str | None = Field(default=None, pattern=r"^[a-z0-9._:-]{1,253}$")
 
 
 class Job(BaseModel):

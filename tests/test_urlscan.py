@@ -23,7 +23,7 @@ def key(monkeypatch):
     monkeypatch.setenv("URLSCAN_API_KEY", KEY)
 
 
-def verdicts(*, malicious=False, score=0, categories=(), has=True, engines_malicious=False, engines_total=0, engines_bad=0):
+def verdicts(*, malicious=False, score=0, categories=(), has=True, engines_malicious=False, engines_total=0, engines_bad=0, page_url="https://acme.example/"):
     """The shape of a real result (the scan of an ordinary startup homepage, 2026-12-02)."""
     return {
         "verdicts": {
@@ -33,7 +33,7 @@ def verdicts(*, malicious=False, score=0, categories=(), has=True, engines_malic
                         "benignTotal": 0, "maliciousVerdicts": [], "benignVerdicts": [], "hasVerdicts": True, "tags": ["urlscan-ml"]},
             "community": {"score": 0, "malicious": False, "votesTotal": 0, "hasVerdicts": False},
         },
-        "page": {"url": "https://acme.example/", "domain": "acme.example"},
+        "page": {"url": page_url, "domain": "acme.example"},
         "task": {"reportURL": REPORT},
     }
 
@@ -181,14 +181,15 @@ def test_only_the_api_host_is_requested(respx_mock, tmp_path):
     assert {call.request.url.host for call in respx_mock.calls} == {"urlscan.io"}
 
 
-@pytest.mark.parametrize("host", ["bit.ly", "t.co", "lnkd.in", "tinyurl.com", "youtu.be", "goo.gl"])
-def test_a_shortener_is_unknown_and_nothing_is_sent(respx_mock, tmp_path, host):
+@pytest.mark.parametrize("host", ["bit.ly", "t.co", "lnkd.in", "tinyurl.com", "youtu.be", "goo.gl", "grnh.se"])
+def test_a_shortener_is_sent_like_any_link_and_only_urlscan_is_requested(respx_mock, tmp_path, host):
+    """Issue 130: urlscan's scanner follows the redirect, our code never does (AGENTS.md rule 4): the only host ever requested is urlscan.io."""
+    submit, _ = scan_ok(respx_mock, verdicts(page_url="https://job-boards.greenhouse.io/acme/jobs/1"))
     check = urlscan.check_link(f"https://{host}/abc?utm_source=hn", cache_dir=tmp_path, **NO_WAIT)
-    assert check.status == "unknown"
-    assert "shortener" in check.reason
-    assert check.report_url is None
-    assert check.link == f"https://{host}/abc"
-    assert not respx_mock.calls
+    assert (check.status, check.report_url, check.reason) == ("clean", REPORT, None)
+    assert check.link == f"https://{host}/abc"   # the submitted, normalized link: the match with the job's own link is unchanged
+    assert json.loads(submit.calls[0].request.content) == {"url": f"https://{host}/abc", "visibility": "unlisted"}
+    assert {call.request.url.host for call in respx_mock.calls} == {"urlscan.io"}
 
 
 def test_a_missing_key_says_so_and_sends_nothing(respx_mock, tmp_path, monkeypatch):
@@ -500,13 +501,15 @@ def test_before_submit_is_called_once_and_before_the_scan_is_sent(respx_mock, tm
     assert events == ["before", "post"]
 
 
-def test_before_submit_is_not_called_for_a_cache_hit_or_a_shortener(respx_mock, tmp_path):
+def test_before_submit_is_not_called_for_a_cache_hit_and_is_called_for_a_shortener(respx_mock, tmp_path):
     scan_ok(respx_mock)
     urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT)
     calls = []
     urlscan.check_link("https://acme.example/", cache_dir=tmp_path, before_submit=lambda: calls.append(1), **NO_WAIT)
-    urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, before_submit=lambda: calls.append(1), **NO_WAIT)
     assert calls == []
+    scan_ok(respx_mock)
+    urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, before_submit=lambda: calls.append(1), **NO_WAIT)
+    assert calls == [1]   # a shortener is a scan like any other, so the quota gate sees it
 
 
 def test_a_before_submit_that_raises_sends_nothing_and_caches_nothing(respx_mock, tmp_path):
@@ -679,3 +682,109 @@ def test_every_other_error_on_a_submission_is_still_a_named_failure_and_never_ca
 def test_a_not_ready_answer_is_still_polled_and_is_not_a_removed_scan(respx_mock, tmp_path):
     scan_ok(respx_mock, pending=2)
     assert urlscan.check_link("https://acme.example/", cache_dir=tmp_path, **NO_WAIT).status == "clean"
+
+
+# ---- where a link landed: final_host (issue 130) ----
+
+
+def landed(respx_mock, tmp_path, page, link="https://bit.ly/abc"):
+    result = verdicts()
+    if page == "__missing__":
+        del result["page"]
+    else:
+        result["page"] = page
+    scan_ok(respx_mock, result)
+    return urlscan.check_link(link, cache_dir=tmp_path, **NO_WAIT).final_host
+
+
+@pytest.mark.parametrize(
+    "page_url, expected",
+    [
+        ("https://job-boards.greenhouse.io/acme/jobs/1", "job-boards.greenhouse.io"),
+        ("https://www.youtube.com/watch?v=abc", "www.youtube.com"),
+        ("https://grnh.se.evil.example/x", "grnh.se.evil.example"),
+        ("https://bit.ly/abc", None),
+        ("http://bit.ly/abc", None),
+        ("https://BIT.LY/abc", None),
+        ("https://www.bit.ly/abc", None),
+        ("https://job-boards.greenhouse.io:8443/acme?token=SECRET#frag", "job-boards.greenhouse.io"),
+        ("https://user:pass@job-boards.greenhouse.io/acme", "job-boards.greenhouse.io"),
+        ("https://Job-Boards.Greenhouse.IO/", "job-boards.greenhouse.io"),
+        ("https://b" + chr(0xFC) + "cher.example/x", "xn--bcher-kva.example"),
+        ("https://other.example/redirect?token=abc.def.ghi", "other.example"),
+    ],
+)
+def test_the_landing_host_is_the_host_of_page_url_only_when_it_differs_from_the_one_submitted(respx_mock, tmp_path, page_url, expected):
+    assert landed(respx_mock, tmp_path, {"url": page_url, "domain": "x"}) == expected
+
+
+def test_a_link_that_redirects_to_the_same_host_has_no_landing_host(respx_mock, tmp_path):
+    assert landed(respx_mock, tmp_path, {"url": "https://www.acme.example/careers"}, link="http://acme.example/careers") is None
+    assert landed(respx_mock, tmp_path, {"url": "https://acme.example/careers"}, link="https://www.acme.example/careers") is None
+
+
+@pytest.mark.parametrize(
+    "page",
+    ["__missing__", None, 5, "acme", [], {}, {"url": None}, {"url": 5}, {"url": []}, {"url": ""}, {"url": "not a url"}, {"url": "mailto:a@b.example"}, {"url": "https:///path"}, {"url": "https://"}, {"url": "https://[::1/x"}, {"url": "https://a..example/x"}],
+)
+def test_a_page_url_that_is_missing_or_not_a_url_gives_none_and_never_an_error(respx_mock, tmp_path, page):
+    assert landed(respx_mock, tmp_path, page) is None
+
+
+def test_the_landing_host_is_cut_at_253_characters(respx_mock, tmp_path):
+    exactly = ".".join(["a" * 61] * 4) + ".iosss"   # 4 * 61 + 3 dots + 6 = 253
+    over = exactly + "x"
+    assert (len(exactly), len(over)) == (253, 254)
+    assert landed(respx_mock, tmp_path, {"url": f"https://{exactly}/"}) == exactly
+    assert landed(respx_mock, tmp_path, {"url": f"https://{over}/"}, link="https://bit.ly/other") is None   # another link: the first one is in the cache
+
+
+def test_a_short_link_that_ends_on_another_shortener_records_where_urlscan_ended(respx_mock, tmp_path):
+    assert landed(respx_mock, tmp_path, {"url": "https://tinyurl.com/zzz"}, link="https://bit.ly/abc") == "tinyurl.com"
+
+
+@pytest.mark.parametrize(
+    "result, status",
+    [(verdicts(malicious=True, score=100), "malicious"), (verdicts(score=40), "suspicious"), (verdicts(), "clean"), (verdicts(has=False), "unknown")],
+)
+def test_a_short_link_gets_the_verdict_of_the_page_it_led_to(respx_mock, tmp_path, result, status):
+    result["page"]["url"] = "https://job-boards.greenhouse.io/acme/jobs/1"
+    scan_ok(respx_mock, result)
+    check = urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, **NO_WAIT)
+    assert check.status == status and check.final_host == "job-boards.greenhouse.io"
+
+
+def test_a_short_link_is_cached_14_days_like_any_other(respx_mock, tmp_path):
+    submit, _ = scan_ok(respx_mock, verdicts(page_url="https://job-boards.greenhouse.io/acme"))
+    first = urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, **NO_WAIT)
+    second = urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, **NO_WAIT)
+    assert first == second and second.final_host == "job-boards.greenhouse.io" and submit.call_count == 1
+    (cached,) = tmp_path.iterdir()
+    old = time.time() - urlscan.LINK_TTL - 1
+    os.utime(cached, (old, old))
+    urlscan.check_link("https://bit.ly/abc", cache_dir=tmp_path, **NO_WAIT)
+    assert submit.call_count == 2
+
+
+def test_a_cache_entry_or_a_file_without_final_host_loads_with_none():
+    old = {"status": "clean", "source": "urlscan", "checked_at": "2026-12-02T08:00:00+00:00", "link": "https://acme.example/", "report_url": REPORT, "reason": None}
+    assert LinkCheck.model_validate(old).final_host is None
+    assert LinkCheck.model_validate_json(json.dumps(old)).final_host is None
+
+
+BASE_CHECK = {"status": "clean", "source": "urlscan", "checked_at": "2026-12-02T08:00:00+00:00", "link": "https://acme.example/"}
+
+
+@pytest.mark.parametrize("bad", ["", " ", "a b", "a/b", "a.example/path", "https://a.example", "a.example?x=1", "A.EXAMPLE", "x" * 254, 5, ["a.example"]])
+def test_the_model_refuses_a_final_host_that_is_not_a_host(bad):
+    with pytest.raises(ValueError):
+        LinkCheck.model_validate({**BASE_CHECK, "final_host": bad})
+
+
+@pytest.mark.parametrize("good", [None, "a.example", "job-boards.greenhouse.io", "xn--bcher-kva.example", "x" * 253, "a_b.example"])
+def test_the_model_takes_a_host_or_none(good):
+    assert LinkCheck.model_validate({**BASE_CHECK, "final_host": good}).final_host == good
+
+
+def test_a_submitted_host_that_cannot_be_encoded_does_not_break_the_check_after_the_scan_was_paid_for(respx_mock, tmp_path):
+    assert landed(respx_mock, tmp_path, {"url": "https://other.example/x"}, link="https://a..example/x") == "other.example"
