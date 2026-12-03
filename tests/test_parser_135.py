@@ -454,12 +454,9 @@ def test_a_remark_does_not_count_towards_the_threshold(respx_mock, tmp_path, mon
     assert previous.called and [r["comment_id"] for r in records] == [1, 2, 11]
 
 
-# ---- the committed file: what this PR names, until the data refresh that follows ----
-
-# The records that the rules of this PR drop and that the committed file still holds. The data PR that follows this one refetches both threads with the new rules and
-# empties these sets (issue 135, acceptance criterion 9); until then the tests below name them, so a record that is NOT in the set fails.
-KNOWN_REMARKS = {50723233, 50724790, 50729482}
-KNOWN_CANDIDATES = {50724367}   # also pinned in tests/test_jobs_file.py
+# ---- the committed file: the refresh of issue 142 brought the rules into the data ----
+# Issue 135 named four records that the committed file still held (the remarks 50723233, 50724790, 50729482 and the candidate 50724367) so that its own PR could pass; the data
+# refresh that followed refetched both threads with these rules, and the file holds none of them. A refresh that brings one back, or any other post these rules drop, fails here.
 
 
 def _committed():
@@ -467,12 +464,16 @@ def _committed():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_the_committed_file_holds_no_remark_except_the_ones_the_next_refresh_removes():
-    found = {r["comment_id"] for r in _committed() if is_remark(r["raw_text"])}
-    assert found <= KNOWN_REMARKS, f"a remark is in the committed file and is not named here: {sorted(found - KNOWN_REMARKS)}"
+def test_the_committed_file_holds_no_remark():
+    found = sorted(r["comment_id"] for r in _committed() if is_remark(r["raw_text"]))
+    assert found == [], f"a remark is in the committed file: {found}"
 
 
-def test_the_posts_this_pr_drops_are_exactly_the_four_the_ticket_names():
-    """The measured effect on the 322 posts of both threads: nothing else is dropped, so no real job is lost."""
-    dropped = {r["comment_id"] for r in _committed() if is_remark(r["raw_text"]) or is_candidate_profile(r["raw_text"]) or is_empty_post(parse_comment(r["comment_id"], r["raw_text"]))}
-    assert dropped == KNOWN_REMARKS | KNOWN_CANDIDATES
+def test_the_committed_file_holds_nothing_the_skip_rules_drop():
+    """A refresh with the current rules drops nothing from the file it wrote: no remark, no candidate, no post with almost no text."""
+    dropped = sorted(
+        r["comment_id"]
+        for r in _committed()
+        if is_remark(r["raw_text"]) or is_candidate_profile(r["raw_text"]) or is_empty_post(parse_comment(r["comment_id"], r["raw_text"]))
+    )
+    assert dropped == [], f"posts the skip rules drop are in the committed file: {dropped}"
