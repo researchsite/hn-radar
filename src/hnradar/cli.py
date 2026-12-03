@@ -361,7 +361,7 @@ def check_links(
             return
         typer.echo(
             f"Checking {len(with_link)} {'link' if len(with_link) == 1 else 'links'} with urlscan.io: each is sent as an unlisted scan and urlscan visits the page "
-            f"(10 to 30 seconds a link, {workers} at a time). A link shortener is not sent."
+            f"(10 to 30 seconds a link, {workers} at a time). A link shortener is sent too: urlscan follows it."
         )
 
     # A saved verdict is about the link it names. When the job has another link now (or none), the verdict is dropped, even if the new check then fails:

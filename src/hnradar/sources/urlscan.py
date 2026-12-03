@@ -26,11 +26,9 @@ TIMEOUT = 30
 FIRST_WAIT = 10.0  # urlscan asks for at least 10 seconds before the first poll; a scan took 12 to 17 seconds
 POLL_INTERVAL = 3.0
 MAX_POLLS = 30
-# The destination of these is hidden behind a redirect that we never follow, and urlscan would follow it: not sent, `unknown` with a reason.
-SHORTENERS = frozenset({
-    "bit.ly", "t.co", "tinyurl.com", "goo.gl", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc",
-    "rebrand.ly", "youtu.be", "g.co", "amzn.to", "dtdg.co",
-})
+# A link shortener is sent like any other link (issue 130): urlscan's scanner follows the redirect and its result names the landing page, while our own code
+# never requests anything but urlscan.io (AGENTS.md rule 4).
+_HOST = re.compile(r"^[a-z0-9._:-]{1,253}$")
 # The query of a career page can choose the job (?gh_jid=4001), so two jobs must not share one verdict. A parameter is kept only when its NAME is a job-id name
 # and its VALUE looks like a job id: a number of up to 12 digits, a short code (up to 4 letters then digits: R-12345, JR12345), or a UUID. An access token has none
 # of those shapes (it is long and mixed), so it is never sent even under a name like `id`. Every other parameter is tracking, or can be a token.
@@ -125,6 +123,37 @@ def verdict_status(result: object) -> tuple[str, str | None]:
     if not has:
         return "unknown", "urlscan has no verdict for this page"
     return "clean", None
+
+
+def _ascii_host(host: str | None) -> str | None:
+    try:
+        return host.encode("idna").decode("ascii") if host else None   # urlsplit already lowercases the host
+    except UnicodeError:
+        return None
+
+
+def _landing_host(result: object, submitted: str | None) -> str | None:
+    """The host urlscan ended on (`page.url` of the result, an absolute http or https URL), only when it is not the host that was submitted (case and a leading `www.` ignored). Only the
+    host is returned, never the path, query, port or credentials of the landing page: a redirect can carry a token and the file is public. A value that is
+    missing, not a string, not a URL, has no host, is over 253 characters or is not a host gives None, never an error."""
+    try:
+        url = result["page"]["url"]  # type: ignore[index]
+    except (KeyError, TypeError):
+        return None
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url.strip())
+        landed = _ascii_host(parts.hostname)
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not landed or not _HOST.match(landed):  # an absolute web URL only: `//host/path` or `ftp://host` is an incomplete or odd value
+        return None
+
+    def plain(host: str | None) -> str:
+        return (host or "").removeprefix("www.")
+
+    return None if plain(landed) == plain(_ascii_host(submitted)) else landed
 
 
 def require_key() -> str:
@@ -250,9 +279,6 @@ def check_link(
     poll_interval = POLL_INTERVAL if poll_interval is None else poll_interval
     max_polls = MAX_POLLS if max_polls is None else max_polls
     link = normalize_link(url)
-    host = urlsplit(link).hostname
-    if host in SHORTENERS:
-        return LinkCheck(status="unknown", source="urlscan", checked_at=_now(), link=link, reason=f"{host} is a link shortener: its destination is not checked")
     cache_file = _cache_file(cache_dir or DEFAULT_CACHE_DIR, link)
     if use_cache:
         cached = _read_cache(cache_file, ttl)
@@ -263,7 +289,7 @@ def check_link(
     if resume is not None and not (isinstance(resume, str) and _UUID.match(resume)):
         raise UrlscanError("Not a scan id that can be resumed")
     if resume is None and before_submit is not None:
-        before_submit()  # the quota gate: called only when a scan is really about to be sent (never for a cache hit, a shortener or a resumed scan)
+        before_submit()  # the quota gate: called only when a scan is really about to be sent (never for a cache hit or a resumed scan)
     with httpx.Client(timeout=TIMEOUT, headers={"api-key": key}) as client:
         if resume is None:
             submitted = _request(client, "POST", "/api/v1/scan/", json={"url": link, "visibility": "unlisted"})
@@ -305,6 +331,9 @@ def check_link(
             raise UrlscanError(f"urlscan.io had no result after {max_polls} polls")
 
     status, reason = verdict_status(result)
-    check = LinkCheck(status=status, source="urlscan", checked_at=_now(), link=link, report_url=f"https://urlscan.io/result/{uuid}/", reason=reason)
+    check = LinkCheck(
+        status=status, source="urlscan", checked_at=_now(), link=link, report_url=f"https://urlscan.io/result/{uuid}/", reason=reason,
+        final_host=_landing_host(result, urlsplit(link).hostname),
+    )
     _write_cache(cache_file, check)
     return check
