@@ -26,6 +26,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from hnradar.cli import _terminal_safe  # one cleaner for untrusted post text (control and format characters)
+from hnradar.links import MAX_UNCHECKED_PERCENT, link_coverage
 from hnradar.models import Job
 from hnradar.parse import is_candidate_profile
 
@@ -172,12 +173,33 @@ def build(
     return count
 
 
+def check_link_coverage(jobs: list[Job], allow_unchecked: bool = False) -> list[str]:
+    """Stop (IndexBuildError) when the file has links and more than MAX_UNCHECKED_PERCENT of them have no link check: the badges and the "Hide links with reports"
+    filter of the site come from it, and a refresh that forgot `hnradar check-links` would publish none of them without a word (issue 137). Returns the notes to
+    print: a few missing checks within the limit are noted; the override is loud."""
+    coverage = link_coverage(jobs)
+    if coverage.missing == 0:   # no link at all is missing == 0 too
+        return []
+    text = f"{coverage.missing} of {coverage.with_link} links have no link check"
+    if coverage.enough:
+        return [f"Note: {text} (within the {MAX_UNCHECKED_PERCENT}% that is allowed)."]
+    if allow_unchecked:
+        return [f"WARNING: {text}; building anyway because of --allow-unchecked."]
+    raise IndexBuildError(
+        f"{text} (at most {MAX_UNCHECKED_PERCENT}% may be missing): run `uv run hnradar check-links` on data/jobs.json, copy it to the site again, and build again. "
+        "To build without them, add --allow-unchecked."
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the jobs-only Pagefind index.")
     parser.add_argument("--jobs", type=Path, default=DEFAULT_JOBS, help="jobs.json to index")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="folder for the Pagefind index")
+    parser.add_argument("--allow-unchecked", action="store_true", help="build even when the links have no link check (for the day urlscan.io is down); it is said in the output")
     args = parser.parse_args(argv)
     try:
+        for note in check_link_coverage(load_jobs(args.jobs), args.allow_unchecked):
+            print(note, file=sys.stderr)
         count = build(args.jobs, args.out)
     except IndexBuildError as exc:
         print(f"Error: {exc}", file=sys.stderr)

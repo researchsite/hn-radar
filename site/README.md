@@ -81,18 +81,18 @@ Run from the repo root, in this order. Steps 3 to 6 read the dev copy `site/hn-j
 
 | # | Data | Command | Output | Notes |
 |---|---|---|---|---|
-| 1 | Hiring posts | `uv run hnradar fetch-hiring` | `data/jobs.json` | monthly; network |
+| 1 | Hiring posts, and their link checks | `uv run hnradar fetch-hiring --check-links` | `data/jobs.json` | monthly; network; needs `URLSCAN_API_KEY`; the first run on a month of links takes about three hours (urlscan's quota), and Ctrl-C is safe: run it again to go on |
 | 2 | Dev copies | `powershell -File site/_private/sync-dev-assets.ps1` | `site/hn-jobs/data/jobs.json` and the site's includes and fonts | after every step 1 |
 | 3 | Show HN, one file per job | `uv run python site/tools/build_showhn_data.py` | `site/hn-jobs/data/showhn/<comment_id>.json`, `showhn-index.json` | about 2 minutes, network. Skips jobs that already have a current file; `--limit 20` to try, `--refresh` to redo all. A failed lookup is listed and writes nothing |
 | 4 | Pulse, one file per Show HN story | `uv run python site/tools/build_pulse_data.py` | `site/hn-jobs/data/pulse/<story_id>.json` | needs a local Ollama model (default `qwen2.5:7b`; `--model qwen2.5:14b` is slower and better) and the network. Picks, for each company, its 2 most commented Show HN stories that link to the company's own domain (`--per-company`, `--name-matches` adds name-only matches), summarises each once, skips stories that already have a file (`--refresh` redoes them, `--limit 5` to try). Several hiring posts of one company count as one company. Only stories saved in the Show HN files are considered (at most 5 per company), so a busy story ranked lower is not summarised. A thread with too few comments writes nothing (a refresh removes the old file); a failed story is listed; it stops after 3 failures in a row. One story by hand: `uv run hnradar pulse <id> --out site/hn-jobs/data/pulse/<id>.json` |
 | 5 | Show HN and pulse of every job in one file, for the browser match | `uv run python site/tools/build_signals_data.py` | `site/hn-jobs/data/signals.json` | after steps 3 and 4 (and every refresh of them); no model, no search: it reads the saved files and fetches the threads of stories that have a pulse (cached). Fails without writing if a saved file is broken or a thread cannot be read. A job with no current Show HN file gets no entry (the page says "not checked") |
-| 6 | Jobs search index | `uv run python site/tools/build_careers_index.py` | `site/hn-jobs/pagefind/` | after every step 2 (the publish script refuses an older index) |
+| 6 | Jobs search index | `uv run python site/tools/build_careers_index.py` | `site/hn-jobs/pagefind/` | after every step 2 (the publish script refuses an older index). It refuses a file where more than 5% of the links have no link check (the badges and the "Hide links with reports" filter come from them); `--allow-unchecked` builds anyway and says so |
 | 7 | Publish to the live site | `powershell -File site/_private/publish-to-site.ps1` (dry run), then `-Apply` | the site project | see "Moving the folder" below |
 
 The whole monthly refresh, copy and paste (steps 1 to 7, the last one a dry run; step 4 needs Ollama running; steps 1, 3, 4 and 5 need the network, and step 5 only for the threads of stories that have a pulse and are not cached yet; each command is safe to run again):
 
 ```powershell
-uv run hnradar fetch-hiring
+uv run hnradar fetch-hiring --check-links
 powershell -File site/_private/sync-dev-assets.ps1
 uv run python site/tools/build_showhn_data.py
 uv run python site/tools/build_pulse_data.py
