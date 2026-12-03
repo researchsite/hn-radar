@@ -35,7 +35,7 @@ def test_the_filter_is_a_checkbox_in_the_job_link_group_and_starts_hidden():
 def test_the_filter_is_shown_only_when_some_job_has_a_check():
     assert "$('hn-reported-field').hidden = !jobs.some(function (j) { return j.linkCheck; });" in INDEX
     # after the jobs are prepared: the line is in load(), after jobs = ...map(prep)
-    assert INDEX.index("jobs = H.jobsList(data).map(prep);") < INDEX.index("$('hn-reported-field').hidden")
+    assert INDEX.index("jobs = H.jobsList(data).map(prep);") < INDEX.index("$('hn-reported-field').hidden = !jobs.some(")
 
 
 def test_the_filter_is_part_of_filters_passes_active_clear_chips_events_and_the_address():
@@ -45,7 +45,7 @@ def test_the_filter_is_part_of_filters_passes_active_clear_chips_events_and_the_
     assert "$('hn-reported').checked = false" in INDEX  # clear all
     assert "$('hn-reported').checked = next.f.hideReported" in INDEX  # removing the chip
     assert "$('hn-reported').addEventListener('change', reset);" in INDEX
-    assert "if (q.get('hidereported') === '1') $('hn-reported').checked = true;" in INDEX
+    assert "if (q.get('hidereported') === '1' && !$('hn-reported-field').hidden) $('hn-reported').checked = true;" in INDEX   # not when the file has no check: the box is hidden then and the filter would be a chip that does nothing
 
 
 def test_a_job_is_prepared_with_its_check_through_the_helper_never_from_the_raw_value():
@@ -117,4 +117,20 @@ def test_the_card_styles_exist_and_use_only_the_site_colours_and_a_calm_motion()
         assert not re.search(r"#[0-9a-fA-F]{3,8}", stripped.replace("#fff", "")), f"a new colour instead of a site token: {line}"
     assert block.count("-webkit-mask: var(--hn-ico) center / contain no-repeat; mask: var(--hn-ico) center / contain no-repeat;") == 2   # one rule draws the card icons, one the arrow on a linked badge
     assert "a.rw-hn-badge--link { display: inline-flex; align-items: center; gap: 4px; text-decoration: none;" in CSS   # a linked badge is not underlined at rest
+    assert ".rw-hn-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; }" in CSS   # a small gap: the separators between the items are text
     assert "prefers-reduced-motion" in CSS[CSS.index("/* Result card (issue 129 pass)"):]
+
+
+def test_the_box_is_shown_before_the_address_is_read_so_the_guard_sees_the_final_state():
+    assert INDEX.index("$('hn-reported-field').hidden = !jobs.some(") < INDEX.index("        fromQuery();")
+
+
+def test_the_hidden_label_rule_is_in_the_style():
+    assert ".rw-hn-check[hidden] { display: none; }" in CSS   # .rw-hn-check sets a display, which would show the hidden label on a file with no check
+
+
+def test_the_card_details_keep_a_separator_in_their_text():
+    card = INDEX[INDEX.index("function card(j) {"):INDEX.index("// ---- insights over the current results ----")]
+    meta = card[card.index("className: 'rw-hn-meta'"):card.index("if (j.stack.length)")]
+    dot = chr(0xB7)   # the middle dot, as the old card joined its parts
+    assert meta.count(f"' {dot} '") == 2, "role, place and remote are copied as Engineer " + dot + " London " + dot + " Remote, not run together"

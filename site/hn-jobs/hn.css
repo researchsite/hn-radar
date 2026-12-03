@@ -110,7 +110,7 @@ dialog.rw-hn-dialog :focus-visible { outline: 2px solid var(--hn-focus); outline
 .rw-hn-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 0.875rem; }
 .rw-hn-linkbtn { background: none; border: 0; padding: 4px 0; min-height: 32px; font: inherit; font-weight: 600; color: var(--hn-link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* Result card (issue 129 pass): icons are masks, so they take the text colour in both themes and add no colour of their own */
-.rw-hn-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.rw-hn-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; }   /* the separators between the items are text, so the gap is small */
 .rw-hn-meta-item { display: inline-flex; align-items: center; gap: 6px; }
 .rw-hn-meta-item::before, .rw-hn-cta::after, .rw-hn-act::before { content: ""; flex: none; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--hn-ico) center / contain no-repeat; mask: var(--hn-ico) center / contain no-repeat; }
 .rw-hn-meta--role { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='2'%20y='7'%20width='20'%20height='14'%20rx='2'/%3E%3Cpath%20d='M16%2021V5a2%202%200%200%200-2-2h-4a2%202%200%200%200-2%202v16'/%3E%3C/svg%3E"); }

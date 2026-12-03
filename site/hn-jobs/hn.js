@@ -213,7 +213,7 @@
   // ---- the link check (issue 129): what the page may say about a job's `link_check` ----
   // The data is untrusted: the words on the page are ours, never the data's. The status must be one of four; the evidence link must be a urlscan.io result
   // page; the reason of an `unknown` is never shown (our own sentence for the reasons we know, a generic one for any other); and a check whose link is not
-  // this job's link (another host or path) is ignored, as the Python side drops such a check. Nothing here says a link is safe: "no known reports" is not that.
+  // this job's link (as the producer normalises it) is ignored, as the Python side drops such a check. Nothing here says a link is safe: "no known reports" is not that.
   var LINK_STATUS = {
     clean: { label: 'Link: no known reports', tone: 'ok' },
     suspicious: { label: 'Link reported: suspicious', tone: 'warn' },
@@ -227,13 +227,25 @@
     [/scan prevented/i, 'urlscan.io does not scan this site'],
     [/no verdict/i, 'urlscan.io has no verdict for this page']
   ];
-  function sameLink(a, b) {   // host (without www) and path (without a trailing slash); the query and the fragment do not count
-    var x = new URL(a.href), y = new URL(b.href);
-    var path = function (u) { return u.pathname.replace(/\/+$/, '') || '/'; };
-    return x.hostname.replace(/^www\./, '') === y.hostname.replace(/^www\./, '') && path(x) === path(y);
+  // The link as the Python side stores it (urlscan.normalize_link): scheme, host, port and path, and of the query only a job id; no fragment. A check is
+  // shown only when its stored `link` is exactly this, so two postings that differ only in a job id (?gh_jid=1, ?gh_jid=2) never share a verdict.
+  var JOB_PARAMS = { gh_jid: 1, ashby_jid: 1, jid: 1, job: 1, job_id: 1, jobid: 1, id: 1, posting: 1, posting_id: 1, req: 1, req_id: 1, reqid: 1, requisition: 1 };
+  var JOB_ID_VALUE = /^(?:[0-9]{1,12}|[A-Za-z]{1,4}[-_]?[0-9]{1,12}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+  function normalizeLink(raw) {
+    var u;
+    try { u = new URL(String(raw).trim()); } catch (e) { return ''; }
+    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname || u.username || u.password) return '';
+    var kept = {};
+    u.searchParams.forEach(function (value, name) {
+      var n = name.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(JOB_PARAMS, n) && JOB_ID_VALUE.test(value) && !Object.prototype.hasOwnProperty.call(kept, n)) kept[n] = value;
+    });
+    var query = Object.keys(kept).sort().map(function (n) { return n + '=' + kept[n]; }).join('&');
+    return u.protocol + '//' + u.host + u.pathname + (query ? '?' + query : '');
   }
   function dateLabel(raw) {   // "2 Dec 2026", in UTC; '' when it is not an ISO date
-    if (typeof raw !== 'string' || raw.length > 40 || !/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(raw)) return '';
+    var m = typeof raw === 'string' && raw.length <= 40 ? /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(raw) : null;
+    if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate()) return '';   // a day that is not on the calendar (2026-02-30) is left out
     var t = Date.parse(raw);
     if (isNaN(t)) return '';
     var d = new Date(t);
@@ -243,8 +255,9 @@
     if (!raw || typeof raw !== 'object') return null;   // an array has no string `status`, so the next test refuses it too
     var def = typeof raw.status === 'string' && Object.prototype.hasOwnProperty.call(LINK_STATUS, raw.status) ? LINK_STATUS[raw.status] : null;
     if (!def) return null;
-    var job = safeUrl(jobUrl), checked = safeUrl(raw.link);
-    if (!job || !checked || !sameLink(job, checked)) return null;
+    if (raw.source !== 'urlscan') return null;   // the words are urlscan's: a check of another source, or with none, is not shown as one
+    var want = typeof jobUrl === 'string' ? normalizeLink(jobUrl) : '';
+    if (!want || raw.link !== want) return null;
     var on = dateLabel(raw.checked_at);
     var report = typeof raw.report_url === 'string' && REPORT_URL.test(raw.report_url) ? raw.report_url : '';
     var detail;

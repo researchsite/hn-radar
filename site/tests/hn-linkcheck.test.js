@@ -107,14 +107,42 @@ test('a verdict about another host or another path is not shown for this job', (
   assert.equal(H.linkCheckInfo(check({ link: 'https://acme.example.evil.example/jobs/1' }), LINK), null);
 });
 
-test('the same link in another spelling matches: www, case of the host, a trailing slash, the query, the fragment', () => {
+test('the same link matches as the producer sees it: the case of the host, the fragment, tracking parameters and a bare host are not differences', () => {
   const same = (checked, job) => assert.notEqual(H.linkCheckInfo(check({ link: checked }), job), null, checked + ' vs ' + job);
-  same('https://acme.example/jobs/1', 'https://www.acme.example/jobs/1');
-  same('https://www.acme.example/jobs/1', 'https://acme.example/jobs/1');
   same('https://acme.example/jobs/1', 'https://ACME.example/jobs/1');
-  same('https://acme.example/jobs/1', 'https://acme.example/jobs/1/');
-  same('https://acme.example/', 'https://acme.example');
   same('https://acme.example/jobs/1', 'https://acme.example/jobs/1?utm_source=hn#apply');
+  same('https://acme.example/', 'https://acme.example');
+  same('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme?utm_source=hn&gh_jid=123#top');
+  same('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme?GH_JID=123');
+  same('https://boards.example/acme', 'https://boards.example/acme?token=abcdefghijklmnopqrstuvwxyz0123456789');
+  same('https://boards.example/acme', 'https://boards.example/acme?gh_jid=abcdefghijklmnopqrstuvwxyz0123456789');   // a job-id name with a value that is not shaped like an id is dropped as well   // a long value is not a job id: dropped on both sides
+});
+test('a verdict about a different link is not shown: scheme, www, port, trailing slash and a different job id are differences', () => {
+  const differ = (checked, job) => assert.equal(H.linkCheckInfo(check({ link: checked }), job), null, checked + ' vs ' + job);
+  differ('https://acme.example/jobs/1', 'http://acme.example/jobs/1');
+  differ('https://acme.example/jobs/1', 'https://www.acme.example/jobs/1');
+  differ('https://www.acme.example/jobs/1', 'https://acme.example/jobs/1');
+  differ('https://acme.example/jobs/1', 'https://acme.example:8443/jobs/1');
+  differ('https://acme.example/jobs/1', 'https://acme.example/jobs/1/');
+  differ('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme?gh_jid=124');   // two postings on one page
+  differ('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme');
+  differ('https://boards.example/acme', 'https://boards.example/acme?gh_jid=123');
+  differ('https://boards.example/acme?gh_jid=123', 'https://boards.example/acme?job=123');
+  differ('https://acme.example/jobs/1', 'https://user:pw@acme.example/jobs/1');
+});
+test('only a urlscan check is shown as one: any other source, or none, is ignored', () => {
+  [undefined, null, '', 'URLSCAN', 'urlscan.io', 'virustotal', 5, ['urlscan'], {}].forEach((source) => assert.equal(H.linkCheckInfo(check({ source }), LINK), null, JSON.stringify(source)));
+  const noSource = check(); delete noSource.source;
+  assert.equal(H.linkCheckInfo(noSource, LINK), null);
+  const jobs = [{ url: LINK, link_check: check({ source: 'virustotal' }) }];
+  assert.equal(H.summarizeLinkChecks(jobs), null, 'a check of another source is not counted');
+});
+test('a date that is not on the calendar is left out, a real one is kept', () => {
+  const on = (checked_at) => H.linkCheckInfo(check({ checked_at }), LINK).checkedOn;
+  ['2026-02-30', '2026-02-29', '2026-04-31', '2026-00-10', '2026-12-32', '2026-13-01', '2026-02-30T08:00:00Z', '2026-06-00'].forEach((v) => assert.equal(on(v), '', v));
+  assert.equal(on('2026-02-28'), '28 Feb 2026');
+  assert.equal(on('2028-02-29'), '29 Feb 2028');
+  assert.equal(on('2026-12-02T23:30:00-05:00'), '3 Dec 2026');   // the offset moves the UTC day; the calendar check is on the date as written
 });
 
 // ---- the evidence link ----
@@ -307,7 +335,7 @@ test('the full form adds the sentence under the badge, as text', () => {
 });
 
 test('no node of the badge has an innerHTML or an on* attribute, and no text carries markup, whatever the data says', () => {
-  const hostile = D.linkCheckInfo({ status: 'unknown', reason: '<img src=x onerror=alert(1)>', link: LINK, checked_at: '"><script>', report_url: '"><script>' }, LINK);
+  const hostile = D.linkCheckInfo({ status: 'unknown', source: 'urlscan', reason: '<img src=x onerror=alert(1)>', link: LINK, checked_at: '"><script>', report_url: '"><script>' }, LINK);
   [info(), info({ status: 'malicious' }), hostile].forEach((i) => {
     walk(D.linkBadge(i, true), (n) => {
       assert.ok(!('innerHTML' in n));
@@ -337,7 +365,7 @@ test('the tooltip of the badge is cut at exactly 300 characters: 300 stays whole
 });
 
 test('every label names the link, so it cannot be read as being about the company or the job', () => {
-  const labels = ['clean', 'suspicious', 'malicious', 'unknown'].map((status) => H.linkCheckInfo({ status, link: LINK }, LINK).label);
+  const labels = ['clean', 'suspicious', 'malicious', 'unknown'].map((status) => H.linkCheckInfo({ status, source: 'urlscan', link: LINK }, LINK).label);
   labels.forEach((label) => assert.match(label, /^Link[: ]/));
-  assert.match(H.linkCheckInfo({ status: 'clean', link: LINK }, LINK).detail, /about the link only, not the company or the job/);
+  assert.match(H.linkCheckInfo({ status: 'clean', source: 'urlscan', link: LINK }, LINK).detail, /about the link only, not the company or the job/);
 });

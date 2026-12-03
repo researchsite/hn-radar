@@ -193,8 +193,8 @@
     if (showMonths && j.month) title.appendChild(el('span', { className: 'rw-hn-month' }, H.monthLabel(j.month)));
     li.appendChild(title);
     li.appendChild(el('p', { className: 'rw-hn-meta' }, [
-      el('span', { className: 'rw-hn-meta-item rw-hn-meta--role' }, j.role || 'Role not stated'),
-      el('span', { className: 'rw-hn-meta-item rw-hn-meta--place' }, j.location || 'Location not stated'),
+      el('span', { className: 'rw-hn-meta-item rw-hn-meta--role' }, j.role || 'Role not stated'), ' · ',   // the separators are text, so copying the card gives "Engineer · London · Remote"
+      el('span', { className: 'rw-hn-meta-item rw-hn-meta--place' }, j.location || 'Location not stated'), ' · ',
       el('span', { className: 'rw-hn-meta-item rw-hn-meta--remote' }, H.remoteLabel(j))
     ]));
     if (j.stack.length) {
@@ -407,7 +407,7 @@
     var q = new URLSearchParams(location.search);
     var r = q.get('remote'); if (['yes', 'hybrid', 'no', 'unknown'].indexOf(r) !== -1) $('r-' + (r === 'unknown' ? 'unk' : r === 'hybrid' ? 'hyb' : r)).checked = true;
     if (q.get('link') === '1') $('hn-link').checked = true;
-    if (q.get('hidereported') === '1') $('hn-reported').checked = true;
+    if (q.get('hidereported') === '1' && !$('hn-reported-field').hidden) $('hn-reported').checked = true;   // not when the file has no check: the box is hidden then, and the filter would be a chip that does nothing
     if (showMonths) { var mo = H.monthFromQuery(q.get('month'), H.monthsIn(jobs)); if (mo !== 'all') $('hn-month').value = mo; }
     if (q.get('q')) $('hn-q').value = clean(q.get('q')).slice(0, 80);
     q.getAll('stack').forEach(function (s) {
