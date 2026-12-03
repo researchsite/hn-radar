@@ -69,6 +69,15 @@ def test_a_remark_about_the_thread_the_market_or_not_hiring_is_not_a_post(text):
         "Globex are hiring a Python developer. Hard job market, so we are flexible.",
         "Initech is currently hiring in this job market.",
         "Hooli is now seeking a designer, whatever the job market says.",
+        "Initech is currently seeking engineers. Tough job market.",
+        "Hooli is currently looking for a designer in this job market.",
+        "Hiring backend engineers in Berlin, not hiring contractors.",                              # the review's own example: an opener, with an exclusion
+        "Hiring: backend engineers. We are not hiring recruiters.",
+        "Now hiring backend engineers, not hiring juniors.",
+        "Currently hiring in Berlin - not hiring remote.",
+        "Acme is actively hiring engineers; not hiring contractors.",
+        "Looking to hire two engineers, not hiring interns.",
+        "Rough job market, so a small team. Hiring one engineer, not hiring a manager.",            # an opener after a full stop
         "India",
         "",
         R_MARKET * 2,                                                                              # over the length cap: a long post the parser read badly stays visible
@@ -95,6 +104,17 @@ def test_each_signal_about_the_thread_or_the_market_is_a_remark_when_nothing_in_
     assert is_remark(f"Just thinking about {phrase} today, nothing more.") is True
 
 
+@pytest.mark.parametrize("stop", [".", "!", "?", ":"])
+def test_an_opening_hiring_after_a_sentence_end_is_a_job_cue_and_a_hiring_in_the_middle_of_a_sentence_is_not(stop):
+    assert is_remark(f"Thinking about the job market{stop} Hiring one engineer, not hiring a manager.") is False
+    assert is_remark("Thinking about the job market: it is odd that everyone is so slow at hiring, and I am not hiring.") is True   # "hiring" inside a sentence is no opener
+
+
+def test_a_remark_that_mentions_hiring_without_saying_it_is_hiring_stays_a_remark():
+    assert is_remark("I am not hiring, sorry. Good luck in this job market.") is True
+    assert is_remark("Wondering about the job market: are companies hiring less? I am not hiring.") is True
+
+
 def test_a_header_with_a_remark_signal_and_no_job_cue_is_still_a_post():
     assert is_remark("Acme | Dev | Berlin\nSaw this thread today.") is False
     assert is_remark("Saw this thread today.\nAcme | Dev | Berlin") is True   # only the FIRST line decides: a pipe on a later line is not a header
@@ -106,7 +126,7 @@ def test_the_text_is_stripped_before_its_length_is_counted():
     assert is_remark("  \n" + at + "\n  ") is True and is_remark("  \n" + at + "x\n  ") is False
 
 
-@pytest.mark.parametrize("cue", ["we are hiring", "we're hiring", "is hiring", "Acme is seeking", "Acme is looking", "Acme are hiring", "Acme is currently hiring", "Acme is now seeking", "we're looking", "apply", "salary", "equity", "requirements", "responsibilities", "full-time", "visa", "benefits", "send your CV", "join us", "join our team"])
+@pytest.mark.parametrize("cue", ["Hiring backend engineers", "Now hiring", "Currently hiring", "Actively hiring", "to hire", "we are hiring", "we're hiring", "is hiring", "Acme is seeking", "Acme is looking", "Acme are hiring", "Acme is currently hiring", "Acme is currently seeking", "Acme is currently looking", "Acme is now seeking", "we're looking", "apply", "salary", "equity", "requirements", "responsibilities", "full-time", "visa", "benefits", "send your CV", "join us", "join our team"])
 def test_each_cue_of_a_real_job_keeps_a_post_even_with_a_remark_signal(cue):
     assert is_remark(f"Thinking about this thread: {cue} please.") is False
 

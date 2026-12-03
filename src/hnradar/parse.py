@@ -438,6 +438,7 @@ _REMARK_SIGNAL = re.compile(
 )
 _JOB_CUE = re.compile(
     r"\bwe(?:['’]re| are)\s+(?:\w+\s+)?(?:hiring|looking|seeking)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:hiring|looking|seeking)\b|"
+    r"(?:^|[.!?:]\s+)hiring\b|\b(?:currently|now|actively)\s+hiring\b|\bto hire\b|"   # "Hiring backend engineers, not hiring contractors": an opener is a job
     r"\b(?:apply|salary|equity|requirements|responsibilities|visa|benefits)\b|"
     r"\bfull[- ]?time\b|\bsend (?:your |us your )?(?:cv|resume)\b|\bjoin (?:us|our)\b",
     re.I,
