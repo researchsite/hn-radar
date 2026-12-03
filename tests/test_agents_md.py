@@ -92,7 +92,7 @@ def test_rule_11_names_every_way_to_write_html_and_the_link_rule():
     assert "only `http:` and `https:`; never `javascript:`, `data:` or `vbscript:`" in flat
     assert "only after `H.safeUrl` or `H.hnItemUrl` accepts it" in flat
     # code run from a string is the same danger as HTML parsed from one (the review of issue 47 found `Function(...)` and timer strings uncovered)
-    assert "or run as code (`Function(...)`, a string given to `setTimeout` or `setInterval`)" in flat
+    assert "or run as code (`Function(...)`, `setTimeout` or `setInterval` given anything but an inline function)" in flat
 
 
 def test_rule_11_allows_fixed_markup_so_it_does_not_flag_every_innerhtml():

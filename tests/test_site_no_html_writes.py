@@ -14,14 +14,16 @@ PAGES = ROOT / "site" / "hn-jobs"
 
 # An API that turns a string into HTML or code. `srcdoc` and `javascript:` are here too: they run what a string says.
 # Every mention counts, not only a call that looks like one: a trailing `\b` after `eval(` once let eval('x') through (review of issue 47), so `eval` is matched as a word and
-# `Function` as a capitalised word (the keyword `function` is not it), and a string handed to a timer is code too. This guards against an accident, not against an author who
-# means to hide a call (`window["ev" + "al"]`): the review and rule 11 are the second line.
+# `Function` as a capitalised word (the keyword `function` is not it). A timer is code when its first argument is a string, and a string can be on the next line or in a variable,
+# so a timer may be given ONLY an inline function or arrow (every real use is `setTimeout(function () { ... }, ms)`): anything else is flagged and needs a person's decision. The
+# text is scanned as a whole, so a call split over lines is seen. This guards against an accident, not against an author who means to hide a call (`window["ev" + "al"]`): the
+# review and rule 11 are the second line.
 DANGEROUS = re.compile(
     r"\b(?:innerHTML|outerHTML|insertAdjacentHTML|srcdoc|createContextualFragment|DOMParser|setHTML)\b"
     r"|\bdocument\s*\.\s*write(?:ln)?\b"
     r"|\beval\b"
     r"|(?-i:\bFunction\b)"
-    r"|\bset(?:Timeout|Interval)\s*\(\s*['\"`]"
+    r"|\bset(?:Timeout|Interval)\s*\((?!\s*(?:async\b|function\b|\([^()]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>))"
     r"|javascript:",
     re.I,
 )
@@ -37,7 +39,13 @@ def scanned_files():
 
 
 def hits(text):
-    return [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1) if DANGEROUS.search(line)]
+    """(line number, stripped line) of every match, in order, once per line; a match that spans lines is reported at the line it starts on."""
+    lines = text.split("\n")
+    found = {}
+    for match in DANGEROUS.finditer(text):
+        number = text.count("\n", 0, match.start()) + 1
+        found[(number, lines[number - 1].strip())] = None
+    return list(found)
 
 
 def test_the_scan_finds_the_pages_and_scripts_it_is_meant_to_cover():
@@ -59,6 +67,12 @@ def test_the_pattern_catches_every_way_to_write_html_and_ignores_plain_text():
         "eval('x')", 'eval("x")', "eval(`x`)", "eval (x)", "eval( 'x' )", "window.eval('x')", "window['eval']('x')", "(0, eval)('x')", "globalThis.eval(code)",   # the quoted forms were the hole
         "Function('return 1')", "new Function('return 1')", "new  Function ('x')", "window.Function('x')", "globalThis['Function']('x')", "Function.prototype.constructor('x')",
         "setTimeout('alert(1)', 0)", 'setInterval("x", 5)', "setTimeout(`x`, 1)", "window.setTimeout ( 'x' , 1)", "SETTIMEOUT('x', 1)",
+        # the review of issue 47, round 2: a string on the next line, or in a variable, reached a timer unseen
+        "setTimeout(\n  'x', 5)", "setTimeout(\ncode, 5)", "setInterval(\n`x`, 1)", "setTimeout(  \n\n  'x', 5)", "document\n  .write(x)", "eval\n('x')",
+        "setTimeout(code, 5)", "setTimeout(js + 'x', 5)", "window.setTimeout(code, 1)", "setTimeout(window.code, 5)", "setTimeout(fn, 5)", "setInterval(tick, 10)",
+        "setTimeout(`${x}`, 5)", "setTimeout(getCode(), 5)", "setTimeout(a || b, 5)", "setTimeout(cb.bind(null), 5)", "setTimeout ('x', 5)", "setInterval (code, 5)",
+        # a bracket before the argument, and an arrow later on the same line, must not make a variable look like an arrow function
+        "setTimeout((code), 5); const f = () => 1;", "setTimeout((code)(), 5); go(() => 1)", "setTimeout((a, b), 5); h(x => x)", "setInterval((js), 1); items.map(i => i)", "setTimeout" + chr(9) + "(code, 5)",
     ],
 )
 def test_the_forms_that_once_slipped_through_are_caught(bad):
@@ -69,12 +83,36 @@ def test_the_forms_that_once_slipped_through_are_caught(bad):
     "fine",
     [
         "function (root, factory) {", "function(x) { return x; }", "var f = function () {};", "(function () {})();", "arr.forEach(function (n) {})",   # the keyword is not the constructor
-        "setTimeout(fn, 5)", "setTimeout(function () {}, 5)", "setInterval(tick, 10)", "setTimeout(() => go(), 5)", "clearTimeout(timer)",
+        "setTimeout(function () {}, 5)", "setTimeout(() => go(), 5)", "clearTimeout(timer)", "clearInterval(timer)",
+        "setTimeout(async function () {}, 5)", "setTimeout(async () => {}, 5)", "setTimeout(e => go(e), 5)", "setTimeout((a, b) => go(), 5)", "setTimeout(\n  function () {}, 5)",
+        "setTimeout(function(){ x(); }, 5)", "var timer = setTimeout(function () { timedOut = true; c.abort(); }, DATA_TIMEOUT_MS);",   # the shape of every real use
+        "timer = ms > 0 ? setTimeout(function () { timedOut = what; ctl.abort(); }, ms) : null;", "setInterval(function () { tick(); }, 1000)",
         "var evaluation = 1", "medieval()", "retrieval(x)", "functional(x)", "FunctionalThing(x)", "var evalue = 2", "evaluate(x)",
     ],
 )
 def test_the_look_alikes_are_left_alone(fine):
     assert hits(fine) == [], fine
+
+
+def test_a_call_split_over_lines_is_reported_at_its_first_line():
+    assert hits("a\nsetTimeout(\n'x', 1)\nb") == [(2, "setTimeout(")]
+    assert hits("a\ndocument\n  .write(x)\nb") == [(2, "document")]
+
+
+def test_two_hits_on_one_line_are_one_report_and_crlf_files_report_the_right_line():
+    assert hits("eval('a'); eval('b')") == [(1, "eval('a'); eval('b')")]
+    assert hits("a\r\nsetTimeout(code, 1)\r\nb\r\n") == [(2, "setTimeout(code, 1)")]
+
+
+def test_a_unicode_line_separator_is_not_a_line_break_for_the_report():
+    """Only a newline starts a new line, as in an editor and in `git grep`: str.splitlines would also split on these and report the wrong line."""
+    for sep in (chr(0x2028), chr(0x2029), "\x0b", "\x0c", "\x85", "\x1c"):  # LINE SEPARATOR, PARAGRAPH SEPARATOR, vertical tab, form feed, next line, file separator
+        assert hits(f"a{sep}b\nsetTimeout(code, 1)") == [(2, "setTimeout(code, 1)")], repr(sep)
+
+
+def test_text_with_no_hit_has_no_report_and_the_line_count_is_right_after_blank_lines():
+    assert hits("") == [] and hits("var a = 1;\n\n\nvar b = 2;\n") == []
+    assert hits("\n\n\nel.innerHTML = x") == [(4, "el.innerHTML = x")]
 
 
 def test_no_page_or_script_writes_html_or_runs_a_string():
