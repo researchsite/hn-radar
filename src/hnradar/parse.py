@@ -283,10 +283,15 @@ def _clean_company(name: str) -> str:
 # A link on the first line is removed before the company is read (issue after #145): the cut at the first colon of "https://huq.io/" left "https" as the company, and "Acme https://acme.com
 # is hiring" gave "Acme https". A first line that is only a link gives "Unknown": a company guessed from a host is a guess, and a wrong company is worse than none.
 _FIRST_LINE_LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)
+# A line that STARTS with "is hiring", "are looking", "is seeking" has no name in it ("https://acme.com is hiring in Berlin" leaves "is hiring in Berlin", which the cut at " is hiring" does not see at the
+# start of a line, and it became the company; the same for the line "is hiring in Berlin" without a link). "Seeking Alpha is hiring" and "Issuu is hiring" are untouched: the verb must start the line.
+_LEADING_VERB = re.compile(r"(?:is|are)\s+(?:hiring|looking|seeking)\b", re.I)
 
 
 def _guess_company(first_line: str) -> str:
     line = _LEADING_FILLER.sub("", _FIRST_LINE_LINK.sub(" ", first_line).strip())
+    if _LEADING_VERB.match(line):
+        return "Unknown"
     name = _COMPANY_END.split(line, maxsplit=1)[0]
     # The cut can land on the comma in "Acme, Inc."; keep the legal suffix.
     suffix = _COMPANY_SUFFIX.match(line, len(name))
@@ -450,12 +455,22 @@ _JOB_CUE = re.compile(
 )
 
 
+HEADER_LINE_CHARS = 120  # a first line this short that has a role word or a spaced dash is a header, whatever it says later (issue after #145)
+
+
+def _looks_like_a_header(first_line: str) -> bool:
+    """A pipe, or a short first line with a spaced dash or a role word: "Acme - Senior Backend Engineer - Berlin", "DevOps Engineer". A remark is a sentence, so a long line never is."""
+    if "|" in first_line:
+        return True
+    return len(first_line) <= HEADER_LINE_CHARS and bool(_DASH.search(first_line) or _ROLE.search(first_line))
+
+
 def is_remark(text: str) -> bool:
     """True when the plain-text comment is a remark about the thread, the job market or hiring in general, or says its author is not hiring. See the rules above."""
     text = text.strip()
     if len(text) > REMARK_CHARS:   # an empty text has no signal, so it is never a remark
         return False
-    if "|" in text.split("\n", 1)[0]:
+    if _looks_like_a_header(text.split("\n", 1)[0]):
         return False
     return bool(_REMARK_SIGNAL.search(text)) and not _JOB_CUE.search(text)
 

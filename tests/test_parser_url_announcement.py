@@ -55,6 +55,36 @@ def test_a_name_is_kept_when_a_link_is_beside_it_and_a_name_that_only_looks_like
     assert parse_comment(1, line).company == company
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "https://acme.com is hiring in Berlin", "https://acme.com is hiring: remote only", "www.acme.com are hiring now", "https://acme.com is hiring", "https://acme.com is looking for people in Berlin",
+        "https://acme.com are seeking designers in Paris", "HTTPS://ACME.COM IS HIRING IN BERLIN", "https://acme.com is hiring a Python engineer",
+        "is hiring in Berlin", "is hiring", "are hiring now", "Is Hiring In Berlin", "is looking for people", "are seeking designers",   # the same bug without a link: a line that starts with the verb has no name in it
+    ],
+)
+def test_a_line_that_starts_with_a_hiring_phrase_has_no_company_in_it(line):
+    """The review of the data PR: removing the link left "is hiring in Berlin", which the company cut does not recognise at the start of a line, and it became the company."""
+    job = parse_comment(1, line)
+    assert job.company == "Unknown"
+    assert job.role != "is hiring a Python engineer"
+
+
+@pytest.mark.parametrize(
+    "line, company",
+    [
+        ("Issuu is hiring a designer in Berlin", "Issuu"), ("Areas Ltd are hiring in Paris", "Areas Ltd"), ("Seeking Alpha is hiring a developer in Berlin", "Seeking Alpha"),
+        ("Looking Glass is looking for people in Berlin", "Looking Glass"), ("Isis Labs are hiring in Berlin", "Isis Labs"), ("Hiring Hub is hiring in Berlin", "Hiring Hub"),
+        ("https://acme.com Issuu is hiring in Berlin", "Issuu"),
+        # the verb must be a whole word on its own: "is" glued to the next word, or a longer word after it, is a name
+        ("Islooking Co is hiring in Berlin", "Islooking Co"), ("Arehiring Ltd are hiring in Berlin", "Arehiring Ltd"),
+        ("Is Lookingglass Labs is hiring in Berlin", "Is Lookingglass Labs"), ("Are Seekingalpha Inc are hiring in Berlin", "Are Seekingalpha Inc"), ("Is Hiringhub Inc is hiring in Berlin", "Is Hiringhub Inc"),
+    ],
+)
+def test_a_company_whose_name_starts_with_those_letters_keeps_its_name(line, company):
+    assert parse_comment(1, line).company == company
+
+
 def test_a_pipe_header_is_read_as_before():
     job = parse_comment(1, "Huq | https://huq.io | Senior Engineer | London")
     assert (job.company, job.role) == ("Huq", "Senior Engineer")
@@ -106,6 +136,61 @@ def test_a_job_post_that_mentions_the_front_page_is_still_a_job(text):
 @pytest.mark.parametrize("cue", ["we are hiring", "we're hiring", "is hiring", "Acme is seeking", "Acme is looking", "apply", "salary", "equity", "requirements", "responsibilities", "full-time", "visa", "benefits", "send your CV", "join us", "to hire"])
 def test_each_job_cue_keeps_a_post_that_mentions_the_front_page(cue):
     assert is_remark(f"The frontpage: {cue} please.") is False
+
+
+EM, EN = chr(0x2014), chr(0x2013)   # an em dash and an en dash, written as code points so the file stays plain ASCII
+
+
+def test_the_post_of_the_review_with_a_dash_header_and_the_front_page_is_a_job():
+    """The local review of the data PR: no pipe, a header with dashes, a duty line, and a mention of the front page; none of the job cues of _JOB_CUE matches it."""
+    post = f"Acme {EM} Senior Backend Engineer {EM} Berlin (Remote)\nBuild APIs for our data platform; we were featured on the front page of Hacker News"
+    assert is_remark(post) is False
+
+
+@pytest.mark.parametrize(
+    "first_line",
+    [
+        f"Acme {EM} Senior Backend Engineer {EM} Berlin (Remote)", f"Acme {EN} Senior Backend Engineer {EN} Berlin", "Acme - Senior Backend Engineer - Berlin", "Acme - Berlin",   # a spaced dash
+        "Senior Backend Engineer at Acme, Berlin", "DevOps Engineer", "Product Designer, Acme (Berlin)", "Acme is based in Berlin, we need a designer",                       # a role word
+    ],
+)
+def test_a_short_first_line_that_is_a_header_keeps_the_post_even_when_it_mentions_the_front_page(first_line):
+    assert is_remark(f"{first_line}\nSorry, it was not on the front page today.") is False
+
+
+@pytest.mark.parametrize(
+    "first_line",
+    ["Sorry-it was not on the front page today", f"Not hiring{EM}sorry about the frontpage", "Hi all: sorry this did not hit the frontpage today", "Sorry about the front page"],
+)
+def test_a_first_line_with_no_pipe_no_spaced_dash_and_no_role_word_is_not_a_header(first_line):
+    assert is_remark(first_line) is True
+
+
+def test_a_long_first_line_is_not_a_header_even_with_a_role_word_or_a_dash():
+    """A remark is one long sentence: the sentence of the data, with developers in it, and the same with a spaced dash, are remarks. Only a SHORT first line can be a header."""
+    from test_parser_135 import R_MARKET
+    assert is_remark(R_MARKET + " The frontpage was empty.") is True
+    assert is_remark("Sorry about the frontpage " + "x" * 90 + " - and that is all I wanted to say about it, developers.") is True
+
+
+@pytest.mark.parametrize("filler, header", [(" Engineer ", "role word"), (" - ", "spaced dash")])
+def test_the_header_limit_is_exactly_120_characters(filler, header):
+    base = "Acme" + filler + "x" * 200
+    at, over = base[:120], base[:121]
+    assert (len(at), len(over)) == (120, 121)
+    note = "\nSorry, it was not on the front page today."
+    assert is_remark(at + note) is False, f"{header} in a first line of exactly 120 characters is a header"
+    assert is_remark(over + note) is True, f"{header} in a first line of 121 characters is not"
+
+
+def test_a_pipe_makes_a_header_whatever_the_length_and_only_on_the_first_line():
+    assert is_remark("x" * 300 + " | Berlin\nSorry, it was not on the front page today.") is False
+    assert is_remark("Sorry, it was not on the front page today.\nAcme | Senior Engineer | Berlin") is True
+
+
+def test_a_short_remark_with_a_role_word_is_read_as_a_header_the_accepted_cost():
+    """A miss costs a row on the page, a wrong drop costs a job: so a short first line with a role word is kept, even when it is a remark."""
+    assert is_remark("Not hiring, I am a developer") is False
 
 
 def test_the_length_cap_still_holds_for_the_front_page_signal():
