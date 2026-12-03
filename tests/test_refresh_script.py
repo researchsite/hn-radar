@@ -59,3 +59,9 @@ def test_the_documented_schtasks_command_quotes_the_script_path():
     for text in (readme, SCRIPT):
         line = next(l for l in text.splitlines() if "schtasks /Create" in l)
         assert '-File \\"' in line and 'refresh-data.ps1\\""' in line
+
+
+def test_a_dry_run_never_checks_links():
+    """Found by the first real dry run: with URLSCAN_API_KEY set, -DryRun started a three-hour link check."""
+    line = next(l for l in CODE.splitlines() if "$haveKey =" in l)
+    assert "-not $DryRun" in line and "-not $SkipLinks" in line
