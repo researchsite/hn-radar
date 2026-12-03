@@ -65,7 +65,7 @@ def check_refresh(new: list[Job], current: list[Job], *, min_jobs: int = MIN_JOB
             if scope and kept < min_ratio * len(scope):
                 problems.append(f"only {kept} of the {len(scope)} jobs of the current file{f' (month {new_month})' if current_month else ''} are still in the new file: a loss of more than {round((1 - min_ratio) * 100)}%")
             if current_month:
-                dropped = (len(current) - len(scope)) - sum(1 for j in new if j.month != new_month)  # jobs of earlier months in the current file minus those still in the new one
+                dropped = sum(1 for j in current if j.month != new_month and j.comment_id not in new_ids)  # by identity: an earlier-month job that is new in the new file must not hide one that left
                 if dropped > 0:
                     notes.append(f"{dropped} jobs of earlier months left the file: the newest thread is thick enough on its own")
 
