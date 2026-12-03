@@ -9,6 +9,39 @@ from dataclasses import dataclass, field
 from hnradar.models import Job, LinkCheck
 from hnradar.sources.urlscan import Cancelled, KeyRejectedError, RateLimitError, UrlscanError, normalize_link
 
+# A file is "checked enough" when at most this share of its links has no link check (issue 137). A few links never get one (urlscan will not scan a site,
+# a link that cannot be sent), so a missing check or two must not block a publish; a run that was forgotten (every link unchecked) must.
+MAX_UNCHECKED_PERCENT = 5
+
+
+def is_checked_link(job: Job) -> bool:
+    """True when the job's saved link check is about the link the job has now."""
+    if job.link_check is None:
+        return False
+    try:
+        return job.link_check.link == normalize_link(job.url)  # no link (None or empty) is refused by normalize_link, so the check is of no link
+    except UrlscanError:
+        return False
+
+
+@dataclass(frozen=True)
+class LinkCoverage:
+    with_link: int  # jobs that have a link
+    checked: int  # of those, the ones with a check of that very link (any status: an `unknown` answer is an answer)
+
+    @property
+    def missing(self) -> int:
+        return self.with_link - self.checked
+
+    @property
+    def enough(self) -> bool:
+        return self.missing * 100 <= self.with_link * MAX_UNCHECKED_PERCENT
+
+
+def link_coverage(jobs: list[Job]) -> LinkCoverage:
+    with_link = [j for j in jobs if j.url]
+    return LinkCoverage(with_link=len(with_link), checked=sum(1 for j in with_link if is_checked_link(j)))
+
 
 @dataclass
 class LinkReport:

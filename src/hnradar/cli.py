@@ -11,7 +11,7 @@ import typer
 
 from hnradar.closed import closing_reply_id, opens_with_closing_notice
 from hnradar.draft.write import write_draft
-from hnradar.links import check_jobs
+from hnradar.links import check_jobs, is_checked_link
 from hnradar.match import TOP_MATCHES, top_matches
 from hnradar.models import Job, LinkCheck, MatchResult, Profile
 from hnradar.parse import is_candidate_profile, is_empty_post, is_remark, parse_comment, previous_thread, thread_month
@@ -24,6 +24,9 @@ from hnradar.sources import github, hn, ollama, urlscan
 
 DRAFT_MATCHES = 10  # best matches tried, in order, until one has a Show HN with a cited bug
 app = typer.Typer(help="HN Radar", no_args_is_help=True)
+
+LINK_WORKERS = 4  # `check-links` defaults, also used by `fetch-hiring --check-links`
+LINK_MAX_WAIT_MINUTES = 180
 
 
 @app.callback()
@@ -47,8 +50,23 @@ def fetch_hiring(
             help="Also keep the previous month's jobs while the newest thread has fewer than this many jobs (0 turns it off).",
         ),
     ] = 150,
+    check_links_after: Annotated[
+        bool,
+        typer.Option(
+            "--check-links",
+            help="After the jobs are written, check their links with urlscan.io, as `check-links` does (needs URLSCAN_API_KEY; the first run on a month takes hours).",
+        ),
+    ] = False,
+    allow_unchecked: Annotated[
+        bool,
+        typer.Option("--allow-unchecked", help="With --check-links: go on without error when there is no API key and the links stay unchecked (it is said in the output)."),
+    ] = False,
 ) -> None:
     """Fetch the latest 'Ask HN: Who is hiring?' thread, write parsed jobs as JSON and print a table."""
+    if allow_unchecked and not check_links_after:
+        raise typer.BadParameter("--allow-unchecked only goes with --check-links")
+    if check_links_after and json_output:
+        raise typer.BadParameter("--check-links needs a jobs file, so it cannot be used with --json")
     previous_story = None
     notes: list[str] = []
     try:
@@ -115,6 +133,13 @@ def fetch_hiring(
         typer.echo(remark_note)
     for j in jobs:
         typer.echo(f"{_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote, j.work_mode)}")
+    if check_links_after and not _check_links_file(target, None, False, LINK_WORKERS, LINK_MAX_WAIT_MINUTES):  # issue 137: the check is part of the refresh
+        if not allow_unchecked:
+            typer.echo(
+                "Error: the links were left unchecked. Set URLSCAN_API_KEY and run `hnradar check-links`, or add --allow-unchecked to go on without the checks.", err=True
+            )
+            raise typer.Exit(1)
+        typer.echo("WARNING: the links were left unchecked (--allow-unchecked): run `hnradar check-links` before you build the site.", err=True)
 
 
 def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int, int, int]:
@@ -330,21 +355,13 @@ def match(
             typer.echo(f"   {_terminal_safe(j.url)}")
 
 
-def _is_checked_link(job: Job) -> bool:
-    """True when the job's saved link check is about the link the job has now."""
-    try:
-        return bool(job.url) and job.link_check.link == urlscan.normalize_link(job.url)
-    except urlscan.UrlscanError:
-        return False
-
-
 @app.command("check-links")
 def check_links(
     jobs_file: Annotated[Path, typer.Option("--jobs", help="Jobs file from `hnradar fetch-hiring`.")] = Path("data/jobs.json"),
     out: Annotated[Path | None, typer.Option(help="Where to write the jobs with their link check (default: the jobs file itself).")] = None,
     no_cache: Annotated[bool, typer.Option("--no-cache", help="Check every link again instead of using a result from the last 14 days.")] = False,
-    workers: Annotated[int, typer.Option("--workers", min=1, max=8, help="Links checked at the same time.")] = 4,
-    max_wait: Annotated[int, typer.Option("--max-wait", min=0, max=1440, help="Longest wait, in minutes, for urlscan's quota to come back (0: never wait, stop at the reserve).")] = 180,
+    workers: Annotated[int, typer.Option("--workers", min=1, max=8, help="Links checked at the same time.")] = LINK_WORKERS,
+    max_wait: Annotated[int, typer.Option("--max-wait", min=0, max=1440, help="Longest wait, in minutes, for urlscan's quota to come back (0: never wait, stop at the reserve).")] = LINK_MAX_WAIT_MINUTES,
 ) -> None:
     """Check each job's link with urlscan.io and store what it found in `link_check` (opt-in).
 
@@ -355,6 +372,12 @@ def check_links(
     The key's quota is limited (100 unlisted scans an hour on a free key, so a first run on a month of links takes about three hours). The command
     reads the quota and waits while 10% or less of any window is left, then goes on by itself; Ctrl-C saves what is done.
     """
+    _check_links_file(jobs_file, out, no_cache, workers, max_wait)
+
+
+def _check_links_file(jobs_file: Path, out: Path | None, no_cache: bool, workers: int, max_wait: int) -> bool:
+    """The work of `check-links`, shared with `fetch-hiring --check-links`. False when there is no API key (nothing was checked and nothing written); True when the
+    run went on, whatever it found. A stopped, failed or interrupted run raises typer.Exit as before."""
     try:
         jobs = _load_jobs(jobs_file)
     except ValueError as exc:
@@ -366,7 +389,7 @@ def check_links(
             urlscan.require_key()
         except urlscan.MissingKeyError as exc:
             typer.echo(f"{exc}\nNo link was checked.", err=True)
-            return
+            return False
         typer.echo(
             f"Checking {len(with_link)} {'link' if len(with_link) == 1 else 'links'} with urlscan.io: each is sent as an unlisted scan and urlscan visits the page "
             f"(10 to 30 seconds a link, {workers} at a time). A link shortener is sent too: urlscan follows it."
@@ -376,7 +399,7 @@ def check_links(
     # a verdict must never stay on a link it was not made for.
     stale = 0
     for j in jobs:
-        if j.link_check is not None and not _is_checked_link(j):
+        if j.link_check is not None and not is_checked_link(j):
             j.link_check = None
             stale += 1
     if stale:
@@ -431,6 +454,7 @@ def check_links(
         raise typer.Exit(130)
     if report.stopped or report.failed:
         raise typer.Exit(1)
+    return True
 
 
 def _write_text_atomic(path: Path, text: str) -> None:

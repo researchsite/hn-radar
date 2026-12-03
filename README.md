@@ -64,6 +64,8 @@ uv run hnradar fetch-hiring --limit 20 --out data/cache/quick.json   # first 20 
 uv run hnradar fetch-hiring --out other.json
 uv run hnradar fetch-hiring --json          # print JSON instead of a table (writes a file only with --out)
 uv run hnradar fetch-hiring --keep-previous-below 100   # keep last month's jobs until the newest thread has 100 jobs (default 150, 0 is off)
+uv run hnradar fetch-hiring --check-links   # the monthly refresh: fetch, then check the links with urlscan.io in the same run (see check-links below)
+uv run hnradar fetch-hiring --check-links --allow-unchecked   # go on without error when there is no URLSCAN_API_KEY (the links stay unchecked; it says so)
 ```
 
 Without `--out` the command writes `data/jobs.json`, which is committed (the careers site reads it), so a limited run would replace the full file: pass `--out` for every experiment, and undo a slip with `git checkout data/jobs.json`. In the table, `-` means the post names no role and `?` means it does not say whether the job is remote.
@@ -112,7 +114,7 @@ A **link shortener** (`bit.ly`, `youtu.be`, `grnh.se`) is sent like any other li
 **Ctrl-C** is safe: the links not started are cancelled and never sent, the checks already running (at most `--workers`) finish, what was checked is saved, and the exit code is 130.
 Run the command again to go on, because the links already checked come from the cache.
 
-Run `check-links` **after** `fetch-hiring`: a refresh writes the jobs file without `link_check`, and the command puts it back. Results from the last 14 days come from the cache
+Run `check-links` **after** `fetch-hiring` (or use `fetch-hiring --check-links`, which does both in one run, with the same defaults: 4 at a time, up to 3 hours of waiting for the quota, and without a key it stops with exit code 1 unless you add `--allow-unchecked`): a refresh writes the jobs file without `link_check`, and the command puts it back. The index build (`site/tools/build_careers_index.py`) **refuses a file where more than 5% of the links have no link check**, so a forgotten run cannot reach the site without a word; `--allow-unchecked` builds anyway and says so. Results from the last 14 days come from the cache
 (`data/cache/`), so the second run only scans links that are new or older than that.
 
 ### showhn
@@ -193,7 +195,7 @@ The end-to-end run, using the same functions as the single commands. It prints o
 `site/hn-jobs/` is a static site (job explorer, company directory, "Check yours" with a GitHub username box that matches in the browser). It is built from `data/jobs.json` and published into the RawWeights site by a local script; everything about it, the data build order and the checks are in [site/README.md](site/README.md). The monthly refresh, in order:
 
 ```
-uv run hnradar fetch-hiring
+uv run hnradar fetch-hiring --check-links
 powershell -File site/_private/sync-dev-assets.ps1
 uv run python site/tools/build_showhn_data.py
 uv run python site/tools/build_pulse_data.py      # needs Ollama
