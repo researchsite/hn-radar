@@ -64,6 +64,7 @@ dialog.rw-hn-dialog :focus-visible { outline: 2px solid var(--hn-focus); outline
 .rw-hn-seg input:focus-visible + label { outline: 2px solid var(--hn-focus); outline-offset: -2px; }
 
 .rw-hn-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.9rem; color: var(--rw-text); cursor: pointer; }
+.rw-hn-check[hidden] { display: none; }   /* the class sets a display, which would show a hidden one: the link-check filter starts hidden (issue 129) */
 .rw-hn-check input { width: 18px; height: 18px; accent-color: var(--rw-indigo-hover); }
 
 /* Chips and tags */
@@ -81,6 +82,13 @@ dialog.rw-hn-dialog :focus-visible { outline: 2px solid var(--hn-focus); outline
 .rw-hn-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: var(--rw-r-xs); border: 1px solid var(--rw-border-strong); color: var(--rw-text); background: var(--rw-bg-alt); }
 .rw-hn-badge--warn { background: var(--rw-orange-light); border-color: var(--rw-orange-border); }
 .rw-hn-badge--note { background: var(--rw-indigo-light); border-color: var(--rw-border-strong); }
+/* The link check (issue 129): the site's own tokens only. "No known reports" is deliberately calm, not a green tick; a report is orange, and a malicious one
+   also has a solid border and bold text; "not checked" is muted with a dashed border. The glyph and the words carry the meaning, never the colour alone. */
+.rw-hn-badge--ok { background: var(--rw-bg-alt); border-color: var(--rw-border-strong); }
+.rw-hn-badge--bad { background: var(--rw-orange-light); border: 2px solid var(--rw-orange); font-weight: 700; }
+.rw-hn-badge--muted { background: transparent; border: 1px dashed var(--rw-border-strong); color: var(--rw-text-muted); font-weight: 500; }
+.rw-hn-linkcheck { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; }
+.rw-hn-linkcheck-note { flex-basis: 100%; }
 
 /* Buttons (ghost pattern from the site; the orange primary is white on #f97316, below AA for small text) */
 .rw-hn-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 16px; font-family: var(--rw-font-display); font-weight: 600; font-size: 0.875rem;
@@ -101,6 +109,27 @@ dialog.rw-hn-dialog :focus-visible { outline: 2px solid var(--hn-focus); outline
 .rw-hn-snippet { font-size: 0.9rem; color: var(--rw-text-muted); margin: 8px 0; }
 .rw-hn-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 0.875rem; }
 .rw-hn-linkbtn { background: none; border: 0; padding: 4px 0; min-height: 32px; font: inherit; font-weight: 600; color: var(--hn-link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Result card (issue 129 pass): icons are masks, so they take the text colour in both themes and add no colour of their own */
+.rw-hn-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; }   /* the separators between the items are text, so the gap is small */
+.rw-hn-meta-item { display: inline-flex; align-items: center; gap: 6px; }
+.rw-hn-meta-item::before, .rw-hn-cta::after, .rw-hn-act::before { content: ""; flex: none; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--hn-ico) center / contain no-repeat; mask: var(--hn-ico) center / contain no-repeat; }
+.rw-hn-meta--role { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='2'%20y='7'%20width='20'%20height='14'%20rx='2'/%3E%3Cpath%20d='M16%2021V5a2%202%200%200%200-2-2h-4a2%202%200%200%200-2%202v16'/%3E%3C/svg%3E"); }
+.rw-hn-meta--place { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2010c0%207-9%2013-9%2013s-9-6-9-13a9%209%200%200%201%2018%200z'/%3E%3Ccircle%20cx='12'%20cy='10'%20r='3'/%3E%3C/svg%3E"); }
+.rw-hn-meta--remote { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='M2%2012h20M12%202a15%2015%200%200%201%200%2020%2015%2015%200%200%201%200-20z'/%3E%3C/svg%3E"); }
+.rw-hn-actions { gap: 8px 10px; }
+.rw-hn-actions .rw-hn-cta { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M5%2012h14M13%206l6%206-6%206'/%3E%3C/svg%3E"); display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; min-height: 36px; border-radius: var(--rw-r-full); background: var(--rw-text); color: var(--rw-bg); text-decoration: none; transition: background 0.15s var(--rw-ease), transform 0.15s var(--rw-ease); }
+.rw-hn-actions .rw-hn-cta:hover { background: var(--rw-indigo-hover); color: #fff; }
+.rw-hn-actions .rw-hn-cta:hover::after { transform: translateX(2px); }
+.rw-hn-actions .rw-hn-act { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; min-height: 36px; border: 1px solid var(--rw-border-strong); border-radius: var(--rw-r-full); color: var(--rw-text); font-weight: 500; text-decoration: none; }
+.rw-hn-actions .rw-hn-act:hover { background: var(--rw-bg-subtle); border-color: var(--rw-text-muted); }
+.rw-hn-act--hn { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015a2%202%200%200%201-2%202H7l-4%204V5a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202z'/%3E%3C/svg%3E"); }
+.rw-hn-act--job, .rw-hn-badge--link { --hn-ico: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M18%2013v6a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V8a2%202%200%200%201%202-2h6M15%203h6v6M10%2014L21%203'/%3E%3C/svg%3E"); }
+a.rw-hn-badge--link { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; transition: border-color 0.15s var(--rw-ease), background 0.15s var(--rw-ease); }
+a.rw-hn-badge--link::after { content: ""; flex: none; width: 11px; height: 11px; background: currentColor; -webkit-mask: var(--hn-ico) center / contain no-repeat; mask: var(--hn-ico) center / contain no-repeat; }
+a.rw-hn-badge--link:hover { border-color: var(--rw-text); text-decoration: underline; text-underline-offset: 2px; }
+.rw-hn-joblink { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 100%; }
+.rw-hn-item--reported { border-left: 4px solid var(--rw-orange); }
+@media (prefers-reduced-motion: reduce) { .rw-hn-actions .rw-hn-cta, .rw-hn-actions .rw-hn-cta::after { transition: none; transform: none; } }
 
 /* Designed states (empty, loading, failed, low confidence...). Calm, not an error box. */
 .rw-hn-state { padding: 20px; border: 1px dashed var(--rw-border-strong); border-radius: var(--rw-r-md); color: var(--rw-text-muted); background: var(--rw-bg-alt); }

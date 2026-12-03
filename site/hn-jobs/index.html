@@ -66,6 +66,7 @@
         <details class="rw-hn-facet" open>
           <summary><i class="rw-hn-chev" aria-hidden="true"></i>Job link</summary>
           <label class="rw-hn-check"><input type="checkbox" id="hn-link"> Has a job link</label>
+          <label class="rw-hn-check" id="hn-reported-field" hidden><input type="checkbox" id="hn-reported"> Hide links with reports</label>
         </details>
       </div>
     </aside>
@@ -149,6 +150,7 @@
       threadId: H.threadOf(j),
       stack: (Array.isArray(j.stack) ? j.stack : []).map(clean).filter(Boolean),
       url: url,
+      linkCheck: H.linkCheckInfo(j.link_check, j.url),   // issue 129: null unless the check is one of ours and about this link
       text: H.cleanBlock(j.raw_text),
       flat: clean(j.raw_text)
     };
@@ -156,11 +158,12 @@
   function key(s) { return s.toLowerCase(); }
 
   function filters() {
-    return { q: clean($('hn-q').value).toLowerCase(), remote: document.querySelector('input[name="remote"]:checked').value, link: $('hn-link').checked, month: $('hn-month').value };
+    return { q: clean($('hn-q').value).toLowerCase(), remote: document.querySelector('input[name="remote"]:checked').value, link: $('hn-link').checked, hideReported: $('hn-reported').checked, month: $('hn-month').value };
   }
   function passes(j, f, ignoreStack) {
     if (f.remote !== 'all' && H.remoteKey(j) !== f.remote) return false;
     if (f.link && !j.url) return false;
+    if (f.hideReported && H.isReported(j.linkCheck)) return false;   // suspicious and malicious only: a clean, an unknown and an unchecked link stay
     if (!H.matchesMonth(j, f.month)) return false;
     if (!ignoreStack) {
       var have = j.stack.map(key);
@@ -181,15 +184,19 @@
     else if (by === 'stack') out.sort(function (a, b) { return b.stack.length - a.stack.length; });
     return out;
   }
-  function active(f) { return !!(f.q || f.remote !== 'all' || f.link || f.month !== 'all' || Object.keys(sel).length); }
+  function active(f) { return !!(f.q || f.remote !== 'all' || f.link || f.hideReported || f.month !== 'all' || Object.keys(sel).length); }
 
   // ---- list ----
   function card(j) {
-    var li = el('li', { className: 'rw-hn-item' });
+    var li = el('li', { className: 'rw-hn-item' + (H.isReported(j.linkCheck) ? ' rw-hn-item--reported' : '') });   // a reported link gets an accent edge (the badge still says it in words)
     var title = el('h2', {}, j.company || 'Company not stated');
     if (showMonths && j.month) title.appendChild(el('span', { className: 'rw-hn-month' }, H.monthLabel(j.month)));
     li.appendChild(title);
-    li.appendChild(el('p', { className: 'rw-hn-meta' }, [j.role || 'Role not stated', j.location || 'Location not stated', H.remoteLabel(j)].join(' · ')));
+    li.appendChild(el('p', { className: 'rw-hn-meta' }, [
+      el('span', { className: 'rw-hn-meta-item rw-hn-meta--role' }, j.role || 'Role not stated'), ' · ',   // the separators are text, so copying the card gives "Engineer · London · Remote"
+      el('span', { className: 'rw-hn-meta-item rw-hn-meta--place' }, j.location || 'Location not stated'), ' · ',
+      el('span', { className: 'rw-hn-meta-item rw-hn-meta--remote' }, H.remoteLabel(j))
+    ]));
     if (j.stack.length) {
       var chips = el('ul', { className: 'rw-hn-chips', 'aria-label': 'Technologies' });
       j.stack.forEach(function (s) { chips.appendChild(el('li', {}, el('span', { className: 'rw-hn-tag' }, s))); });
@@ -200,11 +207,19 @@
     if (j.flat) li.appendChild(el('p', { className: 'rw-hn-snippet' }, j.flat.length > SNIPPET ? j.flat.slice(0, SNIPPET).replace(/\s+\S*$/, '') + '…' : j.flat));
     var acts = el('div', { className: 'rw-hn-actions' });
     // a real link (to this post's address in the explorer) that opens the dialog; without scripts it still goes to the post
-    var more = el('a', { href: '#c' + j.id, className: 'rw-hn-linkbtn', 'data-id': String(j.id) }, j.flat.length > SNIPPET ? 'Read the full post' : 'Details');
+    var more = el('a', { href: '#c' + j.id, className: 'rw-hn-linkbtn rw-hn-cta', 'data-id': String(j.id) }, j.flat.length > SNIPPET ? 'Read the full post' : 'Details');
     more.setAttribute('aria-label', (j.flat.length > SNIPPET ? 'Read the full post from ' : 'Details for ') + (j.company || 'this company'));
     acts.appendChild(more);
-    acts.appendChild(H.extLink(H.hnItemUrl(j.id), 'HN comment', 'HN comment from ' + (j.company || 'this company')));
-    if (j.url) acts.appendChild(H.extLink(j.url.href, 'Job link (' + j.url.host + ')', 'Job link from ' + (j.company || 'this company')));
+    var hn = H.extLink(H.hnItemUrl(j.id), 'HN comment', 'HN comment from ' + (j.company || 'this company')); hn.className += ' rw-hn-act rw-hn-act--hn';
+    acts.appendChild(hn);
+    if (j.url) {
+      // the job link and what was found about it stay together, so the badge reads as being about the link
+      var group = el('span', { className: 'rw-hn-joblink' });
+      var job = H.extLink(j.url.href, 'Job link (' + j.url.host + ')', 'Job link from ' + (j.company || 'this company')); job.className += ' rw-hn-act rw-hn-act--job';
+      group.appendChild(job);
+      var lc = H.linkBadge(j.linkCheck); if (lc) group.appendChild(lc);   // issue 129: next to the job link, nothing when there is no check
+      acts.appendChild(group);
+    }
     li.appendChild(acts);
     return li;
   }
@@ -306,7 +321,7 @@
     });
   }
   function clearAll() {
-    $('hn-q').value = ''; $('r-all').checked = true; $('hn-link').checked = false; $('hn-sort').value = 'thread'; $('hn-month').value = 'all'; sel = {};
+    $('hn-q').value = ''; $('r-all').checked = true; $('hn-link').checked = false; $('hn-reported').checked = false; $('hn-sort').value = 'thread'; $('hn-month').value = 'all'; sel = {};
     runSearch(''); reset();
   }
 
@@ -331,6 +346,7 @@
     else tech = el('span', { className: 'rw-hn-muted' }, 'None recognised. The post may still mention some.');
     row('Technologies', tech);
     row('Job link', j.url ? H.extLink(j.url.href, j.url.host, 'Job link ' + j.url.host) : el('span', { className: 'rw-hn-muted' }, 'No link in the post'));
+    if (j.linkCheck) row('Link check', H.linkBadge(j.linkCheck, true));
     row('Original', H.extLink(H.hnItemUrl(j.id), 'HN comment ' + j.id, 'HN comment ' + j.id));
     row('Company page', el('a', { className: 'rw-hn-link', href: './company.html?job=' + j.id }, 'Show HN posts and what their users said'));
     body.appendChild(dl);
@@ -357,6 +373,7 @@
   $('hn-q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { runSearch(filters().q).then(reset); }, 120); });
   document.querySelectorAll('input[name="remote"]').forEach(function (r) { r.addEventListener('change', reset); });
   $('hn-link').addEventListener('change', reset);
+  $('hn-reported').addEventListener('change', reset);
   $('hn-sort').addEventListener('change', reset);
   $('hn-month').addEventListener('change', reset);
   $('hn-clear').addEventListener('click', clearAll);
@@ -365,7 +382,7 @@
     var kind = b.getAttribute('data-kind'), value = b.getAttribute('data-value');
     var next = H.withoutFilter(filters(), sel, { kind: kind, value: value });   // the same filters minus this one (tested in hn.test.js)
     $('r-' + { all: 'all', yes: 'yes', hybrid: 'hyb', no: 'no', unknown: 'unk' }[next.f.remote]).checked = true;
-    $('hn-month').value = next.f.month; $('hn-link').checked = next.f.link; sel = next.stacks;   // the typed text is cleared below, and only by its own chip
+    $('hn-month').value = next.f.month; $('hn-link').checked = next.f.link; $('hn-reported').checked = next.f.hideReported; sel = next.stacks;   // the typed text is cleared below, and only by its own chip
     function settle() { var next = $('hn-chips').querySelector('button'); (next || $('hn-q')).focus(); }   // after the row is rebuilt: the focus stays among the chips, or goes to the search box
     if (kind === 'q') { $('hn-q').value = ''; runSearch('').then(function () { reset(); settle(); }); } else { reset(); settle(); }
   });
@@ -390,6 +407,7 @@
     var q = new URLSearchParams(location.search);
     var r = q.get('remote'); if (['yes', 'hybrid', 'no', 'unknown'].indexOf(r) !== -1) $('r-' + (r === 'unknown' ? 'unk' : r === 'hybrid' ? 'hyb' : r)).checked = true;
     if (q.get('link') === '1') $('hn-link').checked = true;
+    if (q.get('hidereported') === '1' && !$('hn-reported-field').hidden) $('hn-reported').checked = true;   // not when the file has no check: the box is hidden then, and the filter would be a chip that does nothing
     if (showMonths) { var mo = H.monthFromQuery(q.get('month'), H.monthsIn(jobs)); if (mo !== 'all') $('hn-month').value = mo; }
     if (q.get('q')) $('hn-q').value = clean(q.get('q')).slice(0, 80);
     q.getAll('stack').forEach(function (s) {
@@ -416,6 +434,7 @@
         jobs = H.jobsList(data).map(prep);
         if (!jobs.length) { $('hn-results').hidden = true; H.state(st, 'No jobs in the data yet', 'The jobs file is there but has no posts. It is filled when the monthly thread is fetched.'); return; }
         $('hn-results').hidden = false; st.hidden = true;
+        $('hn-reported-field').hidden = !jobs.some(function (j) { return j.linkCheck; });   // issue 129: with no link check in the file there is nothing to filter, and the page is as it was
         buildMonths();
         fromQuery();
         render();

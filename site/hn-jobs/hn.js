@@ -188,15 +188,16 @@
     var m = validMonth(f && f.month);
     if (m) out.push({ kind: 'month', value: m, label: monthLabel(m), full: monthLabel(m) });
     if (f && f.link === true) out.push({ kind: 'link', value: '1', label: 'Has a job link', full: 'Has a job link' });
+    if (f && f.hideReported === true) out.push({ kind: 'reported', value: '1', label: 'Hide links with reports', full: 'Hide links with reports' });
     var picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
     Object.keys(picked).forEach(function (k) { var name = clean(picked[k]); if (name) out.push({ kind: 'stack', value: k, label: name, full: name }); });
     return out;
   }
 
   // The filters without one chip's filter (issue 118): the same state, nothing else touched. `chip` is {kind, value} as filterChips makes it; a chip of an
-  // unknown kind, or a technology that is not picked, removes nothing. The arguments are not changed. Returns {f: {q, remote, month, link}, stacks}.
+  // unknown kind, or a technology that is not picked, removes nothing. The arguments are not changed. Returns {f: {q, remote, month, link, hideReported}, stacks}.
   function withoutFilter(f, stacks, chip) {
-    var next = { q: f && typeof f.q === 'string' ? f.q : '', remote: f && f.remote ? f.remote : 'all', month: f && f.month ? f.month : 'all', link: !!(f && f.link === true) };
+    var next = { q: f && typeof f.q === 'string' ? f.q : '', remote: f && f.remote ? f.remote : 'all', month: f && f.month ? f.month : 'all', link: !!(f && f.link === true), hideReported: !!(f && f.hideReported === true) };
     var kept = {}, picked = stacks && typeof stacks === 'object' && !Array.isArray(stacks) ? stacks : {};
     Object.keys(picked).forEach(function (k) { kept[k] = picked[k]; });
     var kind = chip && chip.kind;
@@ -204,8 +205,108 @@
     else if (kind === 'remote') next.remote = 'all';
     else if (kind === 'month') next.month = 'all';
     else if (kind === 'link') next.link = false;
+    else if (kind === 'reported') next.hideReported = false;
     else if (kind === 'stack' && Object.prototype.hasOwnProperty.call(kept, chip.value)) delete kept[chip.value];
     return { f: next, stacks: kept };
+  }
+
+  // ---- the link check (issue 129): what the page may say about a job's `link_check` ----
+  // The data is untrusted: the words on the page are ours, never the data's. The status must be one of four; the evidence link must be a urlscan.io result
+  // page; the reason of an `unknown` is never shown (our own sentence for the reasons we know, a generic one for any other); and a check whose link is not
+  // this job's link (as the producer normalises it) is ignored, as the Python side drops such a check. Nothing here says a link is safe: "no known reports" is not that.
+  var LINK_STATUS = {
+    clean: { label: 'Link: no known reports', tone: 'ok' },
+    suspicious: { label: 'Link reported: suspicious', tone: 'warn' },
+    malicious: { label: 'Link reported: malicious', tone: 'bad' },
+    unknown: { label: 'Link not checked', tone: 'muted' }
+  };
+  var REPORT_URL = /^https:\/\/urlscan\.io\/result\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/$/;
+  var SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var UNKNOWN_WHY = [
+    [/link shortener/i, 'it is a link shortener, and its destination is not checked'],
+    [/scan prevented/i, 'urlscan.io does not scan this site'],
+    [/no verdict/i, 'urlscan.io has no verdict for this page']
+  ];
+  // The link as the Python side stores it (urlscan.normalize_link): scheme, host, port and path, and of the query only a job id; no fragment. A check is
+  // shown only when its stored `link` and the job's link are the same after both go through this, so two postings that differ only in a job id (?gh_jid=1, ?gh_jid=2)
+  // never share a verdict, while the same resource written another way (:443, café or %C3%A9, a punycode host) still matches: the producer keeps the link as written,
+  // the page's URL parser does not.
+  var JOB_PARAMS = { gh_jid: 1, ashby_jid: 1, jid: 1, job: 1, job_id: 1, jobid: 1, id: 1, posting: 1, posting_id: 1, req: 1, req_id: 1, reqid: 1, requisition: 1 };
+  var JOB_ID_VALUE = /^(?:[0-9]{1,12}|[A-Za-z]{1,4}[-_]?[0-9]{1,12}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+  function normalizeLink(raw) {
+    var u;
+    try { u = new URL(String(raw).trim()); } catch (e) { return ''; }
+    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname || u.username || u.password) return '';
+    var kept = {};
+    u.searchParams.forEach(function (value, name) {
+      var n = name.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(JOB_PARAMS, n) && JOB_ID_VALUE.test(value) && !Object.prototype.hasOwnProperty.call(kept, n)) kept[n] = value;
+    });
+    var query = Object.keys(kept).sort().map(function (n) { return n + '=' + kept[n]; }).join('&');
+    return u.protocol + '//' + u.host + u.pathname + (query ? '?' + query : '');
+  }
+  function dateLabel(raw) {   // "2 Dec 2026", in UTC; '' when it is not an ISO date
+    var m = typeof raw === 'string' && raw.length <= 40 ? /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(raw) : null;
+    if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate()) return '';   // a day that is not on the calendar (2026-02-30) is left out
+    var t = Date.parse(raw);
+    if (isNaN(t)) return '';
+    var d = new Date(t);
+    return d.getUTCDate() + ' ' + SHORT_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+  }
+  function linkCheckInfo(raw, jobUrl) {
+    if (!raw || typeof raw !== 'object') return null;   // an array has no string `status`, so the next test refuses it too
+    var def = typeof raw.status === 'string' && Object.prototype.hasOwnProperty.call(LINK_STATUS, raw.status) ? LINK_STATUS[raw.status] : null;
+    if (!def) return null;
+    if (raw.source !== 'urlscan') return null;   // the words are urlscan's: a check of another source, or with none, is not shown as one
+    var want = typeof jobUrl === 'string' ? normalizeLink(jobUrl) : '', have = typeof raw.link === 'string' ? normalizeLink(raw.link) : '';   // both through the same parser: a default port, a percent-encoded path or a punycode host is not a difference
+    if (!want || have !== want) return null;
+    var on = dateLabel(raw.checked_at);
+    var report = typeof raw.report_url === 'string' && REPORT_URL.test(raw.report_url) ? raw.report_url : '';
+    var detail;
+    if (raw.status === 'unknown') {
+      var why = typeof raw.reason === 'string' ? UNKNOWN_WHY.filter(function (w) { return w[0].test(raw.reason); })[0] : null;
+      detail = why ? 'Not checked: ' + why[1] + '.' : 'This link could not be checked by urlscan.io.';
+    } else if (raw.status === 'clean') {
+      detail = 'urlscan.io checked this link' + (on ? ' on ' + on : '') + ' and has no reports about it. That is not a guarantee: a page can change, and a service that has seen nothing says nothing. It is about the link only, not the company or the job.';
+    } else {
+      detail = 'urlscan.io reports this link as ' + raw.status + (on ? ' (checked ' + on + ')' : '') + '. Open the report before you click.';
+    }
+    return { status: raw.status, label: def.label, tone: def.tone, checkedOn: on, reportUrl: report, detail: detail };
+  }
+  function isReported(info) { return !!info && typeof info === 'object' && (info.status === 'suspicious' || info.status === 'malicious'); }
+  // The counts for the Insights line over raw jobs; null when no job has a usable check, so the page then says nothing.
+  function summarizeLinkChecks(list) {
+    if (!Array.isArray(list)) return null;
+    var s = { links: 0, checked: 0, clean: 0, reported: 0, notChecked: 0 }, any = false;
+    list.forEach(function (j) {
+      if (!j || typeof j !== 'object' || !safeUrl(j.url)) return;
+      s.links++;
+      var info = linkCheckInfo(j.link_check, j.url);
+      if (info) any = true;
+      if (info && info.status !== 'unknown') { s.checked++; if (info.status === 'clean') s.clean++; else s.reported++; } else s.notChecked++;
+    });
+    return any ? s : null;
+  }
+  function linkChecksText(s) {
+    if (!s) return '';
+    return 'Link checks: ' + s.checked + ' of ' + s.links + ' ' + (s.links === 1 ? 'link' : 'links') + ' checked by urlscan.io, ' + s.reported + ' with reports, ' + s.notChecked + ' not checked.';
+  }
+
+  // The badge for a job's link check: the label (always from our own table, never from the object), a glyph that screen readers skip, the sentence as a tooltip,
+  // and, when it is a urlscan result page, the badge itself is the external link to the report. `full` adds the sentence under the badge. Text nodes only.
+  var LINK_GLYPH = { ok: '✓', warn: '⚠', bad: '✕', muted: '–' };
+  function linkBadge(info, full) {
+    if (!info || typeof info !== 'object' || typeof info.status !== 'string' || !Object.prototype.hasOwnProperty.call(LINK_STATUS, info.status)) return null;
+    var def = LINK_STATUS[info.status];
+    var detail = typeof info.detail === 'string' ? info.detail.slice(0, 300) : '';
+    var kids = [el('span', { 'aria-hidden': 'true' }, LINK_GLYPH[def.tone] + ' '), def.label], cls = 'rw-hn-badge rw-hn-badge--' + def.tone, badge;
+    if (typeof info.reportUrl === 'string' && REPORT_URL.test(info.reportUrl)) {   // the badge is itself the link to the evidence: one thing to click, not two
+      badge = extLink(info.reportUrl, kids, def.label + ', urlscan.io report');
+      badge.className = cls + ' rw-hn-badge--link'; badge.setAttribute('title', detail);
+    } else badge = el('span', { className: cls, title: detail }, kids);
+    var box = el('span', { className: 'rw-hn-linkcheck' }, badge);
+    if (full && detail) box.appendChild(el('span', { className: 'rw-hn-small rw-hn-muted rw-hn-linkcheck-note' }, detail));
+    return box;
   }
 
   // The page switcher shown on every page. current = file name of this page.
@@ -222,5 +323,6 @@
 
   window.HN = { paths: PATHS, search: search, clean: clean, cleanBlock: cleanBlock, hnItemUrl: hnItemUrl, safeUrl: safeUrl, el: el, extLink: extLink,
     citations: citations, state: state, loadJSON: loadJSON, jobsList: jobsList, remoteKey: remoteKey, remoteLabel: remoteLabel, pages: pages,
-    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips, withoutFilter: withoutFilter };
+    monthOf: monthOf, monthLabel: monthLabel, monthsIn: monthsIn, monthsText: monthsText, matchesMonth: matchesMonth, monthFromQuery: monthFromQuery, threadOf: threadOf, filterChips: filterChips, withoutFilter: withoutFilter,
+    linkCheckInfo: linkCheckInfo, isReported: isReported, summarizeLinkChecks: summarizeLinkChecks, linkChecksText: linkChecksText, linkBadge: linkBadge };
 })();
