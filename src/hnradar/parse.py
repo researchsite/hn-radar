@@ -280,8 +280,13 @@ def _clean_company(name: str) -> str:
     return name[:80] or "Unknown"
 
 
+# A link on the first line is removed before the company is read (issue after #145): the cut at the first colon of "https://huq.io/" left "https" as the company, and "Acme https://acme.com
+# is hiring" gave "Acme https". A first line that is only a link gives "Unknown": a company guessed from a host is a guess, and a wrong company is worse than none.
+_FIRST_LINE_LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)
+
+
 def _guess_company(first_line: str) -> str:
-    line = _LEADING_FILLER.sub("", first_line)
+    line = _LEADING_FILLER.sub("", _FIRST_LINE_LINK.sub(" ", first_line).strip())
     name = _COMPANY_END.split(line, maxsplit=1)[0]
     # The cut can land on the comma in "Acme, Inc."; keep the legal suffix.
     suffix = _COMPANY_SUFFIX.match(line, len(name))
@@ -434,7 +439,7 @@ def is_candidate_profile(text: str) -> bool:
 # row on the page, a wrong drop costs a job): at most REMARK_CHARS characters, no pipe in the first line (a header is a post), a signal, and NO cue of a real job anywhere.
 REMARK_CHARS = 500
 _REMARK_SIGNAL = re.compile(
-    r"\b(?:this|the) thread\b|\bjob (?:market|postings?|posts)\b|\bwho wants to be hired\b|\brecession\b|\b(?:not|dont|don['’]t|no longer)\s+hiring\b", re.I
+    r"\b(?:this|the) thread\b|\bjob (?:market|postings?|posts)\b|\bwho wants to be hired\b|\brecession\b|\b(?:not|dont|don['’]t|no longer)\s+hiring\b|\bfront\s*page\b", re.I
 )
 _JOB_CUE = re.compile(
     r"\bwe(?:['’]re| are)\s+(?:\w+\s+)?(?:hiring|looking|seeking)\b|\b(?:is|are)\s+(?:currently\s+|now\s+)?(?:hiring|looking|seeking)\b|"

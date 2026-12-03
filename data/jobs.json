@@ -125,7 +125,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:47+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://qualcomm.wd12.myworkdayjobs.com/External/job/Toronto-CAN/Engineer_3098722",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -912,7 +912,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:47+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://sumble-inc.workable.com/",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -1425,7 +1425,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:48+00:00",
+      "checked_at": "2026-12-03T08:00:01+00:00",
       "link": "https://pastebin.com/KkmCaebJ",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -1605,7 +1605,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:48+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://clio.wd3.myworkdayjobs.com/ClioCareerSite/job/Remote---USA/Senior-C--Developer_REQ-4797",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -2367,7 +2367,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:49+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://www.youtube.com/watch",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -2593,7 +2593,7 @@
   },
   {
     "comment_id": 50732742,
-    "company": "https",
+    "company": "Unknown",
     "role": null,
     "location": null,
     "remote": null,
@@ -2624,22 +2624,6 @@
       "reason": null,
       "final_host": null
     }
-  },
-  {
-    "comment_id": 50733378,
-    "company": "Hi all",
-    "role": null,
-    "location": null,
-    "remote": null,
-    "work_mode": null,
-    "stack": [],
-    "url": null,
-    "raw_text": "Hi all: sorry this didn't hit the frontpage on the usual day (yesterday). Looking into fixing that for the future. In the meantime we can have it on the frontpage today.",
-    "closed": false,
-    "closed_comment_id": null,
-    "month": "2026-12",
-    "thread_id": 50716606,
-    "link_check": null
   },
   {
     "comment_id": 50733390,
@@ -3198,7 +3182,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:49+00:00",
+      "checked_at": "2026-12-03T08:00:03+00:00",
       "link": "https://magis.substack.com/",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -5189,7 +5173,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:49+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://www.youtube.com/watch",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -5348,7 +5332,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:47+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://sumble-inc.workable.com/",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -5893,7 +5877,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:49+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://www.youtube.com/watch",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -6574,7 +6558,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:50+00:00",
+      "checked_at": "2026-12-03T08:00:03+00:00",
       "link": "https://apply.workable.com/valis-insights-1/j/9D0C64C055",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -6746,7 +6730,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:51+00:00",
+      "checked_at": "2026-12-03T08:00:03+00:00",
       "link": "https://apply.workable.com/modash/j/C1507B65C3",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -7337,7 +7321,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:52+00:00",
+      "checked_at": "2026-12-03T08:00:03+00:00",
       "link": "https://digikey.wd5.myworkdayjobs.com/en-US/Digi-Key/details/Search-Experience-Manager_R6052-1",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
@@ -8781,7 +8765,7 @@
     "link_check": {
       "status": "unknown",
       "source": "urlscan",
-      "checked_at": "2026-12-03T07:18:49+00:00",
+      "checked_at": "2026-12-03T08:00:02+00:00",
       "link": "https://www.youtube.com/watch",
       "report_url": null,
       "reason": "urlscan would not scan this link: Scan prevented ...",
