@@ -280,8 +280,18 @@ def _clean_company(name: str) -> str:
     return name[:80] or "Unknown"
 
 
+# A link on the first line is removed before the company is read (issue after #145): the cut at the first colon of "https://huq.io/" left "https" as the company, and "Acme https://acme.com
+# is hiring" gave "Acme https". A first line that is only a link gives "Unknown": a company guessed from a host is a guess, and a wrong company is worse than none.
+_FIRST_LINE_LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)
+# A line that STARTS with "is hiring", "are looking", "is seeking" has no name in it ("https://acme.com is hiring in Berlin" leaves "is hiring in Berlin", which the cut at " is hiring" does not see at the
+# start of a line, and it became the company; the same for the line "is hiring in Berlin" without a link). "Seeking Alpha is hiring" and "Issuu is hiring" are untouched: the verb must start the line.
+_LEADING_VERB = re.compile(r"(?:is|are)\s+(?:hiring|looking|seeking)\b", re.I)
+
+
 def _guess_company(first_line: str) -> str:
-    line = _LEADING_FILLER.sub("", first_line)
+    line = _LEADING_FILLER.sub("", _FIRST_LINE_LINK.sub(" ", first_line).strip())
+    if _LEADING_VERB.match(line):
+        return "Unknown"
     name = _COMPANY_END.split(line, maxsplit=1)[0]
     # The cut can land on the comma in "Acme, Inc."; keep the legal suffix.
     suffix = _COMPANY_SUFFIX.match(line, len(name))
