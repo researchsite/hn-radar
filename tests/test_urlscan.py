@@ -793,3 +793,106 @@ def test_the_model_takes_a_host_or_none(good):
 
 def test_a_submitted_host_that_cannot_be_encoded_does_not_break_the_check_after_the_scan_was_paid_for(respx_mock, tmp_path):
     assert landed(respx_mock, tmp_path, {"url": "https://other.example/x"}, link="https://a..example/x") == "other.example"
+
+
+# ---- the upstream cases on the new path: a short link goes to urlscan like any link (issue 130, rule 7) ----
+
+SHORT = "https://bit.ly/abc"
+
+
+def test_a_rate_limit_on_a_short_link_fails_loudly_with_the_wait_and_caches_nothing(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "37"}, json={"message": "rate limit"}))
+    with pytest.raises(urlscan.RateLimitError, match="37"):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_rate_limit_on_the_result_of_a_short_link_carries_the_scan_id(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(429, headers={"x-rate-limit-reset-after": "5"}, json={}))
+    with pytest.raises(urlscan.ResultRateLimitError) as caught:
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert caught.value.uuid == UUID and caught.value.wait == 5 and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_rejected_key_on_a_short_link_fails_loudly_and_never_shows_the_key(respx_mock, tmp_path, status):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(status, json={"message": "bad key"}))
+    with pytest.raises(urlscan.KeyRejectedError, match="rejected") as caught:
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert KEY not in str(caught.value) and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("status", [404, 500, 502, 503])
+def test_a_submission_error_on_a_short_link_is_a_named_failure_and_never_cached(respx_mock, tmp_path, status):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(status, json={}))
+    with pytest.raises(urlscan.UrlscanError):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("status", [403, 500, 502, 503])
+def test_an_error_on_the_result_of_a_short_link_is_a_named_failure_and_never_cached(respx_mock, tmp_path, status):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(status, json={}))
+    with pytest.raises(urlscan.UrlscanError):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_result_of_a_short_link_that_is_not_ready_is_polled_and_then_read(respx_mock, tmp_path):
+    scan_ok(respx_mock, verdicts(page_url="https://job-boards.greenhouse.io/acme"), pending=2)
+    check = urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert (check.status, check.final_host) == ("clean", "job-boards.greenhouse.io")
+
+
+def test_a_short_link_whose_result_never_gets_ready_is_no_result_and_not_cached(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(404, json={}))
+    with pytest.raises(urlscan.UrlscanError, match="no result"):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_timeout_on_a_short_link_fails_loudly_on_the_submission_and_while_polling(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(urlscan.UrlscanError, match="timed out"):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(urlscan.UrlscanError, match="timed out"):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("content", [b"not json", b"[]", b'{"nothing": 1}', b'{"uuid": 5}', b'{"uuid": "../../x"}'])
+def test_a_submission_answer_of_the_wrong_shape_for_a_short_link_fails_loudly(respx_mock, tmp_path, content):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, content=content))
+    with pytest.raises(urlscan.UrlscanError):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("content", [b"<html>", b"", b"not json", b"nan"])
+def test_a_result_of_a_short_link_that_is_not_json_fails_loudly(respx_mock, tmp_path, content):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, content=content))
+    with pytest.raises(urlscan.UrlscanError, match="JSON"):
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("body", [{}, {"page": {"url": "https://other.example/"}}, {"verdicts": {}}, {"verdicts": {"overall": None}}, [], None])
+def test_a_result_of_a_short_link_without_a_usable_verdict_is_an_error_never_clean_and_never_cached(respx_mock, tmp_path, body):
+    """The landing host does not make a result complete: without a verdict there is no check, whatever page.url says."""
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(200, json={"uuid": UUID}))
+    respx_mock.get(RESULT).mock(return_value=httpx.Response(200, content=json.dumps(body).encode()))
+    with pytest.raises(urlscan.UrlscanError, match="verdict|no result"):   # a JSON null is "no result"; the others have no usable verdict
+        urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_short_link_that_urlscan_refuses_is_unknown_without_a_landing_host_and_not_cached(respx_mock, tmp_path):
+    respx_mock.post(SUBMIT).mock(return_value=httpx.Response(400, json={"message": "DNS Error - Could not resolve domain"}))
+    check = urlscan.check_link(SHORT, cache_dir=tmp_path, **NO_WAIT)
+    assert (check.status, check.final_host, check.report_url) == ("unknown", None, None) and list(tmp_path.iterdir()) == []
