@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import unicodedata
 from datetime import datetime, timezone
@@ -29,9 +30,22 @@ LINK_WORKERS = 4  # `check-links` defaults, also used by `fetch-hiring --check-l
 LINK_MAX_WAIT_MINUTES = 180
 
 
+def _make_output_safe() -> None:
+    """Issue 140: post text holds characters a Windows console encoding cannot write (cp1252 has no arrow), and with stdout redirected to a file a command exited 1 after its file was
+    written. A character the stream cannot hold is replaced with "?" instead. A file written with encoding utf-8 keeps the raw text; a stream with no encoding to change is left alone."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):  # a closed or detached stream: nothing to protect
+                pass
+
+
 @app.callback()
 def _root() -> None:
     """HN Radar."""
+    _make_output_safe()
 
 
 @app.command("fetch-hiring")
@@ -98,7 +112,9 @@ def fetch_hiring(
     target = out if out is not None else (None if json_output else Path("data/jobs.json"))
     if target is not None:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        # errors="replace": a lone surrogate in post text (Algolia can send one as an escape) cannot be written as UTF-8 and failed the whole write (issue 140); only that invalid character becomes "?"
+        with target.open("w", encoding="utf-8", errors="replace") as handle:
+            handle.write(json.dumps(records, indent=2, ensure_ascii=False) + "\n")
 
     skipped_note = f"Skipped {skipped} candidate {'profile' if skipped == 1 else 'profiles'}"
     empty_note = f"Skipped {empty} {'post' if empty == 1 else 'posts'} with almost no text"
