@@ -98,15 +98,34 @@ would overwrite the full committed file.
     Why: a swallowed failure looks exactly like a complete answer; a Show HN lookup that silently
     dropped its second search would hide the company's own story from the user.
 
+11. **Untrusted post text reaches a web page only as text, never as HTML.** Text taken from an HN post,
+    comment or GitHub profile (company, role, location, technologies, the post text, links, comment
+    text, repository names) must be written to a page with `textContent`, `createTextNode` or an
+    escaping helper (`H.el` does); never with `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
+    `document.write`, `eval`, `new Function`, `srcdoc`, or a string that is then parsed as HTML or run as
+    code (`Function(...)`, or a timer that is not one of the audited ones listed in
+    `tests/test_site_no_html_writes.py`, each of which is given an inline function). A link
+    target taken from data is used only after `H.safeUrl` or `H.hnItemUrl` accepts it (only `http:` and
+    `https:`; never `javascript:`, `data:` or `vbscript:`), and no `on*` attribute or `style` text is
+    built from post data. Markup the site writes itself (an icon, a fixed template, a fixed sentence) is
+    allowed when no post data is in it: the rule flags post data reaching these APIs, not every
+    `innerHTML`.
+    Applies to: `site/hn-jobs/` (the pages and `hn*.js`) and any new page or script that renders data
+    from `data/jobs.json`, the Show HN, pulse and signals files, or the GitHub API.
+    Why: the author of a post controls its text; markup or a `javascript:` link in a company name would
+    run in the reader's browser on the site's own address. Rule 8 protects the terminal; this protects
+    the page. (`tests/test_site_no_html_writes.py` fails on any use in `site/hn-jobs/`; the audit of
+    issue 47 found none there.)
+
 ## Site rules (JavaScript in `site/`)
 
 The rules above are written for the Python code. The pages in `site/hn-jobs/` have their own, from the mistakes
-reviews found in `check.html` (PR 59). `AGENTS.md` rules 1, 6, 9 and 10 apply to the pages too.
+reviews found in `check.html` (PR 59). `AGENTS.md` rules 1, 6, 9, 10 and 11 apply to the pages too.
 
 S1. **Text from a post, a comment or a person's GitHub profile reaches a page only as text.** Use `textContent` or
     `createTextNode` (the `H.el` helper does); never `innerHTML`, `insertAdjacentHTML`, `document.write` or `eval`.
     A link from data is used only after `H.safeUrl` or `H.hnItemUrl` accepts it. Why: the author controls that text.
-    (Issue 47 asks for the same as a review standard.)
+    (This is rule 11, which the review standard enforces; `tests/test_site_no_html_writes.py` checks it.)
 
 S2. **A page that handles a person's data keeps it in memory only, masks it from analytics, and says what it sends.**
     The page code uses no `localStorage`, `sessionStorage`, cookie or IndexedDB for it. The site's analytics script
