@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import unicodedata
 from datetime import datetime, timezone
@@ -16,6 +17,7 @@ from hnradar.match import TOP_MATCHES, top_matches
 from hnradar.models import Job, LinkCheck, MatchResult, Profile
 from hnradar.parse import is_candidate_profile, is_empty_post, is_remark, parse_comment, previous_thread, thread_month
 from hnradar import radar as radar_mod
+from hnradar import refresh_guard
 from hnradar.pulse.cluster import MIN_COMMENTS, PulseError, cluster
 from hnradar.quota import QuotaGate, with_quota
 from hnradar.showhn import build_result, normalize_domain
@@ -29,9 +31,22 @@ LINK_WORKERS = 4  # `check-links` defaults, also used by `fetch-hiring --check-l
 LINK_MAX_WAIT_MINUTES = 180
 
 
+def _make_output_safe() -> None:
+    """Issue 140: post text holds characters a Windows console encoding cannot write (cp1252 has no arrow), and with stdout redirected to a file a command exited 1 after its file was
+    written. A character the stream cannot hold is replaced with "?" instead. A file written with encoding utf-8 keeps the raw text; a stream with no encoding to change is left alone."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):  # a closed or detached stream: nothing to protect
+                pass
+
+
 @app.callback()
 def _root() -> None:
     """HN Radar."""
+    _make_output_safe()
 
 
 @app.command("fetch-hiring")
@@ -98,7 +113,9 @@ def fetch_hiring(
     target = out if out is not None else (None if json_output else Path("data/jobs.json"))
     if target is not None:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        # errors="replace": a lone surrogate in post text (Algolia can send one as an escape) cannot be written as UTF-8 and failed the whole write (issue 140); only that invalid character becomes "?"
+        with target.open("w", encoding="utf-8", errors="replace") as handle:
+            handle.write(json.dumps(records, indent=2, ensure_ascii=False) + "\n")
 
     skipped_note = f"Skipped {skipped} candidate {'profile' if skipped == 1 else 'profiles'}"
     empty_note = f"Skipped {empty} {'post' if empty == 1 else 'posts'} with almost no text"
@@ -140,6 +157,34 @@ def fetch_hiring(
             )
             raise typer.Exit(1)
         typer.echo("WARNING: the links were left unchecked (--allow-unchecked): run `hnradar check-links` before you build the site.", err=True)
+
+
+@app.command("check-refresh")
+def check_refresh_command(
+    new_file: Annotated[Path, typer.Argument(help="The freshly fetched jobs file.")],
+    current_file: Annotated[Path, typer.Option("--current", help="The jobs file the site uses now (none yet is fine).")] = Path("data/jobs.json"),
+    min_jobs: Annotated[int, typer.Option("--min-jobs", min=1, help="Fewer jobs than this in the new file is an error.")] = refresh_guard.MIN_JOBS,
+    min_ratio: Annotated[float, typer.Option("--min-ratio", min=0.0, max=1.0, help="Inside one month the new file must keep at least this share of the current jobs.")] = refresh_guard.MIN_RATIO,
+) -> None:
+    """Check a fetched jobs file before it replaces the current one (the scheduled refresh). Exit 0: it may; exit 1: it must not (the reasons are printed)."""
+    try:
+        new = refresh_guard.load_jobs(_read_json_file(new_file, "new jobs file", "Run `hnradar fetch-hiring --out` first."), "the new file")
+        if current_file.exists():
+            current = refresh_guard.load_jobs(_read_json_file(current_file, "current jobs file", ""), "the current file")
+        else:
+            current = []
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    problems, notes = refresh_guard.check_refresh(new, current, min_jobs=min_jobs, min_ratio=min_ratio)
+    typer.echo(f"New file: {len(new)} jobs, newest month {refresh_guard.newest_month(new) or 'none'}. Current file: {len(current)} jobs, newest month {refresh_guard.newest_month(current) or 'none'}.")
+    for note in notes:
+        typer.echo(f"Note: {note}")
+    for problem in problems:
+        typer.echo(f"Error: {problem}", err=True)
+    if problems:
+        raise typer.Exit(1)
+    typer.echo("OK: the new file may replace the current one.")
 
 
 # Accounts of Hacker News moderators. They write notes in the thread (about the front page, the rules), never job posts, so a comment by one of them is a remark whatever it says:

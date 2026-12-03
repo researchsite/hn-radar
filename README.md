@@ -49,6 +49,7 @@ All commands below are run as `uv run hnradar <command>` from the repository roo
 |---|---|---|
 | `fetch-hiring` | Fetches the latest "Who is hiring?" thread and parses each top-level post into a job (company, role, location, remote, work mode, stack, link). | `data/jobs.json` |
 | `check-links` | Opt-in: sends each job's link to urlscan.io as an unlisted scan and stores what it found in `link_check` (needs `URLSCAN_API_KEY`). | `data/jobs.json` |
+| `check-refresh <file>` | Checks a freshly fetched jobs file against `data/jobs.json` (enough jobs, no duplicate ids, not an older month, no loss inside one month). Exit 1 means it must not replace the current file. | nothing |
 | `showhn <company>` | Finds up to 5 candidate Show HN stories for a company, domain matches first. | nothing |
 | `fingerprint <user>` | Summarises a public GitHub user's languages, topics and notable repos. | `data/profiles/<user>.json` |
 | `match <user>` | Scores the jobs against the user's profile and shows the top 3, each with reasons. | nothing |
@@ -203,6 +204,18 @@ uv run python site/tools/build_signals_data.py
 uv run python site/tools/build_careers_index.py
 powershell -File site/_private/publish-to-site.ps1  # dry run; -Apply to copy
 ```
+
+### Scheduled refresh (Windows)
+
+`scripts/refresh-data.ps1` does the first six lines for you and stops there. It fetches into a scratch file, runs `hnradar check-refresh`, and only when the check passes
+puts the file on a `data/refresh-<date>` branch and builds the site data. It never commits, pushes or publishes: you review the branch, open the PR and publish as before.
+A failed check leaves `data/jobs.json` untouched, and the log is in `logs/refresh-<time>.log`. Try it with `-DryRun` (fetch and check only), then schedule it in a clone of its own:
+
+```
+schtasks /Create /TN HNRadarRefresh /SC WEEKLY /D MON /ST 09:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\path to\clone\scripts\refresh-data.ps1\""
+```
+
+It refuses to start (exit 2) when the checkout is not on `main`, has changed tracked files, has no `site/_private/sync-dev-assets.ps1` (git-ignored: copy the `site/_private` folder into a fresh clone), or another run is active. Links are checked only when `URLSCAN_API_KEY` is set in the task's environment.
 
 ## Typical session
 
