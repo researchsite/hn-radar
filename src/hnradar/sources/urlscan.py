@@ -133,7 +133,7 @@ def _ascii_host(host: str | None) -> str | None:
 
 
 def _landing_host(result: object, submitted: str | None) -> str | None:
-    """The host urlscan ended on (`page.url` of the result), only when it is not the host that was submitted (case and a leading `www.` ignored). Only the
+    """The host urlscan ended on (`page.url` of the result, an absolute http or https URL), only when it is not the host that was submitted (case and a leading `www.` ignored). Only the
     host is returned, never the path, query, port or credentials of the landing page: a redirect can carry a token and the file is public. A value that is
     missing, not a string, not a URL, has no host, is over 253 characters or is not a host gives None, never an error."""
     try:
@@ -143,10 +143,11 @@ def _landing_host(result: object, submitted: str | None) -> str | None:
     if not isinstance(url, str):
         return None
     try:
-        landed = _ascii_host(urlsplit(url.strip()).hostname)
+        parts = urlsplit(url.strip())
+        landed = _ascii_host(parts.hostname)
     except ValueError:
         return None
-    if not landed or not _HOST.match(landed):
+    if parts.scheme not in ("http", "https") or not landed or not _HOST.match(landed):  # an absolute web URL only: `//host/path` or `ftp://host` is an incomplete or odd value
         return None
 
     def plain(host: str | None) -> str:

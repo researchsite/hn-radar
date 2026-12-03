@@ -712,6 +712,9 @@ def landed(respx_mock, tmp_path, page, link="https://bit.ly/abc"):
         ("https://Job-Boards.Greenhouse.IO/", "job-boards.greenhouse.io"),
         ("https://b" + chr(0xFC) + "cher.example/x", "xn--bcher-kva.example"),
         ("https://other.example/redirect?token=abc.def.ghi", "other.example"),
+        ("HTTPS://Other.Example/x", "other.example"),
+        ("http://other.example/x", "other.example"),
+        ("  https://other.example/x  ", "other.example"),
     ],
 )
 def test_the_landing_host_is_the_host_of_page_url_only_when_it_differs_from_the_one_submitted(respx_mock, tmp_path, page_url, expected):
@@ -725,7 +728,9 @@ def test_a_link_that_redirects_to_the_same_host_has_no_landing_host(respx_mock, 
 
 @pytest.mark.parametrize(
     "page",
-    ["__missing__", None, 5, "acme", [], {}, {"url": None}, {"url": 5}, {"url": []}, {"url": ""}, {"url": "not a url"}, {"url": "mailto:a@b.example"}, {"url": "https:///path"}, {"url": "https://"}, {"url": "https://[::1/x"}, {"url": "https://a..example/x"}],
+    ["__missing__", None, 5, "acme", [], {}, {"url": None}, {"url": 5}, {"url": []}, {"url": ""}, {"url": "not a url"}, {"url": "mailto:a@b.example"}, {"url": "https:///path"}, {"url": "https://"}, {"url": "https://[::1/x"}, {"url": "https://a..example/x"},
+     {"url": "//other.example/path"}, {"url": "other.example/path"}, {"url": "ftp://other.example/x"}, {"url": "javascript://other.example/%0aalert(1)"}, {"url": "file://other.example/x"},
+     {"url": "ws://other.example/x"}, {"url": "data://other.example/x"}],
 )
 def test_a_page_url_that_is_missing_or_not_a_url_gives_none_and_never_an_error(respx_mock, tmp_path, page):
     assert landed(respx_mock, tmp_path, page) is None
