@@ -14,7 +14,7 @@ from hnradar.draft.write import write_draft
 from hnradar.links import check_jobs
 from hnradar.match import TOP_MATCHES, top_matches
 from hnradar.models import Job, LinkCheck, MatchResult, Profile
-from hnradar.parse import is_candidate_profile, is_empty_post, parse_comment, previous_thread, thread_month
+from hnradar.parse import is_candidate_profile, is_empty_post, is_remark, parse_comment, previous_thread, thread_month
 from hnradar import radar as radar_mod
 from hnradar.pulse.cluster import MIN_COMMENTS, PulseError, cluster
 from hnradar.quota import QuotaGate, with_quota
@@ -57,7 +57,7 @@ def fetch_hiring(
         comments = hn.top_level_comments(hn.fetch_item(story["id"]))
         if limit is not None:
             comments = comments[:limit]
-        jobs, skipped, empty = _jobs_from_thread(story, comments)
+        jobs, skipped, empty, remarks = _jobs_from_thread(story, comments)
         newest_count, previous_count = len(jobs), 0
         if limit is None and 0 < keep_previous_below and newest_count < keep_previous_below:
             previous_story, why = previous_thread(stories)
@@ -68,10 +68,10 @@ def fetch_hiring(
                     raise hn.HNError(f"the previous thread ({_terminal_safe(previous_story['title'])}) has no positive numeric id")
                 if why:
                     notes.append(f"Note: {why}.")
-                older, older_skipped, older_empty = _jobs_from_thread(previous_story, hn.top_level_comments(hn.fetch_item(previous_story["id"])))
+                older, older_skipped, older_empty, older_remarks = _jobs_from_thread(previous_story, hn.top_level_comments(hn.fetch_item(previous_story["id"])))
                 seen = {j.comment_id for j in jobs}
                 older = [j for j in older if j.comment_id not in seen]  # a post in both threads stays once, the newest thread's copy
-                jobs, skipped, empty, previous_count = jobs + older, skipped + older_skipped, empty + older_empty, len(older)
+                jobs, skipped, empty, remarks, previous_count = jobs + older, skipped + older_skipped, empty + older_empty, remarks + older_remarks, len(older)
     except (hn.HNError, httpx.HTTPError) as exc:  # HNError covers non-JSON responses; any failure here, the previous thread included, writes no file
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc
@@ -84,6 +84,7 @@ def fetch_hiring(
 
     skipped_note = f"Skipped {skipped} candidate {'profile' if skipped == 1 else 'profiles'}"
     empty_note = f"Skipped {empty} {'post' if empty == 1 else 'posts'} with almost no text"
+    remark_note = f"Skipped {remarks} {'remark' if remarks == 1 else 'remarks'} that {'is not a job post' if remarks == 1 else 'are not job posts'}"
     if json_output:
         # ensure_ascii escapes every non-ASCII character (incl. C1 controls such as U+009B) on stdout.
         typer.echo(json.dumps(records, indent=2, ensure_ascii=True))
@@ -91,6 +92,8 @@ def fetch_hiring(
             typer.echo(skipped_note, err=True)  # stderr keeps stdout valid JSON
         if empty:
             typer.echo(empty_note, err=True)
+        if remarks:
+            typer.echo(remark_note, err=True)
         for note in notes:
             typer.echo(note, err=True)
         return
@@ -108,20 +111,25 @@ def fetch_hiring(
         typer.echo(skipped_note)
     if empty:
         typer.echo(empty_note)
+    if remarks:
+        typer.echo(remark_note)
     for j in jobs:
         typer.echo(f"{_terminal_safe(j.company)} | {_terminal_safe(j.role) or '-'} | {_remote_label(j.remote, j.work_mode)}")
 
 
-def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int, int]:
-    """The jobs of one thread, each stamped with that thread's month and story id, how many candidate profiles were skipped, and how many
-    posts with almost no text (issue 115)."""
+def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int, int, int]:
+    """The jobs of one thread, each stamped with that thread's month and story id, how many candidate profiles were skipped, how many
+    posts with almost no text (issue 115), and how many comments that are remarks and not job posts (issue 135)."""
     month = thread_month(story["title"])
     jobs: list[Job] = []
-    skipped = empty = 0
+    skipped = empty = remarks = 0
     for c in comments:
         job = parse_comment(int(c["id"]), c["text"])
         if is_candidate_profile(job.raw_text):  # a person offering themselves, not a job
             skipped += 1
+            continue
+        if is_remark(job.raw_text):  # about the thread or the market, or says it is not hiring
+            remarks += 1
             continue
         if is_empty_post(job):  # a comment of a word or a dot, not a job
             empty += 1
@@ -133,7 +141,7 @@ def _jobs_from_thread(story: dict, comments: list[dict]) -> tuple[list[Job], int
             job.closed, job.closed_comment_id = True, closed_id
         job.month, job.thread_id = month, int(story["id"])
         jobs.append(job)
-    return jobs, skipped, empty
+    return jobs, skipped, empty, remarks
 
 
 def _terminal_safe(text: str | None) -> str:
