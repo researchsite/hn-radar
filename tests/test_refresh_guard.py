@@ -49,6 +49,21 @@ def test_dropping_last_month_does_not_hide_a_loss_in_the_newest_month():
     assert "only 100 of the 135 jobs" in problems[0]
 
 
+def test_the_dropped_count_is_by_identity_not_by_month_totals():
+    """Review finding (round 2): earlier-month jobs that are NEW in the new file were subtracted from the count of those that left."""
+    current = make(135, "2026-12") + make(200, "2026-11", start=1000)
+    kept_nov = make(50, "2026-11", start=1000)  # 50 of the 200 November jobs stay, 150 leave
+    new_nov = make(30, "2026-11", start=9000)  # 30 November jobs the current file never had
+    problems, notes = check_refresh(make(140, "2026-12") + kept_nov + new_nov, current)
+    assert problems == []
+    assert "150 jobs of earlier months left the file" in notes[0]  # the old count said 120
+
+
+def test_no_earlier_month_left_means_no_note():
+    current = make(100, "2026-12") + make(10, "2026-11", start=1000)
+    assert check_refresh(make(100, "2026-12") + make(10, "2026-11", start=1000) + make(5, "2026-11", start=9000), current) == ([], [])
+
+
 def test_keeping_last_month_says_nothing_about_dropping():
     current = make(100, "2026-12") + make(200, "2026-11", start=1000)
     assert check_refresh(make(110, "2026-12") + make(200, "2026-11", start=1000), current) == ([], [])
